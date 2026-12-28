@@ -12,6 +12,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | `page/src/graph.ts` | Where the pages go when drawn by their links |
 | `page/src/canvasFile.ts` | Maps as [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) files |
 | `page/src/noteIcons.ts` | The drawing of each icon, from [Lucide](https://lucide.dev) (ISC); their names by theme are in `model.ts` |
+| `page/src/story.ts` | The order of a story: along the arrows, or as it was kept |
 | `page/src/i18n.ts` | Every word, in English and French; who sees a map is said in one place |
 | `page/src/*.vue` | The page, in Vue, on [`office-ext-sdk`](https://www.npmjs.com/package/office-ext-sdk): Undo, faces, pointers and the text of a note are its own |
 | `apps/ctoup_map_canvas/index.html` | The page as Office takes it, which `npm run build` writes |
@@ -26,11 +27,12 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | Maps of a team | 40 | `LIMIT.maps` |
 | Elements of all its maps, and their size | 5,000 and 2 MB | `LIMIT.elements`, `LIMIT.bytes` |
 | Things and arrows of a map | 300 and 500 | `LIMIT.things`, `LIMIT.arrows` |
+| Stories of a map, and their steps | 10 and 100 | `LIMIT.stories`, `LIMIT.steps` |
 | A note; a name; what an image shows | 2,000, 80 and 200 characters | `LIMIT.note`, `LIMIT.name`, `LIMIT.alt` |
 | Images of a team's maps | 100, 25 MB each when given, 500 KB kept | Office itself |
 | A `.canvas` file | 1 MB | `MAX_FILE` |
 
-> Note: Office itself enforces the 5,000 elements, the 2 MB, and the characters of a note and a name.
+> Note: Office itself enforces the 5,000 elements, the 2 MB, the steps of a story, and the characters of a note and a name.
 
 ## Work on it
 

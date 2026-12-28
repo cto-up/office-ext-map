@@ -226,3 +226,8 @@ it("an image has the lengths that Office lets in", () => {
   expect(imageAlt.maxLength).toBe(LIMIT.alt);
   expect(extension.apps[0]!.elements.note.required).not.toContain("image");
 });
+it("Office lets in stories with the limits that the page says", () => {
+  const { name, steps } = extension.apps[0]!.elements.story.properties;
+  expect(name.maxLength).toBe(LIMIT.name);
+  expect(steps.maxItems).toBe(LIMIT.steps);
+});

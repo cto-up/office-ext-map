@@ -107,6 +107,11 @@ function clear() {
 }
 function key(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // What was just chosen may not have been read yet.
+  if (e.key === "Enter" && e.target === props.body && chosen.value) {
+    clearTimeout(later);
+    look();
+  }
   const done =
     e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")
       ? byPiece(e.key === "ArrowDown")

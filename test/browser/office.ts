@@ -137,7 +137,7 @@ export async function openOffice(
     `<!doctype html><title>Office</title><body style="margin:0">${people
       .map(
         (p) =>
-          `<iframe id="${p.id}" title="${p.id}" sandbox="${APP_SANDBOX}" style="display:block;border:0;width:${size.width}px;height:${size.height / people.length}px"></iframe>`,
+          `<iframe id="${p.id}" title="${p.id}" sandbox="${APP_SANDBOX}" allow="fullscreen" style="display:block;border:0;width:${size.width}px;height:${size.height / people.length}px"></iframe>`,
       )
       .join("")}`,
   );

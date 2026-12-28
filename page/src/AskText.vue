@@ -65,7 +65,7 @@ function done() {
         dir="auto"
         :aria-invalid="!!wrong || undefined"
         aria-describedby="wrong"
-        @keydown.enter="done"
+        @keydown.enter.prevent="done"
       />
     </label>
     <p id="wrong" class="wrong" role="alert">{{ wrong }}</p>

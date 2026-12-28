@@ -38,6 +38,8 @@ const props = defineProps<{
   p: number;
   before: Way[];
   after: Way[];
+  /** Before an audience: without its buttons. */
+  presenting?: boolean;
   canEdit: boolean;
   w: Words;
   locale: string;
@@ -121,47 +123,49 @@ defineExpose({
               : w.note
         }}</span>
       </p>
-      <button
-        v-if="thing.type === 'page' || thing.type === 'card'"
-        type="button"
-        class="text"
-        @click="emit('office')"
-      >
-        {{ w.openOffice }}
-      </button>
-      <template v-else-if="thing.type === 'note' && canEdit">
-        <ImageTool
-          :note="thing"
-          :w="w"
-          @files="(files) => emit('files', files)"
-          @describe="emit('describe')"
-          @take-off="emit('noImage')"
-        />
-        <ThingLook
-          :thing="thing"
-          :w="w"
-          @look="(fields) => emit('look', fields)"
-        />
+      <template v-if="!presenting">
+        <button
+          v-if="thing.type === 'page' || thing.type === 'card'"
+          type="button"
+          class="text"
+          @click="emit('office')"
+        >
+          {{ w.openOffice }}
+        </button>
+        <template v-else-if="thing.type === 'note' && canEdit">
+          <ImageTool
+            :note="thing"
+            :w="w"
+            @files="(files) => emit('files', files)"
+            @describe="emit('describe')"
+            @take-off="emit('noImage')"
+          />
+          <ThingLook
+            :thing="thing"
+            :w="w"
+            @look="(fields) => emit('look', fields)"
+          />
+        </template>
+        <!-- Who may write a page is known to Office alone. -->
+        <button
+          v-if="thing.type === 'page' || (thing.type !== 'card' && canEdit)"
+          type="button"
+          class="text"
+          aria-keyshortcuts="E"
+          @click="emit('write')"
+        >
+          {{ w.write }}
+        </button>
+        <button
+          type="button"
+          class="square"
+          :aria-label="w.shrink"
+          :title="w.shrink"
+          @click="emit('close')"
+        >
+          <Icon name="close" />
+        </button>
       </template>
-      <!-- Who may write a page is known to Office alone. -->
-      <button
-        v-if="thing.type === 'page' || (thing.type !== 'card' && canEdit)"
-        type="button"
-        class="text"
-        aria-keyshortcuts="E"
-        @click="emit('write')"
-      >
-        {{ w.write }}
-      </button>
-      <button
-        type="button"
-        class="square"
-        :aria-label="w.shrink"
-        :title="w.shrink"
-        @click="emit('close')"
-      >
-        <Icon name="close" />
-      </button>
     </header>
     <div
       ref="body"

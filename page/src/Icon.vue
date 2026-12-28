@@ -4,6 +4,9 @@ import { NOTE_DRAWINGS } from "./noteIcons";
 
 /** Map's own buttons and things. */
 const PATHS = {
+  play: "M7 4.500v15l12-7.500z",
+  before: "M15 6l-6 6 6 6",
+  after: "M9 6l6 6-6 6",
   page: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4",
   card: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 12l2.5 2.5 4.5-5",
   note: "M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 20v-6h6",
