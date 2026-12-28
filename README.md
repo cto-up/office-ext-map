@@ -38,6 +38,8 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 3. Run `make dev OFFICE=<address of a test organization>`, and select **Allow** in the browser.
    Check: **Map** is in the menu. Ctrl+C removes it.
 
+> Note: a version of the two packages that npm does not have yet: `make install PACKAGES=<folder of their .tgz>`.
+
 > Note: to give the address once for all: `git config office.address <address>`.
 
 > Note: it needs `office-ext-sdk` 0.2.1 and `office-ext` 0.2.2, and an Office that has them.
