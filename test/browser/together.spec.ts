@@ -60,7 +60,8 @@ test("two people write one note at once, and nobody's words are lost", async ({
   await page.keyboard.type("The ");
   await field(ana).press("ControlOrMeta+End");
   await page.keyboard.type(" in euros");
-  await field(ben).focus();
+  // By the editor itself: Playwright's own focus puts the caret at the start.
+  await ben.locator("office-text").evaluate((el: HTMLElement) => el.focus());
   await page.keyboard.type("new ");
   for (const f of [ana, ben])
     await expect.poll(() => written(f)).toBe("The new Price in euros");
