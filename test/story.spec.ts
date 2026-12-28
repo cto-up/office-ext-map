@@ -8,7 +8,7 @@ import {
   upFrom,
   type Thing,
 } from "../page/src/model";
-import { nextOf } from "../page/src/story";
+import { nextOf, startOf, stepFrom } from "../page/src/story";
 
 const box = (id: string, type: string, x: number, w: number): Thing =>
   ({ id, type, map: "m", x, y: type === "group" ? 0 : 50, w, h: w }) as Thing;
@@ -107,4 +107,27 @@ describe("the way of a story", () => {
       ),
     ).toBe("a d b");
   });
+});
+
+describe("a kept story", () => {
+  const can = (id: string) => id !== "gone";
+  it("goes from step to step, past what cannot be shown", () => {
+    const steps = ["gone", "a", "gone", "gone", "b", "a", "gone"];
+    expect(stepFrom(steps, -1, 1, can)).toBe(1);
+    expect(stepFrom(steps, 1, 1, can)).toBe(4);
+    expect(stepFrom(steps, 4, 1, can)).toBe(5);
+    expect(stepFrom(steps, 5, 1, can)).toBe(-1);
+    expect(stepFrom(steps, 4, -1, can)).toBe(1);
+    expect(stepFrom(steps, 1, -1, can)).toBe(-1);
+  });
+});
+
+it("a story along the arrows starts where none arrives, or at the first thing", () => {
+  const arrows = [
+    { from: "b", to: "c" },
+    { from: "c", to: "a" },
+  ];
+  expect(startOf(["x", "a", "b", "c"], arrows)).toBe("b");
+  expect(startOf(["x", "a"], [])).toBe("x");
+  expect(startOf([], [])).toBeUndefined();
 });

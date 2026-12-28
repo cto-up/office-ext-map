@@ -260,8 +260,22 @@ export interface ArrowEl {
   to: string;
   label: string;
 }
+/** A story that was kept: its things, in the order they are shown. */
+export interface StoryEl {
+  id: string;
+  map: string;
+  type: "story";
+  name: string;
+  steps: string[];
+}
 export type Thing = RefEl | NoteEl | GroupEl;
-export type El = MapEl | Thing | ArrowEl;
+export type El = MapEl | Thing | ArrowEl | StoryEl;
+/** What a map holds. */
+export interface Held {
+  things: Thing[];
+  arrows: ArrowEl[];
+  stories: StoryEl[];
+}
 
 export const LIMIT = {
   /** Of all the maps of a team together: Office's own for one page. */
@@ -270,6 +284,8 @@ export const LIMIT = {
   maps: 40,
   things: 300,
   arrows: 500,
+  stories: 10,
+  steps: 100,
   note: 2_000,
   name: 80,
   /** From here on, the list of maps says what is left. */
@@ -317,7 +333,7 @@ export const timeOf = (id: string): number =>
 /** The elements of the page's state, by what they are and the map they name. */
 export function sorted(elements: Record<string, AppElement>, locale: string) {
   const maps: MapEl[] = [];
-  const of = new Map<string, { things: Thing[]; arrows: ArrowEl[] }>();
+  const of = new Map<string, Held>();
   for (const [id, raw] of Object.entries(elements)) {
     const el = { ...raw, id } as unknown as El;
     if (el.type === "map") {
@@ -325,13 +341,16 @@ export function sorted(elements: Record<string, AppElement>, locale: string) {
       continue;
     }
     let at = of.get(el.map);
-    if (!at) of.set(el.map, (at = { things: [], arrows: [] }));
+    if (!at) of.set(el.map, (at = { things: [], arrows: [], stories: [] }));
     if (el.type === "arrow") at.arrows.push(el);
+    else if (el.type === "story") at.stories.push(el);
     else at.things.push(el);
   }
   maps.sort(
     (a, b) => a.order - b.order || a.name.localeCompare(b.name, locale),
   );
+  for (const { stories } of of.values())
+    stories.sort((a, b) => a.name.localeCompare(b.name, locale));
   return { maps, of };
 }
 

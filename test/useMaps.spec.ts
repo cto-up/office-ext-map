@@ -1,7 +1,7 @@
 import { OfficeApp, type AppElement, type AppOp } from "office-ext-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { wordsFor } from "../page/src/i18n";
-import { newId } from "../page/src/model";
+import { LIMIT, newId } from "../page/src/model";
 import { put, useMaps } from "../page/src/useMaps";
 
 const w = wordsFor("en");
@@ -285,5 +285,69 @@ it("keeps the id of an element out of it", () => {
     op: "put",
     id: "a",
     element: { type: "map", name: "M", order: 1 },
+  });
+});
+
+describe("the stories of a map", () => {
+  const story = (m: string, steps: string[], name = "Tour"): AppElement => ({
+    type: "story",
+    map: m,
+    name,
+    steps,
+  });
+  const many = (n: number) => Array.from({ length: n }, () => "n1");
+
+  it("are beside its things, not among them", () => {
+    const { maps } = open({
+      m1: map("One"),
+      n1: note("m1"),
+      s2: story("m1", ["n1"], "Zebra"),
+      s1: story("m1", ["n1"], "Apple"),
+    });
+    expect(maps.of("m1").things.map((t) => t.id)).toEqual(["n1"]);
+    expect(maps.of("m1").stories.map((s) => s.name)).toEqual([
+      "Apple",
+      "Zebra",
+    ]);
+  });
+  it("have 100 steps at most, and a map 10 of them", () => {
+    const stories = (n: number) =>
+      Object.fromEntries(
+        Array.from({ length: n }, (_, i) => [`s${i}`, story("m1", ["n1"])]),
+      );
+    const add = (steps: string[]) => [
+      { op: "put" as const, id: "new", element: story("m1", steps) },
+    ];
+    const nine = open({ m1: map("One"), n1: note("m1"), ...stories(9) }).maps;
+    expect(nine.refusal(add(many(LIMIT.steps)))).toBe("");
+    expect(nine.refusal(add(many(LIMIT.steps + 1)))).toBe(
+      w.tooMany.steps(LIMIT.steps + 1),
+    );
+    const ten = open({ m1: map("One"), n1: note("m1"), ...stories(10) }).maps;
+    expect(ten.refusal(add(["n1"]))).toBe(w.tooMany.stories);
+  });
+  it("do not count as things", () => {
+    const things = Object.fromEntries(
+      Array.from({ length: LIMIT.things - 1 }, (_, i) => [`n${i}`, note("m1")]),
+    );
+    const { maps } = open({
+      m1: map("One"),
+      ...things,
+      s1: story("m1", ["n1"]),
+    });
+    expect(maps.refusal([{ op: "put", id: "last", element: note("m1") }])).toBe(
+      "",
+    );
+  });
+  it("go with their map", async () => {
+    const { maps, posts } = open({
+      m1: map("One"),
+      n1: note("m1"),
+      s1: story("m1", ["n1"]),
+    });
+    await maps.remove(maps.mapOf("m1")!);
+    await vi.waitFor(() =>
+      expect(posts.flat().map((op) => op.id)).toEqual(["m1", "s1", "n1"]),
+    );
   });
 });

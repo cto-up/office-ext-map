@@ -376,6 +376,27 @@ const en = {
   emptyMap: "Nothing on this map yet.",
   people: "On this map now",
 
+  present: "Present",
+  followArrows: "Follow the arrows",
+  followHint: "From the selected thing, or the first one",
+  editStories: "Rename or delete a story",
+  stories: "Stories",
+  steps: (n: number) => `${n} step${s(n)}`,
+  stepAt: (n: number, of: number) => (of ? `${n} of ${of}` : `Step ${n}`),
+  back: "Back",
+  next: "Next",
+  end: "End",
+  yourStory: (n: number) => `Your story: ${n} step${s(n)}`,
+  keepStory: "Keep it",
+  keepTitle: "Keep this story",
+  keepName: `Its name. ${who.everyone} can present it.`,
+  forgetStory: "Forget this story",
+  storyKept: (name: string) => `“${name}” is in Present`,
+  storyDeleted: (name: string) => `“${name}” was deleted`,
+  storyEmpty: "Nothing of this story is on the map any more.",
+  renameThis: (name: string) => `Rename “${name}”`,
+  deleteThis: (name: string) => `Delete “${name}”`,
+
   tooMany: {
     maps: `A team has ${LIMIT.maps} maps at most. Delete one first.`,
     things: (n: number) =>
@@ -389,6 +410,9 @@ const en = {
     note: (n: number) =>
       `A note has ${LIMIT.note.toLocaleString("en")} characters at most, this one has ${n.toLocaleString("en")}. Shorten it, or make a page of it.`,
     name: (n: number) => `${LIMIT.name} characters at most, this has ${n}.`,
+    stories: `A map has ${LIMIT.stories} stories at most. Delete one first.`,
+    steps: (n: number) =>
+      `A story has ${LIMIT.steps} steps at most, this one has ${n}. Tell a shorter one.`,
   },
 
   around: "Around a page",
@@ -826,6 +850,27 @@ const fr: Words = {
   emptyMap: "Rien sur cette carte pour le moment.",
   people: "Sur cette carte maintenant",
 
+  present: "Présenter",
+  followArrows: "Suivre les flèches",
+  followHint: "Depuis l'élément sélectionné, ou le premier",
+  editStories: "Renommer ou supprimer une histoire",
+  stories: "Histoires",
+  steps: (n) => `${n} étape${x(n)}`,
+  stepAt: (n, of) => (of ? `${n} sur ${of}` : `Étape ${n}`),
+  back: "Précédent",
+  next: "Suivant",
+  end: "Terminer",
+  yourStory: (n) => `Votre histoire : ${n} étape${x(n)}`,
+  keepStory: "La garder",
+  keepTitle: "Garder cette histoire",
+  keepName: `Son nom. ${qui.everyone} peut la présenter.`,
+  forgetStory: "Oublier cette histoire",
+  storyKept: (name) => `« ${name} » est dans Présenter`,
+  storyDeleted: (name) => `« ${name} » a été supprimée`,
+  storyEmpty: "Plus rien de cette histoire n'est sur la carte.",
+  renameThis: (name) => `Renommer « ${name} »`,
+  deleteThis: (name) => `Supprimer « ${name} »`,
+
   tooMany: {
     maps: `Une équipe a ${LIMIT.maps} cartes au plus. Supprimez-en une d'abord.`,
     things: (n) =>
@@ -839,6 +884,9 @@ const fr: Words = {
     note: (n) =>
       `Une note a ${LIMIT.note.toLocaleString("fr")} caractères au plus, celle-ci en a ${n.toLocaleString("fr")}. Raccourcissez-la, ou faites-en une page.`,
     name: (n) => `${LIMIT.name} caractères au plus, il y en a ${n}.`,
+    stories: `Une carte a ${LIMIT.stories} histoires au plus. Supprimez-en une d'abord.`,
+    steps: (n) =>
+      `Une histoire a ${LIMIT.steps} étapes au plus, celle-ci en a ${n}. Racontez-en une plus courte.`,
   },
 
   around: "Autour d'une page",

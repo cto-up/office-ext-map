@@ -801,6 +801,57 @@ button:disabled {
   font-weight: 600;
   translate: -50% 0;
 }
+.keep {
+  bottom: 14px;
+  left: 50%;
+  padding-left: 14px;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+@media (max-width: 1000px) {
+  .keep {
+    bottom: 76px;
+  }
+}
+.presenting {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+.presenting .said {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.presenting .count {
+  flex: none;
+  padding-right: 8px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+.canvas.showing .thing:is(.selected, :focus-visible) {
+  outline: none;
+}
+.story {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+}
+.story:last-child {
+  padding-bottom: 20px;
+}
+.top .present {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top .present.square {
+  justify-content: center;
+}
 .bar {
   z-index: 7;
   flex-wrap: wrap;

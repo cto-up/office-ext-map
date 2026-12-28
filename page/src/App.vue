@@ -31,9 +31,13 @@ import {
   unionOf,
   type RefEl,
   type Side,
+  type StoryEl,
   type Thing,
 } from "./model";
 import OutLine from "./OutLine.vue";
+import PresentBar from "./PresentBar.vue";
+import StoryList from "./StoryList.vue";
+import type { Show } from "./story";
 import { officeAddress, pathTo, placeOf, type Place } from "./place";
 import { useFacts, type Page } from "./useFacts";
 import { put, useMaps } from "./useMaps";
@@ -184,7 +188,10 @@ type Ask =
   | "remove"
   | "import"
   | "text"
-  | "connect";
+  | "connect"
+  | "keep"
+  | "stories"
+  | "story";
 const ask = ref<Ask | null>(null);
 const about = shallowRef<Thing | null>(null);
 const refused = ref("");
@@ -251,6 +258,104 @@ function made(id: string, name: string) {
   ask.value = null;
   openMap(id);
   say(w.imported(name));
+}
+
+// ---- Presenting, and the stories that are kept
+
+const show = shallowRef<Show | null>(null);
+const NOWHERE = { n: 0, of: 0, name: "", whole: true };
+const told = shallowRef(NOWHERE);
+const presentChoices = computed(() => {
+  const { stories } = here.value;
+  return [
+    ...stories.map((s) => ({
+      id: s.id,
+      label: s.name,
+      hint: w.steps(s.steps.length),
+    })),
+    { id: "*", label: w.followArrows, hint: w.followHint },
+    ...(app.canEdit && stories.length
+      ? [{ id: "edit", label: w.editStories }]
+      : []),
+  ];
+});
+function present(id: string) {
+  if (id === "edit") return open("stories");
+  const story = here.value.stories.find((s) => s.id === id);
+  if (story && !story.steps.some((id) => mayShow(id))) return say(w.storyEmpty);
+  const from = view.value === "map" ? place.value.at : "";
+  if (view.value !== "map") look("map");
+  told.value = NOWHERE;
+  show.value = {
+    name: story?.name ?? map.value!.name,
+    ...(story ? { steps: story.steps } : { from }),
+  };
+  // Not every browser has it, as on a phone: the page is then as large as it was.
+  void document.documentElement.requestFullscreen?.().catch(() => {});
+}
+const mayShow = (id: string) => {
+  const t = here.value.things.find((t) => t.id === id);
+  return (
+    !!t &&
+    ((t.type !== "page" && t.type !== "card") || facts.titleOf(t) !== null)
+  );
+};
+const presentButton = () =>
+  document.querySelector<HTMLElement>(".top .present");
+function endShow() {
+  if (!show.value) return;
+  show.value = null;
+  if (document.fullscreenElement) void document.exitFullscreen();
+  void nextTick(() => presentButton()?.focus());
+}
+/** The browser's own way out of full screen, as Escape, ends it too. */
+const screened = () => {
+  if (!document.fullscreenElement) endShow();
+  else if (!show.value) void document.exitFullscreen();
+};
+document.addEventListener("fullscreenchange", screened);
+onBeforeUnmount(() =>
+  document.removeEventListener("fullscreenchange", screened),
+);
+watch(
+  () => [map.value?.id, view.value],
+  () => (!map.value || view.value !== "map") && endShow(),
+);
+
+const kept = shallowRef<string[]>([]);
+const story = shallowRef<StoryEl | null>(null);
+function askKeep(steps: string[]) {
+  kept.value = steps;
+  open("keep");
+}
+async function keep(name: string) {
+  const el: StoryEl = {
+    id: newId("story"),
+    type: "story",
+    map: place.value.map,
+    name,
+    steps: kept.value,
+  };
+  refused.value = maps.refusal([put(el)]);
+  if (refused.value) return;
+  ask.value = null;
+  if (!(await maps.change([put(el)]))) return;
+  canvas.value?.forgetWay();
+  say(w.storyKept(name), () => void maps.undo());
+}
+function askStory(s: StoryEl) {
+  story.value = s;
+  open("story");
+}
+async function renameStory(name: string) {
+  const { id } = story.value!;
+  if (await maps.change([{ op: "patch", id, fields: { name } }]))
+    ask.value = null;
+}
+async function removeStory({ id, name }: StoryEl) {
+  ask.value = null;
+  if (await maps.change([{ op: "del", id }]))
+    say(w.storyDeleted(name), () => void maps.undo());
 }
 
 // ---- Things to add
@@ -515,7 +620,7 @@ async function save() {
       />
     </template>
     <template v-else>
-      <div class="top">
+      <div v-if="!show" class="top">
         <DropDown class="name" :choices="mapChoices" @pick="change">
           <h1 dir="auto">{{ map.name }}</h1>
           <Icon name="down" />
@@ -544,6 +649,17 @@ async function save() {
           </li>
           <li v-if="faces.length > 5" class="face">+{{ faces.length - 5 }}</li>
         </ul>
+        <DropDown
+          v-if="here.things.length && view !== 'links'"
+          :class="['present', narrow ? 'square' : 'quiet']"
+          end
+          :label="narrow ? w.present : undefined"
+          :choices="presentChoices"
+          @pick="present"
+          ><Icon name="play" /><template v-if="!narrow">{{
+            w.present
+          }}</template></DropDown
+        >
         <DropDown
           v-if="app.canEdit && !narrow"
           class="main"
@@ -576,6 +692,7 @@ async function save() {
         :facts="facts"
         :at="place.at"
         :others="near"
+        :show="show"
         :w="w"
         :adds="addChoices"
         @grow="
@@ -583,6 +700,9 @@ async function save() {
             add(what, { from, side, end, words })
         "
         @added="sayAdded"
+        @step="told = $event"
+        @end="endShow"
+        @keep="askKeep"
         @write="writePage"
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="openThing"
@@ -674,7 +794,17 @@ async function save() {
           @add="(p) => addNear(p, null)"
         />
       </div>
-      <div v-if="narrow && app.canEdit && view !== 'links'" class="foot">
+      <PresentBar
+        v-if="show"
+        :title="show.name"
+        :at="told"
+        :w="w"
+        @back="canvas?.back()"
+        @next="canvas?.forward()"
+        @whole="canvas?.overview()"
+        @end="endShow"
+      />
+      <div v-else-if="narrow && app.canEdit && view !== 'links'" class="foot">
         <button type="button" class="main" @click="open('add')">
           <Icon name="plus" />{{ w.add }}
         </button>
@@ -724,6 +854,34 @@ async function save() {
       :w="w"
       @close="ask = null"
       @done="$event && (ask === 'new' ? make($event) : rename($event))"
+    />
+    <AskText
+      v-else-if="ask === 'keep'"
+      :heading="w.keepTitle"
+      :label="w.keepName"
+      :action="w.save"
+      :refused="refused"
+      :w="w"
+      @close="ask = null"
+      @done="keep"
+    />
+    <AskText
+      v-else-if="ask === 'story' && story"
+      :heading="w.rename"
+      :label="w.name"
+      :value="story.name"
+      :action="w.save"
+      :w="w"
+      @close="ask = null"
+      @done="renameStory"
+    />
+    <StoryList
+      v-else-if="ask === 'stories'"
+      :stories="here.stories"
+      :w="w"
+      @close="ask = null"
+      @rename="askStory"
+      @remove="removeStory"
     />
     <AskText
       v-else-if="ask === 'text' && about"

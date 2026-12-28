@@ -69,7 +69,7 @@ import {
   viewOn,
   type Opening,
 } from "./stage";
-import { nextOf } from "./story";
+import { nextOf, startOf, stepFrom, type Show } from "./story";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { put, type Maps } from "./useMaps";
@@ -83,6 +83,8 @@ const props = defineProps<{
   /** The thing the address names. */
   at: string;
   others: AppPresence[];
+  /** What is presented: nothing can be changed meanwhile. */
+  show: Show | null;
   w: Words;
   /** What may be added at the end of an arrow, beside a note. */
   adds: Choice[];
@@ -99,10 +101,14 @@ const emit = defineEmits<{
   /** A page, to be written beside the map. */
   write: [page: string];
   added: [title: string];
+  /** Where what is presented is; `of` is 0 when nobody can say. */
+  step: [at: { n: number; of: number; name: string; whole: boolean }];
+  end: [];
+  keep: [steps: string[]];
 }>();
 type Point = { x: number; y: number };
 
-const canEdit = computed(() => props.app.canEdit);
+const canEdit = computed(() => props.app.canEdit && !props.show);
 const here = computed(() => props.maps.of(props.map.id));
 const things = computed(() => here.value.things);
 const byId = computed(() => new Map(things.value.map((t) => [t.id, t])));
@@ -188,6 +194,9 @@ const counts = computed(() => {
         by.set(g, (by.get(g) ?? 0) + 1);
   return by;
 });
+/** The groups that are folded when the map is opened. */
+const startFolds = (now: Thing[]) =>
+  now.filter((t) => t.type === "group" && t.folded).map((t) => t.id);
 let begun = false;
 watch(
   things,
@@ -195,10 +204,9 @@ watch(
     if (!now.length) return;
     if (!begun) {
       begun = true;
-      const start = now.filter((t) => t.type === "group" && t.folded);
       const sought = upFrom(inside.value, props.at);
       return foldTo(
-        new Set(start.map((t) => t.id).filter((id) => !sought.includes(id))),
+        new Set(startFolds(now).filter((id) => !sought.includes(id))),
         0,
       );
     }
@@ -322,11 +330,13 @@ let looked = false;
 function measure() {
   const r = root.value!.getBoundingClientRect();
   if (!r.width) return;
+  const same = size.w === r.width && size.h === r.height;
   size.w = r.width;
   size.h = r.height;
   // Made larger to present, what is open stays in the middle.
-  const t = byId.value.get(openId.value);
-  if (t && !steered && !playing) view.value = viewFor(t);
+  const to = same || steered ? null : aim();
+  if (to && playing) play(openId.value, to);
+  else if (to) view.value = to;
   if (!looked && things.value.length) first();
 }
 function first() {
@@ -403,7 +413,15 @@ function steer() {
   filled.value = false;
   framed.value = "";
 }
-const viewFor = (t: Thing) => viewOn(restAt(t), stageZoom(size), size);
+const viewFor = (t: Thing) =>
+  t.type === "group"
+    ? fit(restAt(t), size.w, size.h, 1.6)
+    : viewOn(restAt(t), stageZoom(size), size);
+/** The view of what the story is on. */
+function aim(): View | null {
+  const t = byId.value.get(openId.value || framed.value);
+  return t ? viewFor(t) : props.show && begun ? wholeView() : null;
+}
 function opening(t: Thing, p: number): Opening {
   const box = restAt(t);
   const { w, h } = t.type === "group" ? box : openSize(size);
@@ -485,7 +503,7 @@ function expand(t: Thing, { back = false } = {}) {
   unfold(t.id);
   choose([t.id]);
   if (t.type === "group") {
-    play("", fit(restAt(t), size.w, size.h, 1.6));
+    play("", viewFor(t));
     framed.value = t.id;
     return focusOn(t.id);
   }
@@ -567,8 +585,9 @@ function waysOf(id: string) {
     ),
   };
 }
-function onward() {
-  const next = nextOf(openId.value || framed.value, {
+/** Whether there was a next one. */
+function onward(): boolean {
+  const next = nextOf(shownNow() || (props.show && path.value.at(-1)) || "", {
     order: ordered.value.filter((t) => !shut(t)).map((t) => t.id),
     inside: inside.value,
     arrows: here.value.arrows,
@@ -576,6 +595,7 @@ function onward() {
     seenAs,
   });
   if (next) expand(byId.value.get(next)!);
+  return !!next;
 }
 /** The way one came. */
 function backward() {
@@ -584,6 +604,130 @@ function backward() {
   path.value = been.slice(0, -1);
   expand(byId.value.get(been.at(-2)!)!, { back: true });
 }
+const shownNow = () => openId.value || framed.value;
+
+// ---- Presenting: a kept story, or along the arrows
+
+/** Of a kept story, which of its steps. */
+const step = ref(-1);
+const can = (id: string) => {
+  const t = byId.value.get(id);
+  return !!t && !shut(t);
+};
+const current = computed(() =>
+  props.show?.steps ? props.show.steps[step.value] : path.value.at(-1),
+);
+/** The person's own folds, for when it ends. */
+let ownFolds: ReadonlySet<string> = new Set();
+/** Nothing open, and no story yet. */
+function clear() {
+  if (editing.value) finish();
+  settle();
+  rest();
+  cancelAnimationFrame(playing);
+  playing = 0;
+  acts.value = [];
+  openId.value = "";
+  filled.value = false;
+  choose([]);
+  forgetWay();
+}
+async function present() {
+  await nextTick();
+  if (!props.show) return;
+  clear();
+  step.value = -1;
+  ownFolds = folds.value;
+  foldTo(new Set(startFolds(things.value)), 0);
+  measure();
+  if (props.show.steps) return forward();
+  const { from = "" } = props.show;
+  const order = ordered.value.map((t) => t.id).filter(can);
+  const id = can(from) ? from : startOf(order, here.value.arrows);
+  if (id) expand(byId.value.get(id)!);
+}
+async function finished(was: Show) {
+  await nextTick();
+  if (was.steps) forgetWay();
+  choose([]);
+  foldTo(ownFolds, 0);
+  measure();
+  pullBack();
+}
+watch(
+  () => props.show,
+  (now, was) => (now ? present() : was && finished(was)),
+);
+onMounted(() => props.show && present());
+function forward() {
+  const steps = props.show!.steps;
+  if (!steps) return void (onward() || (shownNow() && showWhole()));
+  const next = stepFrom(steps, step.value, 1, can);
+  if (next < 0) return void (shownNow() && showWhole());
+  step.value = next;
+  expand(byId.value.get(steps[next]!)!);
+}
+/** First to where the story is, when the person looked elsewhere. */
+function back() {
+  const at = current.value;
+  if (at && shownNow() !== at && can(at))
+    return expand(byId.value.get(at)!, { back: true });
+  const steps = props.show!.steps;
+  if (!steps) return backward();
+  const last = stepFrom(steps, step.value, -1, can);
+  if (last < 0) return;
+  step.value = last;
+  expand(byId.value.get(steps[last]!)!, { back: true });
+}
+/** The whole map, and the story goes on from where it is. */
+function showWhole() {
+  choose([]);
+  steered = false;
+  play("", wholeView());
+}
+function overview() {
+  const at = current.value;
+  if (shownNow()) showWhole();
+  else if (at && can(at)) expand(byId.value.get(at)!, { back: true });
+}
+watch(
+  () => {
+    const steps = props.show?.steps;
+    const t = byId.value.get(current.value ?? "");
+    return {
+      n: steps
+        ? steps.slice(0, step.value + 1).filter(can).length
+        : path.value.length,
+      of: steps?.filter(can).length ?? 0,
+      name: t ? props.facts.nameOf(t) : "",
+      whole: !shownNow(),
+    };
+  },
+  (at) => props.show && emit("step", at),
+);
+function presentKey(e: KeyboardEvent) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") emit("end");
+  else if (k === "arrowright") forward();
+  else if (k === "arrowleft") back();
+  else if (k === "pagedown") readOr(true, forward);
+  else if (k === "pageup") readOr(false, back);
+  // The black-screen button of a presenter's remote sends one of the last two.
+  else if (["o", "b", "."].includes(k)) overview();
+  else return;
+  e.preventDefault();
+}
+watch(
+  () => !!props.show,
+  (on) => {
+    if (on) window.addEventListener("keydown", presentKey);
+    else window.removeEventListener("keydown", presentKey);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => window.removeEventListener("keydown", presentKey));
+
 /** What an arrow joins to the open thing, which stays bright. */
 const joined = computed(() => {
   if (!openId.value) return null;
@@ -1479,7 +1623,7 @@ function drawnAt(t: Thing) {
 }
 const nowAt = (t: Thing): Box => boxes.value.get(t.id) ?? boxOf(t);
 const pointers = computed(() =>
-  props.others.flatMap((p) => {
+  (props.show ? [] : props.others).flatMap((p) => {
     const { x, y } = tells(p);
     if (typeof x !== "number" || typeof y !== "number") return [];
     const { tx, ty, zoom } = view.value;
@@ -1706,6 +1850,11 @@ const WAYS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
+/** Reads the open thing to its end, then goes on. */
+function readOr(down: boolean, go: () => unknown) {
+  if (opened()?.reads(down)) opened()!.scroll(down);
+  else go();
+}
 /** With a thing open, or a group in view, keys tell the story: a presenter's
  * remote sends Page Down, which reads to the end first. */
 function onStage(e: KeyboardEvent): boolean {
@@ -1715,18 +1864,16 @@ function onStage(e: KeyboardEvent): boolean {
   else if (e.key === "ArrowLeft") backward();
   else if (e.key.toLowerCase() === "e" && openId.value)
     write(byId.value.get(openId.value)!);
-  else if (e.key === "PageDown" || e.key === "PageUp") {
-    const down = e.key === "PageDown";
-    if (opened()?.reads(down)) opened()!.scroll(down);
-    else if (down) onward();
-    else backward();
-  } else
+  else if (e.key === "PageDown") readOr(true, onward);
+  else if (e.key === "PageUp") readOr(false, backward);
+  else
     return (
       /^Arrow/.test(e.key) && !(e.target as Element).closest(".sheet .body")
     );
   return true;
 }
 function key(e: KeyboardEvent) {
+  if (props.show) return;
   const el = e.target as HTMLElement;
   if (el.closest("input, textarea")) return;
   const cmd = e.metaKey || e.ctrlKey;
@@ -1828,8 +1975,12 @@ function settle() {
 onBeforeUnmount(settle);
 function forget() {
   choose([]);
+  forgetWay();
+}
+function forgetWay() {
   path.value = [];
   told.value = new Set();
+  ended = true;
 }
 /** A second press on the same thing opens it. The browser's own event names
  * the canvas, which holds the pointer. */
@@ -1849,6 +2000,7 @@ function pressed(id: string) {
 // ---- Beside the selection
 
 const barAt = computed(() => {
+  if (props.show) return null;
   const { tx, ty, zoom } = view.value;
   let box: Box | null = null;
   const writing = edited.value?.type === "note" ? edited.value : null;
@@ -1937,8 +2089,15 @@ const shown = computed(() =>
   }),
 );
 
+/** The story just told, as it can be kept. */
+const way = computed(() => path.value.filter((id) => byId.value.has(id)));
+
 defineExpose({
   centre,
+  forward,
+  back,
+  overview,
+  forgetWay,
   /** Shows what was just added, selected. */
   async reveal(ids: string[]) {
     await nextTick();
@@ -1967,6 +2126,7 @@ defineExpose({
         pulling,
         many: things.length > 100,
         far: view.zoom < 0.45,
+        showing: props.show,
       },
     ]"
     role="region"
@@ -2123,6 +2283,7 @@ defineExpose({
         :p="a.p"
         v-bind="ways.get(t.id)!"
         :inert="t.id !== openId"
+        :presenting="!!props.show"
         :can-edit="canEdit"
         :w="w"
         :locale="app.context.locale"
@@ -2429,7 +2590,35 @@ defineExpose({
         <Icon name="redo" />
       </button>
     </div>
-    <div v-show="!filled" class="zoom floating">
+    <div
+      v-if="
+        canEdit &&
+        way.length > 1 &&
+        !openId &&
+        !framed &&
+        !editing &&
+        tool === 'select' &&
+        !pulling
+      "
+      class="keep floating"
+      role="group"
+      :aria-label="w.stories"
+    >
+      <span>{{ w.yourStory(way.length) }}</span>
+      <button type="button" class="text" @click="emit('keep', way)">
+        {{ w.keepStory }}
+      </button>
+      <button
+        type="button"
+        class="square"
+        :aria-label="w.forgetStory"
+        :title="w.forgetStory"
+        @click="forgetWay"
+      >
+        <Icon name="close" />
+      </button>
+    </div>
+    <div v-if="!props.show" v-show="!filled" class="zoom floating">
       <button
         type="button"
         class="square"

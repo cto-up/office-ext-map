@@ -13,6 +13,7 @@ import {
   inReadingOrder,
   COLORS,
   inverse,
+  LIMIT,
   NOTE_ICONS,
   newId,
   snap,
@@ -257,4 +258,10 @@ it("a note's colours and icons are those that Office lets in", () => {
   expect(group.properties.color.enum).toEqual(["", ...COLORS]);
   expect(group.properties.icon.enum).toEqual(["", ...NOTE_ICONS]);
   expect(group.required).toEqual(["type", "map", "x", "y", "w", "h", "title"]);
+});
+
+it("Office lets in stories with the limits that the page says", () => {
+  const { name, steps } = extension.apps[0]!.elements.story.properties;
+  expect(name.maxLength).toBe(LIMIT.name);
+  expect(steps.maxItems).toBe(LIMIT.steps);
 });

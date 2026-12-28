@@ -12,6 +12,7 @@ import {
   timeOf,
   type ArrowEl,
   type El,
+  type Held,
   type MapEl,
   type Thing,
 } from "./model";
@@ -28,7 +29,7 @@ const OPS = 20;
 const POSTS = 20;
 const POST_WINDOW = 10_000;
 const DAY = 86_400_000;
-const NONE = { things: [] as Thing[], arrows: [] as ArrowEl[] };
+const NONE: Held = { things: [], arrows: [], stories: [] };
 const bytes = (v: unknown) => new Blob([JSON.stringify(v)]).size;
 
 export const put = ({ id, ...element }: El): AppOp => ({
@@ -85,6 +86,8 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
       const name = el.name ?? el.title ?? el.label;
       if (typeof name === "string" && chars(name) > LIMIT.name)
         return w.tooMany.name(chars(name));
+      const steps = el.type === "story" ? (el.steps as string[]).length : 0;
+      if (steps > LIMIT.steps) return w.tooMany.steps(steps);
     }
     if (grows((e) => e.type === "map", LIMIT.maps)) return w.tooMany.maps;
     const touched = new Set(
@@ -92,7 +95,7 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     );
     for (const map of touched) {
       const things = grows(
-        (e) => e.map === map && e.type !== "arrow",
+        (e) => e.map === map && e.type !== "arrow" && e.type !== "story",
         LIMIT.things,
       );
       if (things) return w.tooMany.things(things);
@@ -101,6 +104,8 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
         LIMIT.arrows,
       );
       if (arrows) return w.tooMany.arrows(arrows);
+      if (grows((e) => e.map === map && e.type === "story", LIMIT.stories))
+        return w.tooMany.stories;
     }
     const all = grows(() => true, LIMIT.elements);
     if (all) return w.tooMany.elements(all, largest());
@@ -255,10 +260,12 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     send([{ op: "patch", id: map.id, fields: { name: name.trim() } }]);
 
   async function remove(map: MapEl) {
-    const { things, arrows } = of(map.id);
+    const { things, arrows, stories } = of(map.id);
     if (!(await send([{ op: "del", id: map.id }]))) return false;
     say(w.removed(map.name));
-    void send([...arrows, ...things].map(({ id }) => ({ op: "del", id })));
+    void send(
+      [...stories, ...arrows, ...things].map(({ id }) => ({ op: "del", id })),
+    );
     return true;
   }
 
@@ -268,7 +275,11 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     const there = new Set(maps.value.map((m) => m.id));
     const lost = [...state.value.of]
       .filter(([map]) => !there.has(map) && now - timeOf(map) > DAY)
-      .flatMap(([, { things, arrows }]) => [...arrows, ...things])
+      .flatMap(([, { things, arrows, stories }]) => [
+        ...stories,
+        ...arrows,
+        ...things,
+      ])
       .slice(0, OPS * 5);
     if (lost.length) void send(lost.map(({ id }) => ({ op: "del", id })));
   }

@@ -93,6 +93,32 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 > A picture, a chart or a list of cards in a page says "shown in Office": open the page there to see it.
 > Only you see what you open. Share your screen to present it.
 
+## Present it
+
+1. Select **Present**, then **Follow the arrows**, or a story that was kept.
+   Check: only the map is left, full screen, with the step at the bottom.
+2. Go on with the right arrow key, a presenter's remote, or **Next**.
+3. To end, press Escape, or select **End**.
+   Check: the map is as it was before.
+
+| To                             | Do this                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Show the whole map for a while | O, or the remote's black-screen button (B or a full stop). The same again goes back, the right arrow goes on |
+| Answer a question              | Double-click anything. The left arrow key comes back to the step                                             |
+
+> Note: nothing can be moved or changed while presenting. After the last step, the whole map is shown.
+
+### Keep a story
+
+1. Tell it once, in its order: double-click each thing, as above. Then press Escape.
+   Check: the map says **Your story**, and its number of steps.
+2. Select **Keep it**, and give it a name.
+   Check: it is in **Present**, for everyone in your team.
+
+To rename or delete one: **Present**, then **Rename or delete a story**. To change its order: tell it again, keep it, and delete the first.
+
+> Note: a step that was taken off the map, or that your team can no longer open, is skipped.
+
 ## Find related pages
 
 1. Select a page on the map, then **Links**.
@@ -115,7 +141,7 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Group                                   | A group. Its picture is left out                                                    |
 | Arrow and its words                     | An arrow. Its sides, ends and colour are left out                                   |
 
-> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon is left out.
+> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon is left out, and so are the stories.
 
 ## Limits
 
@@ -125,6 +151,7 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | All the maps of a team together            | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
 | A map                                      | 300 things and 500 arrows                                            |
 | A note, its Markdown signs counted         | 2,000 characters                                                     |
+| Stories of a map                           | 10, of 100 steps each                                                |
 | A name, a group's name, what an arrow says | 80 characters                                                        |
 | A file to import                           | 1 MB                                                                 |
 | The text of an open page                   | Its first 100,000 characters                                         |

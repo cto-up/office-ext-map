@@ -1,6 +1,37 @@
 /** The way of a story: where it goes from one thing to the next. */
 import { upFrom } from "./model";
 
+/** What the page presents. */
+export interface Show {
+  name: string;
+  /** Of a kept story; none, to follow the arrows. */
+  steps?: string[];
+  /** Where to start along the arrows. */
+  from?: string;
+}
+
+/** The next step that can be shown, or the one before; -1 when none is left. */
+export function stepFrom(
+  steps: string[],
+  at: number,
+  by: 1 | -1,
+  can: (id: string) => boolean,
+): number {
+  let i = at + by;
+  while (i >= 0 && i < steps.length && !can(steps[i]!)) i += by;
+  return i < steps.length ? i : -1;
+}
+
+/** Where a story starts along the arrows: the first thing none comes to. */
+export const startOf = (
+  order: string[],
+  arrows: { from: string; to: string }[],
+): string | undefined => {
+  const from = new Set(arrows.map((a) => a.from));
+  const to = new Set(arrows.map((a) => a.to));
+  return order.find((id) => from.has(id) && !to.has(id)) ?? order[0];
+};
+
 /** A group that was told is a chapter: what is in it comes before what is
  * after it. Else along the arrows, first where the story has not been. */
 export function nextOf(

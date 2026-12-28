@@ -96,7 +96,7 @@ test("the whole team: a dot chosen, its panel, the filters, and the same as a li
     const at = (await picture.boundingBox())!;
     for (let y = 40; y < at.height - 60; y += 30)
       for (let x = 60; x < at.width - 60; x += 30) {
-        await picture.click({ position: { x, y } });
+        await page.mouse.click(at.x + x, at.y + y);
         if (await ana!.locator(".about").count()) return;
       }
   };
