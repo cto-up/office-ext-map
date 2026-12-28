@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { AppCard, AppPageText } from "office-ext-sdk";
 import { computed, useTemplateRef } from "vue";
-import Colors from "./Colors.vue";
 import Icon from "./Icon.vue";
+import NoteLook from "./NoteLook.vue";
 import type { Words } from "./i18n";
-import type { Box, Color, Thing } from "./model";
-import PageText from "./PageText.vue";
-import { dayOf, type Page } from "./useFacts";
+import type { Box, NoteEl, Thing } from "./model";
+import PassageBar from "./PassageBar.vue";
+import TextView from "./TextView.vue";
+import { dayOf, kindOf, type Page } from "./useFacts";
 
 /** An arrow of the open thing, and what is at its other end. */
 export interface Way {
@@ -41,11 +42,14 @@ const emit = defineEmits<{
   close: [];
   office: [];
   write: [];
-  color: [color: Color];
+  look: [fields: Partial<NoteEl>];
+  tick: [n: number, done: boolean];
   go: [way: Way];
   page: [id: string];
   link: [url: string];
   press: [];
+  /** Words chosen in the page, for a note or a new page. */
+  pull: [what: "note" | "page", words: string];
 }>();
 
 const style = computed(() => {
@@ -58,8 +62,15 @@ const style = computed(() => {
   };
 });
 const press = (e: MouseEvent) =>
-  (e.target as Element).closest("button, a") || emit("press");
+  (e.target as Element).closest("button, a, input") || emit("press");
 const body = useTemplateRef<HTMLElement>("body");
+const pulls = computed(
+  () =>
+    props.thing.type === "page" &&
+    props.canEdit &&
+    !!props.text &&
+    !!body.value,
+);
 defineExpose({
   id: () => props.thing.id,
   focus: () => body.value?.focus({ preventScroll: true }),
@@ -90,7 +101,7 @@ defineExpose({
       { small: width < 480 },
     ]"
     :style="style"
-    :aria-label="`${w.kinds[thing.type]}: ${name}`"
+    :aria-label="`${kindOf(thing, w)}: ${name}`"
     @click="press"
   >
     <header>
@@ -111,17 +122,22 @@ defineExpose({
       >
         {{ w.openOffice }}
       </button>
-      <template v-else-if="canEdit">
-        <Colors
-          v-if="thing.type === 'note'"
-          :color="thing.color"
-          :w="w"
-          @pick="(c) => emit('color', c)"
-        />
-        <button type="button" class="text" @click="emit('write')">
-          {{ w.write }}
-        </button>
-      </template>
+      <NoteLook
+        v-else-if="thing.type === 'note' && canEdit"
+        :note="thing"
+        :w="w"
+        @look="(fields) => emit('look', fields)"
+      />
+      <!-- Who may write a page is known to Office alone. -->
+      <button
+        v-if="thing.type === 'page' || (thing.type !== 'card' && canEdit)"
+        type="button"
+        class="text"
+        aria-keyshortcuts="E"
+        @click="emit('write')"
+      >
+        {{ w.write }}
+      </button>
       <button
         type="button"
         class="square"
@@ -132,11 +148,19 @@ defineExpose({
         <Icon name="close" />
       </button>
     </header>
-    <div ref="body" class="body" tabindex="0" role="group" :aria-label="name">
+    <div
+      ref="body"
+      class="body"
+      tabindex="0"
+      role="group"
+      :aria-label="name"
+      :aria-describedby="pulls ? 'passage-help' : undefined"
+    >
       <template v-if="thing.type === 'page'">
         <h2 dir="auto">{{ page?.title || w.untitled }}</h2>
         <template v-if="text">
-          <PageText
+          <TextView
+            page
             :markdown="text.markdown"
             :w="w"
             @page="(id) => emit('page', id)"
@@ -160,11 +184,28 @@ defineExpose({
           }}</span>
         </p>
       </template>
-      <p v-else-if="thing.type === 'note'" class="words" dir="auto">
-        <template v-if="thing.text">{{ thing.text }}</template>
-        <span v-else class="muted">{{ w.noteEmpty }}</span>
-      </p>
+      <div v-else-if="thing.type === 'note'" class="words">
+        <Icon v-if="thing.icon" class="mark" :name="thing.icon" />
+        <TextView
+          v-if="thing.text.trim()"
+          :markdown="thing.text"
+          :tick="canEdit"
+          :w="w"
+          @page="(id) => emit('page', id)"
+          @link="(url) => emit('link', url)"
+          @tick="(n, done) => emit('tick', n, done)"
+        />
+        <p v-else class="muted">{{ w.noteEmpty }}</p>
+      </div>
     </div>
+    <template v-if="pulls">
+      <p id="passage-help" class="sr">{{ w.passageHelp }}</p>
+      <PassageBar
+        :body="body!"
+        :w="w"
+        @pull="(what, words) => emit('pull', what, words)"
+      />
+    </template>
     <nav v-if="before.length || after.length" :aria-label="w.ways">
       <ul v-for="side in [before, after]" :key="side === before ? 'b' : 'a'">
         <li v-for="way in side" :key="way.arrow">

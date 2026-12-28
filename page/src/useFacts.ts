@@ -5,9 +5,10 @@ import {
   type AppPageText,
   type OfficeApp,
 } from "office-ext-sdk";
+import { textWords } from "office-ext-sdk/text";
 import { computed, ref, shallowRef } from "vue";
 import type { Words } from "./i18n";
-import type { RefEl, Thing } from "./model";
+import type { NoteEl, RefEl, Thing } from "./model";
 import { cut } from "./model";
 
 export type Page = Extract<AppPageRef, { title: string }>;
@@ -21,6 +22,12 @@ export const dayOf = (card: AppCard, locale: string) =>
         timeZone: "UTC",
       }).format(new Date(`${card.dueOn}T00:00:00Z`))
     : "";
+
+/** What a thing is, with the icon of a note: "Note, risk". */
+export const kindOf = (t: Thing, w: Words) =>
+  t.type === "note" && t.icon
+    ? `${w.note}, ${w.icons[t.icon].toLowerCase()}`
+    : w.kinds[t.type];
 
 /** How many texts are kept, so that going back shows one at once. */
 const MAX_TEXTS = 20;
@@ -107,6 +114,10 @@ export function useFacts(app: OfficeApp, w: Words) {
       Promise.all([readPages(idsOf(things)), readBoard(), readText(openText)]),
     );
 
+  /** One page, and the text that is open. */
+  const readAgain = (id: string) =>
+    tried(() => Promise.all([readPages([id]), readText(openText)]));
+
   const pageOf = (id: string): Page | null | undefined => {
     const p = pages.value.get(id);
     return p && (p.hidden ? null : p);
@@ -119,11 +130,22 @@ export function useFacts(app: OfficeApp, w: Words) {
     ((t.type === "page" ? pageOf(t.ref) : cardOf(t.ref)) === null
       ? null
       : undefined);
+  const read = new Map<string, { text: string; first: string }>();
+  /** The first line of a note, without its signs. */
+  function firstWords({ id, text }: NoteEl): string {
+    let known = read.get(id);
+    if (known?.text !== text) {
+      const first = textWords(text)
+        .split("\n")
+        .find((line) => line.trim());
+      read.set(id, (known = { text, first: first?.trim() ?? "" }));
+    }
+    return known!.first;
+  }
   /** What a thing is called in a sentence. */
   const nameOf = (t: Thing | undefined): string => {
     if (!t) return "";
-    if (t.type === "note")
-      return cut(t.text.split("\n")[0]!.trim() || w.note, 60);
+    if (t.type === "note") return cut(firstWords(t) || w.note, 60);
     if (t.type === "group") return t.title || w.group;
     const title = titleOf(t);
     if (title === null) return t.type === "page" ? w.lockedPage : w.lockedCard;
@@ -145,6 +167,7 @@ export function useFacts(app: OfficeApp, w: Words) {
     readText,
     learn,
     refresh,
+    readAgain,
     pageOf,
     cardOf,
     titleOf,

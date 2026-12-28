@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { AppCard } from "office-ext-sdk";
-import { computed } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
 import type { Thing } from "./model";
-import { dayOf, type Page } from "./useFacts";
+import { wholeLines } from "./lines";
+import TextView from "./TextView.vue";
+import { dayOf, kindOf, type Page } from "./useFacts";
 
 /** One thing of a map. What it says of a page or a card is given by Office. */
 const props = defineProps<{
@@ -31,7 +33,12 @@ const props = defineProps<{
   w: Words;
   locale: string;
 }>();
-defineEmits<{ takeOff: [] }>();
+defineEmits<{
+  takeOff: [];
+  page: [id: string];
+  link: [url: string];
+  tick: [n: number, done: boolean];
+}>();
 
 const locked = computed(
   () =>
@@ -51,7 +58,28 @@ const initials = computed(() =>
     .map((p) => [...p][0]?.toUpperCase() ?? "")
     .join(""),
 );
-const kind = computed(() => props.w.kinds[props.thing.type]);
+const kind = computed(() => kindOf(props.thing, props.w));
+
+/** Of a note with more than it has room for: the height of what is shown. */
+const cut = ref(0);
+const text = useTemplateRef<InstanceType<typeof TextView>>("text");
+const MORE = 18;
+watch(
+  () => [
+    text.value,
+    props.width,
+    props.height,
+    props.thing.type === "note" && [props.thing.text, props.thing.icon],
+  ],
+  () => {
+    const el = text.value?.$el as HTMLElement | undefined;
+    if (!el || props.thing.type !== "note") return;
+    const room = props.height - 28 - (props.thing.icon ? 36 : 0);
+    cut.value =
+      el.offsetHeight > room ? wholeLines(el, Math.max(MORE, room - MORE)) : 0;
+  },
+  { flush: "post", immediate: true },
+);
 </script>
 
 <template>
@@ -102,10 +130,26 @@ const kind = computed(() => props.w.kinds[props.thing.type]);
       </p>
     </template>
     <template v-else-if="thing.type === 'note'">
-      <p v-if="!editing" class="words" dir="auto">
-        <template v-if="thing.text">{{ thing.text }}</template>
-        <span v-else class="muted">{{ w.noteEmpty }}</span>
-      </p>
+      <template v-if="!editing">
+        <Icon v-if="thing.icon" class="mark" :name="thing.icon" />
+        <div
+          v-if="thing.text.trim()"
+          class="words"
+          :style="cut ? { height: `${cut}px` } : undefined"
+        >
+          <TextView
+            ref="text"
+            :markdown="thing.text"
+            :tick="canEdit"
+            :w="w"
+            @page="(id) => $emit('page', id)"
+            @link="(url) => $emit('link', url)"
+            @tick="(n, done) => $emit('tick', n, done)"
+          />
+        </div>
+        <p v-else-if="!thing.icon" class="muted">{{ w.noteEmpty }}</p>
+        <p v-if="cut" class="cut" aria-hidden="true">…</p>
+      </template>
     </template>
     <p v-else class="head" data-head dir="auto">
       {{ editing || thing.type !== "group" ? "" : thing.title }}

@@ -426,7 +426,8 @@ function key(e: KeyboardEvent) {
               : books.length
                 ? w.notebooks(books.length)
                 : w.allNotebooks
-          }}</span><Icon name="down" />
+          }}</span
+          ><Icon name="down" />
         </DropDown>
         <button
           type="button"

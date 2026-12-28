@@ -12,6 +12,35 @@ export const COLORS = [
 ] as const;
 export type Color = (typeof COLORS)[number];
 
+/** What a note may be marked with; Icon.vue draws them. */
+export const NOTE_ICONS = [
+  "idea",
+  "question",
+  "risk",
+  "decision",
+  "goal",
+  "done",
+  "blocked",
+  "person",
+  "team",
+  "date",
+  "time",
+  "money",
+  "launch",
+  "star",
+  "heart",
+  "flag",
+  "talk",
+  "chart",
+  "test",
+  "build",
+  "place",
+  "book",
+  "mail",
+  "key",
+] as const;
+export type NoteIcon = (typeof NOTE_ICONS)[number];
+
 export interface MapEl {
   id: string;
   type: "map";
@@ -35,8 +64,11 @@ export interface RefEl extends Placed {
 export interface NoteEl extends Placed {
   type: "note";
   h: number;
+  /** Markdown. */
   text: string;
   color: Color;
+  /** Left out, or empty: none. */
+  icon?: NoteIcon | "";
 }
 export interface GroupEl extends Placed {
   type: "group";

@@ -11,9 +11,11 @@ import {
   useTemplateRef,
   watch,
 } from "vue";
-import Colors from "./Colors.vue";
+import { tickText, type TextFormat } from "office-ext-sdk/text";
 import DropDown, { type Choice } from "./DropDown.vue";
+import Formats from "./Formats.vue";
 import Icon from "./Icon.vue";
+import NoteLook from "./NoteLook.vue";
 import type { Words } from "./i18n";
 import {
   around,
@@ -51,6 +53,7 @@ import {
   type View,
 } from "./model";
 import OpenThing, { type Way } from "./OpenThing.vue";
+import { PASSAGE } from "./PassageBar.vue";
 import {
   ease,
   openSize,
@@ -63,6 +66,7 @@ import {
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { put, type Maps } from "./useMaps";
+import { format, formatKeys } from "./writing";
 
 const props = defineProps<{
   app: OfficeApp;
@@ -84,7 +88,10 @@ const emit = defineEmits<{
   links: [page: string];
   takeOff: [ids: string[]];
   /** A new thing at the end of an arrow from this one. */
-  grow: [what: string, from: string, side: Side, end?: Point];
+  grow: [what: string, from: string, side: Side, end?: Point, words?: string];
+  /** A page, to be written beside the map. */
+  write: [page: string];
+  added: [title: string];
 }>();
 type Point = { x: number; y: number };
 
@@ -617,15 +624,25 @@ function reached(p: Point) {
   );
 }
 
+/** The press that ended was a move: it selects no link it was on. */
+let dragged = false;
+function clicked(e: MouseEvent) {
+  if (!dragged || !(e.target as Element).closest(".thing a")) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 function down(e: PointerEvent) {
   settle();
+  dragged = false;
   const el = e.target as Element;
   if (el.closest("button, input, textarea, .sheet")) return;
   near.value = null;
   if (editing.value) finish();
   const p = spot(e);
   fingers.set(e.pointerId, p);
-  root.value!.setPointerCapture(e.pointerId);
+  // A link gets its click, unless the press moves.
+  if (!el.closest("a")) root.value!.setPointerCapture(e.pointerId);
   if (fingers.size === 2) {
     const [a, b] = [...fingers.values()] as [typeof p, typeof p];
     held = null;
@@ -651,7 +668,9 @@ function down(e: PointerEvent) {
     return hold({ is: "link", id, side: dot.dot as Side }, p);
   }
   const end = el.closest<HTMLElement>("[data-end]")?.dataset.end as
-    "from" | "to" | undefined;
+    | "from"
+    | "to"
+    | undefined;
   if (end && pickedArrow.value) {
     const { a } = pickedArrow.value;
     rest();
@@ -747,6 +766,7 @@ function moved(e: PointerEvent) {
   if (held) {
     const [sx, sy] = [p.x - held.px, p.y - held.py];
     if (!held.moved && Math.hypot(sx, sy) < 4) return;
+    if (!held.moved) root.value!.setPointerCapture(e.pointerId);
     held.moved = true;
     const { zoom } = view.value;
     const [dx, dy] = [sx / zoom, sy / zoom];
@@ -815,6 +835,7 @@ async function up(e: PointerEvent) {
   const h = held;
   held = null;
   if (!h) return;
+  dragged = h.moved;
   const at = toMap(view.value, spot(e).x, spot(e).y);
   if (h.is === "tool")
     return void (tool.value === "note" ? addNote(at) : addGroup(at));
@@ -1014,21 +1035,60 @@ function grow(what: string) {
   const t = a && byId.value.get(a.from);
   if (!a || !t) return;
   if (what !== "note") return emit("grow", what, a.from, a.side, a.end);
-  const spot = freeSpot(
-    things.value,
-    NOTE,
-    beyond(boxOf(t), a.side, NOTE, a.end),
-  );
-  const el: NoteEl = {
-    id: newId("note"),
-    type: "note",
-    map: props.map.id,
-    ...spot,
-    ...NOTE,
-    text: "",
-    color: "yellow",
-  };
+  const el = noteBeside(t, a.side, a.end);
   begin(el, [put(arrowTo(t.id, el.id))]);
+}
+const noteBeside = (t: Thing, side: Side, end?: Point, text = ""): NoteEl => ({
+  id: newId("note"),
+  type: "note",
+  map: props.map.id,
+  ...freeSpot(things.value, NOTE, beyond(boxOf(t), side, NOTE, end)),
+  ...NOTE,
+  text,
+  color: "yellow",
+});
+
+// ---- Words out of an open page
+
+async function pull(what: "note" | "page", words: string, end?: Point) {
+  const t = byId.value.get(openId.value);
+  if (!t || !canEdit.value) return;
+  const side = end && end.x < boxOf(t).x + boxOf(t).w / 2 ? "left" : "right";
+  if (what === "page") return emit("grow", what, t.id, side, end, words);
+  const el = noteBeside(t, side, end, words);
+  if (await props.maps.change([put(el), put(arrowTo(t.id, el.id))]))
+    emit("added", props.facts.nameOf(el));
+}
+/** Where one was, while words are dragged: an open page fills the screen, and
+ * the map steps back to have room for them. */
+let nearer: View | null = null;
+function dragStart(e: DragEvent) {
+  if (!e.dataTransfer?.types.includes(PASSAGE)) return;
+  // Moving what is dragged at once would end the drag.
+  requestAnimationFrame(() => {
+    const t = byId.value.get(openId.value);
+    if (!t) return;
+    nearer = view.value;
+    play(t.id, viewOn(boxOf(t), view.value.zoom * 0.6, size));
+  });
+}
+function dragEnd() {
+  if (nearer && openId.value) play(openId.value, nearer);
+  nearer = null;
+}
+const carries = (e: DragEvent) =>
+  !!e.dataTransfer?.types.includes(PASSAGE) &&
+  !(e.target as Element).closest(".sheet");
+function dragOver(e: DragEvent) {
+  if (!carries(e)) return;
+  e.preventDefault();
+  e.dataTransfer!.dropEffect = "copy";
+}
+function drop(e: DragEvent) {
+  if (!carries(e)) return;
+  e.preventDefault();
+  const { x, y } = spot(e);
+  void pull("note", e.dataTransfer!.getData(PASSAGE), toMap(view.value, x, y));
 }
 
 function wheel(e: WheelEvent) {
@@ -1217,6 +1277,8 @@ const pickedArrow = computed(() =>
 );
 const patch = (id: string, fields: Record<string, unknown>) =>
   props.maps.change([{ op: "patch", id, fields }]);
+const tick = (t: NoteEl, n: number, done: boolean) =>
+  patch(t.id, { text: tickText(t.text, n, done) });
 /** What is typed stays, whatever comes from the others meanwhile. */
 const words = ref("");
 watch(arrowPicked, (id) => {
@@ -1254,6 +1316,8 @@ async function edit(id: string) {
   editor.value?.focus();
   props.app.setUnsaved(true);
 }
+const write = (t: Thing) =>
+  t.type === "page" ? emit("write", t.ref) : void edit(t.id);
 /** Too long, it stays open with all that was typed. */
 function finish(back = false) {
   const t = edited.value;
@@ -1266,6 +1330,16 @@ function finish(back = false) {
   leave();
   if (back) focusOn(t.id);
 }
+/** Going to the bar beside it is not leaving it. */
+function blurred(e: FocusEvent) {
+  if (!(e.relatedTarget as Element | null)?.closest(".bar")) finish();
+}
+function look(id: string, fields: Partial<NoteEl>) {
+  void patch(id, fields);
+  if (editing.value) void nextTick(() => editor.value?.focus());
+}
+const formatNote = (what: TextFormat) =>
+  format(editor.value as HTMLTextAreaElement, what);
 function leave() {
   editing.value = "";
   props.app.setUnsaved(false);
@@ -1309,6 +1383,8 @@ function onStage(e: KeyboardEvent): boolean {
   if (e.key === "Escape") collapse();
   else if (e.key === "ArrowRight") onward();
   else if (e.key === "ArrowLeft") backward();
+  else if (e.key.toLowerCase() === "e" && openId.value)
+    write(byId.value.get(openId.value)!);
   else if (e.key === "PageDown" || e.key === "PageUp") {
     const down = e.key === "PageDown";
     if (opened()?.reads(down)) opened()!.scroll(down);
@@ -1335,7 +1411,7 @@ function key(e: KeyboardEvent) {
     e.stopPropagation();
     return rest();
   }
-  if (el.closest("button")) return;
+  if (el.closest("button, a")) return;
   const arrow = el.closest<HTMLElement>("[data-arrow]")?.dataset.arrow;
   if (arrow) {
     if (e.key === "Enter" || e.key === " ") {
@@ -1533,7 +1609,12 @@ defineExpose({
     class="canvas"
     :class="[
       `tool-${tool}`,
-      { moving: move, pulling, many: things.length > 100 },
+      {
+        moving: move,
+        pulling,
+        many: things.length > 100,
+        far: view.zoom < 0.45,
+      },
     ]"
     role="region"
     :aria-label="map.name"
@@ -1542,10 +1623,15 @@ defineExpose({
     @pointermove="moved"
     @pointerup="up"
     @pointercancel="stop"
+    @click.capture="clicked"
     @pointerleave="away"
     @wheel="wheel"
     @keydown="key"
     @focusin="focused"
+    @dragstart="dragStart"
+    @dragend="dragEnd"
+    @dragover="dragOver"
+    @drop="drop"
   >
     <p id="canvas-help" class="sr">{{ w.canvasHelp }}</p>
     <div
@@ -1660,6 +1746,9 @@ defineExpose({
         :w="w"
         :locale="app.context.locale"
         @take-off="emit('takeOff', [t.id])"
+        @page="follow"
+        @link="(url) => emit('link', url)"
+        @tick="(n, done) => tick(t as NoteEl, n, done)"
       />
       <OpenThing
         v-for="{ t, a } in shown"
@@ -1685,8 +1774,10 @@ defineExpose({
         :locale="app.context.locale"
         @close="collapse"
         @office="emit('open', t)"
-        @write="edit(t.id)"
-        @color="(c) => patch(t.id, { color: c })"
+        @write="write(t)"
+        @pull="pull"
+        @look="(fields) => patch(t.id, fields)"
+        @tick="(n, done) => tick(t as NoteEl, n, done)"
         @go="(way) => expand(byId.get(way.to)!)"
         @page="follow"
         @link="(url) => emit('link', url)"
@@ -1779,7 +1870,8 @@ defineExpose({
         aria-describedby="writing-size"
         :placeholder="w.noteEmpty"
         dir="auto"
-        @blur="finish()"
+        @blur="blurred"
+        @keydown="formatKeys"
         @keydown.esc.stop="finish(true)"
       />
       <input
@@ -1881,11 +1973,16 @@ defineExpose({
           >
             {{ w.links }}
           </button>
-          <Colors
-            v-if="one.type === 'note' && canEdit"
-            :color="one.color"
+          <Formats
+            v-if="editing && one.type === 'note'"
             :w="w"
-            @pick="(c) => patch(one!.id, { color: c })"
+            @pick="formatNote"
+          />
+          <NoteLook
+            v-if="one.type === 'note' && canEdit"
+            :note="one"
+            :w="w"
+            @look="(fields) => look(one!.id, fields)"
           />
         </template>
         <template v-if="canEdit && !editing">

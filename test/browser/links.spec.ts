@@ -202,81 +202,102 @@ test("1,000 pages and 5,000 links are placed in 3 seconds on a slow computer, wh
   expect(slowest).toBeLessThan(50);
 });
 
-test("300 things move smoothly on a slow computer", async ({
-  page,
-  browserName,
-}) => {
-  if (browserName === "chromium") {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  }
-  const full: any = { m1: { type: "map", name: "Full", order: 1 } };
-  for (let i = 0; i < 300; i++)
-    full[`p${i}`] = {
-      type: "page",
-      map: "m1",
-      ref: uuid(i + 1),
-      x: (i % 20) * 270,
-      y: Math.floor(i / 20) * 180,
-      w: 240,
-    };
-  for (let i = 0; i < 500; i++)
-    full[`a${i}`] = {
-      type: "arrow",
-      map: "m1",
-      from: `p${i % 300}`,
-      to: `p${(i * 7 + 1) % 300}`,
-      label: "",
-    };
-  await openOffice(page, [{ id: "ana", path: "m1" }], {
-    elements: full,
-    docs: many(300, () => []),
-  });
-  const frame = page.frames()[1]!;
-  await frame.getByRole("group", { name: "Page: Page 0001" }).waitFor();
-  const [pan, drag] = await frame.evaluate(async () => {
-    const canvas = document.querySelector<HTMLElement>(".canvas")!;
-    canvas.setPointerCapture = () => {};
-    const run = async (step: (i: number) => void) => {
-      const times: number[] = [];
-      let last = performance.now();
-      for (let i = 0; i < 30; i++) {
-        step(i);
-        await new Promise((go) => requestAnimationFrame(go));
-        times.push(performance.now() - last);
-        last = performance.now();
-      }
-      return times.sort((a, b) => a - b)[15]!;
-    };
-    const pan = await run(() =>
-      canvas.dispatchEvent(
-        new WheelEvent("wheel", {
-          deltaX: 3,
-          deltaY: 2,
-          bubbles: true,
-          cancelable: true,
-        }),
-      ),
-    );
-    const el = document.querySelector<HTMLElement>("[data-id=p0]")!;
-    const r = el.getBoundingClientRect();
-    const fire = (type: string, on: Element, d: number) =>
-      on.dispatchEvent(
-        new PointerEvent(type, {
-          bubbles: true,
-          pointerId: 1,
-          pointerType: "mouse",
-          button: 0,
-          clientX: r.x + 5 + d,
-          clientY: r.y + 5 + d,
-        }),
+const NOTE = `## Prices
+
+- [x] Ask **Finance**
+- [ ] Ask [the lawyers](https://example.com/a)
+
+| Plan | Price |
+| --- | ---: |
+| Starter | 9 |`;
+for (const what of ["pages", "notes in Markdown"])
+  test(`300 ${what} move smoothly on a slow computer`, async ({
+    page,
+    browserName,
+  }) => {
+    if (browserName === "chromium") {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    }
+    const full: any = { m1: { type: "map", name: "Full", order: 1 } };
+    for (let i = 0; i < 300; i++)
+      full[`p${i}`] = {
+        map: "m1",
+        x: (i % 20) * 270,
+        y: Math.floor(i / 20) * 180,
+        w: 240,
+        ...(what === "pages"
+          ? { type: "page", ref: uuid(i + 1) }
+          : {
+              type: "note",
+              h: 148,
+              text: `${NOTE}\n\nNote ${i}`,
+              color: "yellow",
+              icon: "money",
+            }),
+      };
+    for (let i = 0; i < 500; i++)
+      full[`a${i}`] = {
+        type: "arrow",
+        map: "m1",
+        from: `p${i % 300}`,
+        to: `p${(i * 7 + 1) % 300}`,
+        label: "",
+      };
+    await openOffice(page, [{ id: "ana", path: "m1" }], {
+      elements: full,
+      docs: many(300, () => []),
+    });
+    const frame = page.frames()[1]!;
+    await frame.locator("[data-id=p0]").waitFor();
+    const [pan, drag] = await frame.evaluate(async () => {
+      const canvas = document.querySelector<HTMLElement>(".canvas")!;
+      canvas.setPointerCapture = () => {};
+      const run = async (step: (i: number) => void) => {
+        const times: number[] = [];
+        let last = performance.now();
+        for (let i = 0; i < 30; i++) {
+          step(i);
+          await new Promise((go) => requestAnimationFrame(go));
+          times.push(performance.now() - last);
+          last = performance.now();
+        }
+        return times.sort((a, b) => a - b)[15]!;
+      };
+      const pan = await run(() =>
+        canvas.dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaX: 3,
+            deltaY: 2,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
       );
-    fire("pointerdown", el, 0);
-    const drag = await run((i) => fire("pointermove", canvas, 5 + i));
-    fire("pointerup", canvas, 40);
-    return [pan, drag];
+      const el = document.querySelector<HTMLElement>("[data-id=p0]")!;
+      const r = el.getBoundingClientRect();
+      const fire = (type: string, on: Element, d: number) =>
+        on.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerId: 1,
+            pointerType: "mouse",
+            button: 0,
+            clientX: r.x + 5 + d,
+            clientY: r.y + 5 + d,
+          }),
+        );
+      fire("pointerdown", el, 0);
+      const drag = await run((i) => fire("pointermove", canvas, 5 + i));
+      fire("pointerup", canvas, 40);
+      return [pan, drag];
+    });
+    console.log(
+      browserName,
+      `300 ${what}: pan and drag, ms a frame`,
+      pan,
+      drag,
+    );
+    expect(pan).toBeLessThan(50);
+    expect(drag).toBeLessThan(50);
   });
-  console.log(browserName, "300 things: pan and drag, ms a frame", pan, drag);
-  expect(pan).toBeLessThan(50);
-  expect(drag).toBeLessThan(50);
-});

@@ -323,7 +323,7 @@ test("on a full map, it opens and travels smoothly on a slow computer", async ({
       while (layer.getAttribute("style") === was)
         await new Promise((go) => requestAnimationFrame(go));
       let last = performance.now();
-      for (let same = 0, at = ""; same < 3;) {
+      for (let same = 0, at = ""; same < 3; ) {
         await new Promise((go) => requestAnimationFrame(go));
         out.push(performance.now() - last);
         last = performance.now();

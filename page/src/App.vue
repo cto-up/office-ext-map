@@ -117,7 +117,10 @@ watch(
 /** Somebody may have renamed a page: read again, once in a while. */
 let read = Date.now();
 const FRESH = 60_000;
+/** The page last opened to be written: read again whenever it may be done. */
+let written = "";
 const stopRefresh = app.onRefresh(() => {
+  if (written) void facts.readAgain(written);
   if (Date.now() - read < FRESH) return;
   read = Date.now();
   void facts.refresh(here.value.things);
@@ -266,6 +269,8 @@ interface Stem {
   from: string;
   side: Side;
   end?: { x: number; y: number };
+  /** Chosen in that page: the text of the new one, which goes under it. */
+  words?: string;
 }
 const stem = shallowRef<Stem | null>(null);
 function add(id: string, at: Stem | null = null) {
@@ -343,6 +348,8 @@ async function create(title: string) {
   const at = map.value;
   if (!at) return;
   const end = stem.value;
+  const from = here.value.things.find((t) => end?.words && t.id === end.from);
+  const under = from?.type === "page" ? from : null;
   // Said before the page is written, not after.
   const trial = placeAt([{ type: "page", ref: "0".repeat(36) }], end);
   const full = maps.refusal([...trial.els.map(put), ...trial.ops]);
@@ -355,14 +362,23 @@ async function create(title: string) {
       parentId?: string | null;
     }>("pages.create", {
       title,
-      markdown: "",
+      markdown: end?.words ?? "",
       notebooks: "shared",
-      ...(at.notebook && { notebookId: at.notebook }),
-      ...(at.parent && { parentId: at.parent }),
+      ...(under
+        ? { parentId: under.ref }
+        : {
+            ...(at.notebook && { notebookId: at.notebook }),
+            ...(at.parent && { parentId: at.parent }),
+          }),
     });
     ask.value = null;
     await nextTick();
     const { els, ops } = placeAt([{ type: "page", ref: page.id }], end);
+    // The page that is read stays open.
+    if (under) {
+      if (await maps.change([...els.map(put), ...ops])) sayAdded(page.title);
+      return;
+    }
     await added(els, page.title, ops);
     if (page.notebookId)
       void maps.remember(at, page.notebookId, page.parentId ?? "");
@@ -423,6 +439,10 @@ const openThing = (t: Thing) => {
   if (t.type === "card") void tried(() => app.openCard(t.ref));
 };
 const openPage = (id: string) => void tried(() => app.openPage(id));
+function writePage(id: string) {
+  written = id;
+  void tried(() => app.openPage(id, { write: true }));
+}
 
 /** Off the map, with its arrows: the page or the card itself stays. */
 async function takeOff(ids: string[]) {
@@ -519,9 +539,8 @@ async function save() {
             :title="p.name"
             :style="{ borderColor: p.color }"
           >
-            <span aria-hidden="true">{{ p.letters }}</span><span class="sr">{{
-              p.name
-            }}</span>
+            <span aria-hidden="true">{{ p.letters }}</span
+            ><span class="sr">{{ p.name }}</span>
           </li>
           <li v-if="faces.length > 5" class="face">+{{ faces.length - 5 }}</li>
         </ul>
@@ -559,7 +578,12 @@ async function save() {
         :others="near"
         :w="w"
         :adds="addChoices"
-        @grow="(what, from, side, end) => add(what, { from, side, end })"
+        @grow="
+          (what, from, side, end, words) =>
+            add(what, { from, side, end, words })
+        "
+        @added="sayAdded"
+        @write="writePage"
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="openThing"
         @page="openPage"

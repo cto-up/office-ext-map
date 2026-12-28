@@ -1,0 +1,235 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { openOffice, uuid } from "./office";
+import { cards, docs, elements } from "./sample";
+
+const LAUNCH = `# Launch
+- [ ] Price
+- [x] Name
+
+See [our site](https://example.com/a), **soon**.
+| Plan | \`Price\` |
+| --- | --- |
+| Team | 19 |`;
+const many = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join("\n");
+const note = (text: string, x: number, more: object = {}) => ({
+  type: "note",
+  map: "m1",
+  x,
+  y: 700,
+  w: 260,
+  h: 260,
+  text,
+  color: "yellow",
+  ...more,
+});
+async function open(page: Page, more: object, options = {}) {
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+    docs: docs(),
+    cards: cards(),
+    elements: { ...elements(), ...more } as any,
+    ...options,
+  });
+  return ana!;
+}
+const saved = (page: Page, id: string, field = "text") =>
+  page.evaluate(
+    ([id, field]) => (window.office.elements[id!] as any)[field!],
+    [id, field],
+  );
+const calls = (page: Page, method: string) =>
+  page.evaluate(
+    (m) =>
+      window.office.calls.filter((c) => c.method === m).map((c) => c.params),
+    method,
+  );
+
+test("a note is drawn as Markdown, and a box is ticked without opening it", async ({
+  page,
+}) => {
+  const f = await open(page, { n9: note(LAUNCH, 0) });
+  const box = f.locator('[data-id="n9"]');
+  await expect(box).toHaveAttribute("aria-label", "Note: Launch");
+  await expect(box.getByRole("heading", { name: "Launch" })).toBeVisible();
+  await expect(box.locator("strong")).toHaveText("soon");
+  const price = box.getByRole("checkbox", { name: "Price" });
+  await expect(price).not.toBeChecked();
+  await expect(box.getByRole("checkbox", { name: "Name" })).toBeChecked();
+  await price.click();
+  await expect(price).toBeChecked();
+  await expect.poll(() => saved(page, "n9")).toContain("- [x] Price");
+  await expect(f.locator(".sheet")).toHaveCount(0);
+  await f.getByRole("button", { name: "Undo" }).click();
+  await expect(price).not.toBeChecked();
+  expect(await saved(page, "n9")).toBe(LAUNCH);
+  await price.focus();
+  await page.keyboard.press("Space");
+  await expect(price).toBeChecked();
+  await expect(price).toBeFocused();
+  await expect(price).toHaveAccessibleName("Price");
+
+  await box.getByRole("link", { name: "our site" }).click();
+  await expect
+    .poll(() => calls(page, "openLink"))
+    .toEqual([{ url: "https://example.com/a" }]);
+
+  await box.getByRole("heading").dblclick();
+  const sheet = f.getByRole("region", { name: "Note: Launch" });
+  await expect(sheet.getByRole("cell", { name: "19" })).toBeVisible();
+  await expect(sheet).toHaveCSS("background-color", "rgb(252, 232, 166)");
+  await sheet.getByRole("checkbox", { name: "Name" }).click();
+  await expect.poll(() => saved(page, "n9")).toContain("- [ ] Name");
+  await expect(sheet).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("open.png") });
+});
+
+test("a link is dragged with its note, and is not opened by it", async ({
+  page,
+}) => {
+  const f = await open(page, { n9: note("[our site](https://a.test)", 0) });
+  const box = f.locator('[data-id="n9"]');
+  const at = (await box.getByRole("link").boundingBox())!;
+  await page.mouse.move(at.x + 10, at.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 60, at.y + 45, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => saved(page, "n9", "x")).toBeGreaterThan(20);
+  expect(await calls(page, "openLink")).toEqual([]);
+});
+
+test("more than fits is cut under a whole line, and all is there once open", async ({
+  page,
+}) => {
+  const f = await open(page, { n9: note(many, 0), n8: note("Short", 300) });
+  const box = f.locator('[data-id="n9"]');
+  await expect(box.locator(".cut")).toBeVisible();
+  await expect(f.locator('[data-id="n8"] .cut')).toHaveCount(0);
+  const [text, line] = await box.evaluate((el) => {
+    const words = el.querySelector<HTMLElement>(".words")!;
+    return [
+      words.clientHeight,
+      parseFloat(getComputedStyle(words).lineHeight),
+    ] as const;
+  });
+  expect(text).toBeGreaterThan(8 * line);
+  expect(Math.abs(text / line - Math.round(text / line))).toBeLessThan(0.15);
+  await box.dblclick();
+  await expect(
+    f.getByRole("region", { name: "Note: Line 1" }).getByText("Line 30"),
+  ).toHaveCount(1);
+});
+
+test("the bar and the keys write the signs", async ({ page }) => {
+  const f = await open(page, { n9: note("", 0) });
+  await f.locator('[data-id="n9"]').click();
+  await f.getByRole("button", { name: "Write", exact: true }).click();
+  const field = f.getByRole("textbox", { name: "Note" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Price first");
+  await field.press("ControlOrMeta+b");
+  await page.keyboard.type("now");
+  await expect(field).toHaveValue("Price first**now**");
+  await field.fill("one\ntwo");
+  await field.press("ControlOrMeta+a");
+  const formats = f.getByRole("group", { name: "Format" });
+  await formats.getByRole("button", { name: "Boxes to tick" }).click();
+  await expect(field).toHaveValue("- [ ] one\n- [ ] two");
+  await expect(field).toBeFocused();
+  await formats.getByRole("button", { name: "List" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("- one\n- two");
+  await page.screenshot({ path: test.info().outputPath("bar.png") });
+  await field.press("ControlOrMeta+a");
+  await field.press("ControlOrMeta+k");
+  await page.keyboard.type("a.test");
+  await expect(field).toHaveValue("[- one\n- two](https://a.test)");
+  await field.press("Escape");
+  await expect.poll(() => saved(page, "n9")).toContain("https://a.test");
+});
+
+test("a note has an icon, found by its name, seen from afar, and said", async ({
+  page,
+}) => {
+  const f = await open(page, { n9: note("Supplier is late", 0) });
+  const box = f.locator('[data-id="n9"]');
+  await box.click();
+  const pick = f.getByRole("button", { name: "Icon", exact: true });
+  await pick.click();
+  await expect(f.getByRole("menuitemradio")).toHaveCount(24);
+  await page.screenshot({ path: test.info().outputPath("icons.png") });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(f.getByRole("menuitemradio").nth(7)).toBeFocused();
+  const find = f.getByRole("searchbox", { name: "Find an icon" });
+  await find.fill("ris");
+  await expect(f.getByRole("menuitemradio")).toHaveCount(1);
+  await find.press("Enter");
+  await expect.poll(() => saved(page, "n9", "icon")).toBe("risk");
+  await expect(box).toHaveAttribute(
+    "aria-label",
+    "Note, risk: Supplier is late",
+  );
+  await page.screenshot({ path: test.info().outputPath("icon.png") });
+
+  const words = box.locator(".words");
+  await expect(words).toHaveCSS("opacity", "1");
+  for (let i = 0; i < 6; i++)
+    await f.getByRole("button", { name: "Zoom out" }).click();
+  await expect(words).toHaveCSS("opacity", "0");
+  const [mark, all] = [
+    (await box.locator(".mark").boundingBox())!,
+    (await box.boundingBox())!,
+  ];
+  expect(mark.height / all.height).toBeGreaterThan(0.75);
+  await page.screenshot({ path: test.info().outputPath("afar.png") });
+  await f.getByRole("button", { name: "Show the whole map" }).click();
+
+  await box.click();
+  await pick.click();
+  await f.getByRole("menuitem", { name: "No icon" }).click();
+  await expect.poll(() => saved(page, "n9", "icon")).toBe("");
+  await expect(box.locator(".mark")).toHaveCount(0);
+});
+
+for (const dark of [false, true])
+  test(`on each colour a note reads well, ${dark ? "dark, on a phone" : "light"}`, async ({
+    page,
+  }) => {
+    const colors = ["yellow", "orange", "pink", "purple", "blue", "green"];
+    const text = `${LAUNCH}\n\n> said [so](/kb/p/${uuid(1)})`;
+    const f = await open(
+      page,
+      Object.fromEntries(
+        colors.map((color, i) => [
+          `c${i}`,
+          note(text, i * 280, { color, icon: "idea", h: 420 }),
+        ]),
+      ),
+      { dark },
+    );
+    if (dark) {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.evaluate(() => {
+        document.getElementById("ana")!.style.width = "390px";
+      });
+      await f.getByRole("button", { name: "Outline" }).click();
+      await f
+        .getByRole("button", { name: "Launch", exact: true })
+        .first()
+        .click();
+      await expect(f.getByRole("group", { name: "Format" })).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath("ask.png") });
+      return;
+    }
+    await expect(f.locator('[data-id="c5"] table')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("colours.png") });
+    expect(
+      (
+        await new AxeBuilder({ page: page as never })
+          .include(["#ana", ".layer"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+  });

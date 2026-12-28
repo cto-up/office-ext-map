@@ -43,6 +43,28 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 
 **Outline** has the same map as a list, by group. A phone starts with it.
 
+## Write a note
+
+Select the note, then **Write**. A note is in Markdown, like a page.
+
+| To                     | Do this                                                                    |
+| ---------------------- | -------------------------------------------------------------------------- |
+| Bold, list, link       | The bar, or Ctrl or ⌘ with B or K for bold and link                        |
+| Boxes to tick, table   | The bar. Tick a box on the map itself: no need to write                    |
+| A heading              | Start the line with `## `                                                  |
+| Give it an icon        | Select the note, then **Icon**. Type to find one. **No icon** takes it off |
+| Read all of a long one | Double-click it                                                            |
+
+> Note: no pictures in a note. Put them in a page.
+
+## Take a passage out of a page
+
+1. Double-click the page, and select some of its words. By keyboard: Shift and the down arrow select paragraphs, then Enter.
+2. Select **Note**, or drag the words out of the page. For a longer text, select **New page**: it goes under this one.
+   Check: it is on the map, with an arrow from the page. **Undo** takes both away.
+
+> Note: the page is not changed. The note keeps its words, even if your team can no longer open the page.
+
 ## Tell a story with the map
 
 1. Double-click a page, a card or a note.
@@ -53,14 +75,14 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 4. To end, press Escape, then select **Show the whole map**.
    Check: the map shows the way of your story.
 
-| To                               | Do this                                                     |
-| -------------------------------- | ----------------------------------------------------------- |
-| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote          |
-| Show a group whole               | Double-click it. Again, for the whole map                   |
-| Read an open page to its end     | Scroll, or Page down                                        |
-| Follow a link in it              | Select it: a page of the map opens there, another in Office |
-| Change the page                  | **Open in Office**                                          |
-| Forget the way of the story      | Escape, with nothing open                                   |
+| To                               | Do this                                                                |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote                     |
+| Show a group whole               | Double-click it. Again, for the whole map                              |
+| Read an open page to its end     | Scroll, or Page down                                                   |
+| Follow a link in it              | Select it: a page of the map opens there, another in Office            |
+| Change the page                  | **Write**, or E: it opens beside the map. Close it to see the new text |
+| Forget the way of the story      | Escape, with nothing open                                              |
 
 > Note: a picture, a chart or a list of cards in a page says "shown in Office": open the page there to see it.
 > Only you see what you open. Share your screen to present it.
@@ -87,7 +109,7 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 | Group                                   | A group. Its picture is left out                                                    |
 | Arrow and its words                     | An arrow. Its sides, ends and colour are left out                                   |
 
-> Note: in an exported file, a page or a card is a text with its title and its address.
+> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon is left out.
 
 ## Limits
 
@@ -96,7 +118,7 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 | Maps of a team                             | 40                                                                   |
 | All the maps of a team together            | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
 | A map                                      | 300 things and 500 arrows                                            |
-| A note                                     | 2,000 characters                                                     |
+| A note, its Markdown signs counted         | 2,000 characters                                                     |
 | A name, a group's name, what an arrow says | 80 characters                                                        |
 | A file to import                           | 1 MB                                                                 |
 | The text of an open page                   | Its first 100,000 characters                                         |

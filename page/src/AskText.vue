@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from "vue";
 import DialogBox from "./DialogBox.vue";
+import Formats from "./Formats.vue";
 import type { Words } from "./i18n";
 import { chars, LIMIT } from "./model";
+import { format, formatKeys } from "./writing";
 
 /** One name or text to write: of a map, a group, a note. */
 const props = defineProps<{
@@ -19,7 +21,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; done: [text: string] }>();
 const text = ref(props.value ?? "");
-const field = useTemplateRef<HTMLInputElement>("field");
+const field = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>("field");
 onMounted(() => {
   field.value?.focus();
   field.value?.select();
@@ -38,6 +40,11 @@ function done() {
 
 <template>
   <DialogBox :heading="heading" :close="w.close" @close="emit('close')">
+    <Formats
+      v-if="long"
+      :w="w"
+      @pick="(what) => format(field as HTMLTextAreaElement, what)"
+    />
     <label class="field">
       <span>{{ label }}</span>
       <textarea
@@ -46,6 +53,7 @@ function done() {
         v-model="text"
         rows="8"
         dir="auto"
+        @keydown="formatKeys"
         :aria-invalid="!!wrong || undefined"
         aria-describedby="wrong"
       />

@@ -73,7 +73,8 @@ function under(t: Thing) {
         .join(", ")
     : "";
 }
-const icon = (t: Thing): IconName => (locked(t) ? "lock" : t.type);
+const icon = (t: Thing): IconName =>
+  locked(t) ? "lock" : (t.type === "note" && t.icon) || t.type;
 
 function choices(t: Thing): Choice[] {
   const isRef = t.type === "page" || t.type === "card";

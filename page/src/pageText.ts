@@ -7,24 +7,6 @@ export const SHOWN_IN_OFFICE = new Set([
   "mermaid",
 ]);
 
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
-/** Text as it reads: Markdown may write a letter as an entity. */
-export const plain = (text: string) =>
-  text.replace(/&(?:#(\d{1,7})|(\w{2,4}));/g, (all, code, name) =>
-    code
-      ? Number(code) > 0 && Number(code) <= 0x10ffff
-        ? String.fromCodePoint(Number(code))
-        : all
-      : (ENTITIES[name] ?? all),
-  );
-
 /** Where a link of a page goes: another page, or an address that Office opens.
  * Any other is only its text. */
 export function linkOf(

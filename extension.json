@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -210,7 +210,7 @@
               "maximum": 1200
             },
             "text": {
-              "description": "Plain text.",
+              "description": "Markdown: titles, bold, lists, boxes (\"- [ ] \"), tables and links.",
               "type": "string",
               "maxLength": 2000
             },
@@ -223,6 +223,36 @@
                 "purple",
                 "blue",
                 "green"
+              ]
+            },
+            "icon": {
+              "description": "Its icon, seen from afar; empty for none.",
+              "enum": [
+                "",
+                "idea",
+                "question",
+                "risk",
+                "decision",
+                "goal",
+                "done",
+                "blocked",
+                "person",
+                "team",
+                "date",
+                "time",
+                "money",
+                "launch",
+                "star",
+                "heart",
+                "flag",
+                "talk",
+                "chart",
+                "test",
+                "build",
+                "place",
+                "book",
+                "mail",
+                "key"
               ]
             }
           }

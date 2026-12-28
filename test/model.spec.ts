@@ -1,6 +1,7 @@
 import type { AppElement, AppOp } from "office-ext-sdk";
 import { applyOps } from "office-ext-sdk";
 import { describe, expect, it } from "vitest";
+import extension from "../extension.json" with { type: "json" };
 import {
   around,
   beyond,
@@ -10,7 +11,9 @@ import {
   freeSpot,
   groupsOf,
   inReadingOrder,
+  COLORS,
   inverse,
+  NOTE_ICONS,
   newId,
   snap,
   sorted,
@@ -243,4 +246,11 @@ describe("undo", () => {
     run(all, [...mine, { op: "del", id: "a" }]);
     expect(still(back, mine, all)).toEqual([]);
   });
+});
+
+it("a note's colours and icons are those that Office lets in", () => {
+  const { color, icon } = extension.apps[0]!.elements.note.properties;
+  expect(color.enum).toEqual([...COLORS]);
+  expect(icon.enum).toEqual(["", ...NOTE_ICONS]);
+  expect(extension.apps[0]!.elements.note.required).not.toContain("icon");
 });
