@@ -112,6 +112,15 @@ describe("how it opens", () => {
   });
 });
 
+describe("the size of a page that opens", () => {
+  it("is less tall for one that has little to read", () => {
+    const page = { type: "page", ref: "r" } as never;
+    const screen = { w: 1400, h: 900 };
+    expect(openSize(page, screen).h).toBe(620);
+    expect(openSize(page, screen, true).h).toBe(340);
+  });
+});
+
 describe("the way from one view to another", () => {
   const screen = { w: 1000, h: 600 };
   const from: View = { tx: 0, ty: 0, zoom: 1 };

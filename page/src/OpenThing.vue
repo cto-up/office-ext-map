@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { AppCard } from "office-ext-sdk";
+import type { AppCard, AppPageText } from "office-ext-sdk";
 import { computed, useTemplateRef } from "vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
 import type { Box, Thing } from "./model";
+import PageText from "./PageText.vue";
 import { dayOf, type Page } from "./useFacts";
 
 /** An arrow of the open thing, and what is at its other end. */
@@ -20,6 +21,8 @@ export interface Way {
 const props = defineProps<{
   thing: Thing;
   page?: Page | null;
+  /** Undefined while it is read, null when it could not be. */
+  text?: AppPageText | null;
   card?: AppCard | null;
   column: string;
   name: string;
@@ -38,6 +41,8 @@ const emit = defineEmits<{
   office: [];
   write: [];
   go: [way: Way];
+  page: [id: string];
+  link: [url: string];
   press: [];
 }>();
 
@@ -122,7 +127,19 @@ defineExpose({
     <div ref="body" class="body" tabindex="0" role="group" :aria-label="name">
       <template v-if="thing.type === 'page'">
         <h2 dir="auto">{{ page?.title || w.untitled }}</h2>
-        <p class="lead" dir="auto">{{ page?.excerpt }}</p>
+        <template v-if="text">
+          <PageText
+            :markdown="text.markdown"
+            :w="w"
+            @page="(id) => emit('page', id)"
+            @link="(url) => emit('link', url)"
+          />
+          <p v-if="text.truncated" class="muted">{{ w.textCut }}</p>
+        </template>
+        <template v-else>
+          <p class="lead" dir="auto">{{ page?.excerpt }}</p>
+          <p v-if="text === null" class="muted">{{ w.textFailed }}</p>
+        </template>
       </template>
       <template v-else-if="thing.type === 'card'">
         <h2 dir="auto">{{ card?.title || w.untitled }}</h2>

@@ -50,14 +50,17 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 3. Double-click the open one, or press Escape, to make it smaller.
 4. To end, double-click an empty place: the whole map shows, with the way of your story.
 
-| To                               | Do this                                            |
-| -------------------------------- | -------------------------------------------------- |
-| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote |
-| Show a group whole               | Double-click it. Again, for the whole map          |
-| Read or change the page itself   | **Open in Office**                                 |
-| Forget the way of the story      | Escape, with nothing open                          |
+| To                               | Do this                                                     |
+| -------------------------------- | ----------------------------------------------------------- |
+| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote          |
+| Show a group whole               | Double-click it. Again, for the whole map                   |
+| Read an open page to its end     | Scroll, or Page down                                        |
+| Follow a link in it              | Select it: a page of the map opens there, another in Office |
+| Change the page                  | **Open in Office**                                          |
+| Forget the way of the story      | Escape, with nothing open                                   |
 
-> Note: only you see what you open. Share your screen to present it.
+> Note: a picture, a chart or a list of cards in a page says "shown in Office": open the page there to see it.
+> Only you see what you open. Share your screen to present it.
 
 ## Find related pages
 
@@ -93,5 +96,6 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 | A note                                     | 2,000 characters                                                     |
 | A name, a group's name, what an arrow says | 80 characters                                                        |
 | A file to import                           | 1 MB                                                                 |
+| The text of an open page                   | Its first 100,000 characters                                         |
 | Links on each side of a page               | The first 100                                                        |
 | Pages of **Whole team**                    | The 1,000 changed last                                               |

@@ -1,6 +1,6 @@
 {
   "name": "office-ext-map",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "d3-force": "^3.0.0",
-    "office-ext-sdk": "^0.2.1",
+    "marked": "^18.4.4",
+    "office-ext-sdk": "^0.3.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {
@@ -26,7 +27,7 @@
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.4.6",
     "happy-dom": "^20.0.0",
-    "office-ext": "^0.2.2",
+    "office-ext": "^0.3.0",
     "typescript": "~5.7.3",
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4",

@@ -42,7 +42,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 
 > Note: to give the address once for all: `git config office.address <address>`.
 
-> Note: it needs `office-ext-sdk` 0.2.1 and `office-ext` 0.2.2, and an Office that has them.
+> Note: it needs `office-ext-sdk` 0.3.0 and `office-ext` 0.3.0, and an Office that has them.
 
 ## Release a version
 

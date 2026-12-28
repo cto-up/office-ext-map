@@ -2,6 +2,7 @@ import {
   type AppBoard,
   type AppCard,
   type AppPageRef,
+  type AppPageText,
   type OfficeApp,
 } from "office-ext-sdk";
 import { computed, ref, shallowRef } from "vue";
@@ -21,6 +22,9 @@ export const dayOf = (card: AppCard, locale: string) =>
       }).format(new Date(`${card.dueOn}T00:00:00Z`))
     : "";
 
+/** How many texts are kept, so that going back shows one at once. */
+const MAX_TEXTS = 20;
+
 /** What one call of app.pages takes. */
 const MAX_PAGES_ASKED = 200;
 
@@ -30,6 +34,9 @@ export function useFacts(app: OfficeApp, w: Words) {
   const pages = shallowRef(new Map<string, AppPageRef>());
   const board = shallowRef<AppBoard | null>(null);
   const cards = shallowRef(new Map<string, AppCard>());
+  /** Null for a text that could not be read. */
+  const texts = shallowRef(new Map<string, AppPageText | null>());
+  let openText = "";
   const failed = ref("");
   const asked = new Set<string>();
 
@@ -61,6 +68,17 @@ export function useFacts(app: OfficeApp, w: Words) {
       throw e;
     }
   }
+  /** Reads the text of the page that is open, or none. */
+  async function readText(id: string) {
+    openText = id;
+    if (!id) return;
+    const text = await app.pageText(id).catch(() => null);
+    const next = new Map(texts.value);
+    next.delete(id);
+    next.set(id, text);
+    for (const old of [...next.keys()].slice(0, -MAX_TEXTS)) next.delete(old);
+    texts.value = next;
+  }
   const idsOf = (things: Thing[]) => [
     ...new Set(things.flatMap((t) => (t.type === "page" ? [t.ref] : []))),
   ];
@@ -85,7 +103,9 @@ export function useFacts(app: OfficeApp, w: Words) {
     });
   /** Reads all of it again. */
   const refresh = (things: Thing[]) =>
-    tried(() => Promise.all([readPages(idsOf(things)), readBoard()]));
+    tried(() =>
+      Promise.all([readPages(idsOf(things)), readBoard(), readText(openText)]),
+    );
 
   const pageOf = (id: string): Page | null | undefined => {
     const p = pages.value.get(id);
@@ -121,6 +141,8 @@ export function useFacts(app: OfficeApp, w: Words) {
     failed,
     keep,
     readBoard,
+    texts,
+    readText,
     learn,
     refresh,
     pageOf,

@@ -57,16 +57,18 @@ export function roomFor(
 /** A wide screen, often at the end of a room, is read from further away. */
 export const stageZoom = (screen: Size) => clamp(screen.w / 1280, 1, 1.6);
 
-const TALL = { page: 420, card: 340, note: 620 };
+const TALL = { page: 620, card: 340, note: 620 };
 /** How large a thing opens, on the map: its neighbours stay in sight. */
 export function openSize(
   t: Exclude<Thing, { type: "group" }>,
   screen: Size,
+  /** A page that has no more than its first lines. */
+  short = false,
 ): Size {
   const zoom = stageZoom(screen);
   const wide = screen.w / zoom;
   const w = Math.min(wide - 24, clamp(wide * 0.52, 480, 680));
-  let h = TALL[t.type];
+  let h = short ? TALL.card : TALL[t.type];
   if (t.type === "note") {
     const lines = t.text
       .split("\n")

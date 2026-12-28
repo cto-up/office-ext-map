@@ -562,6 +562,8 @@ async function save() {
         @grow="(what, from, side, end) => add(what, { from, side, end })"
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="openThing"
+        @page="openPage"
+        @link="(url) => void tried(() => app.openLink(url))"
         @links="(page) => go({ view: 'links', at: page })"
         @take-off="takeOff"
       >

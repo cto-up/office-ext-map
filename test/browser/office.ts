@@ -10,6 +10,10 @@ export interface Doc {
   title: string;
   notebook: string;
   excerpt: string;
+  /** Its whole text; its first lines, left out. */
+  markdown?: string;
+  /** Its text is refused. */
+  unreadable?: boolean;
   /** The ids it links to. */
   to: string[];
   hidden?: boolean;
@@ -211,6 +215,18 @@ export async function openOffice(
               from: from.slice(0, 100).map((x) => seen(x.id)),
               to: to.slice(0, 100),
               truncated: from.length > 100 || to.length > 100,
+            };
+          }
+          case "pageText": {
+            const d = docs.find((d) => d.id === params.id);
+            if (!d || d.hidden || d.unreadable)
+              throw { code: "not_found", message: "none" };
+            const markdown = d.markdown ?? d.excerpt;
+            return {
+              id: d.id,
+              title: d.title,
+              markdown: markdown.slice(0, 100_000),
+              truncated: markdown.length > 100_000,
             };
           }
           case "pageGraph": {

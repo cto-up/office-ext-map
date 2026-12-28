@@ -80,6 +80,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [id: string];
   open: [thing: Thing];
+  page: [id: string];
+  link: [url: string];
   links: [page: string];
   takeOff: [ids: string[]];
   /** A new thing at the end of an arrow from this one. */
@@ -191,9 +193,12 @@ function steer() {
   framed.value = "";
 }
 const viewFor = (t: Thing) => viewOn(boxOf(t), stageZoom(size), size);
+/** Whether its first lines are likely all of it. */
+const isShort = (t: Thing) =>
+  t.type === "page" && (props.facts.pageOf(t.ref)?.excerpt.length ?? 0) < 180;
 function opening(t: Thing, p: number): Opening {
   const box = boxOf(t);
-  const { w, h } = t.type === "group" ? box : openSize(t, size);
+  const { w, h } = t.type === "group" ? box : openSize(t, size, isShort(t));
   return { id: t.id, p, box, w: Math.max(w, box.w), h: Math.max(h, box.h) };
 }
 /** Opens this one, closes the one before, and goes there, all in one move. */
@@ -223,7 +228,21 @@ function play(id: string, to: View | null) {
   };
   step(began);
 }
-onBeforeUnmount(() => cancelAnimationFrame(playing));
+onBeforeUnmount(() => {
+  cancelAnimationFrame(playing);
+  void props.facts.readText("");
+});
+
+watch(openId, (id) => {
+  const t = byId.value.get(id);
+  void props.facts.readText(t?.type === "page" ? t.ref : "");
+});
+/** A link in a page: to where it is on the map, or else in Office. */
+function follow(id: string) {
+  const t = here.value.things.find((x) => x.type === "page" && x.ref === id);
+  if (t && !shut(t)) expand(t);
+  else emit("page", id);
+}
 
 const shut = (t: Thing) =>
   (t.type === "page" || t.type === "card") && props.facts.titleOf(t) === null;
@@ -1633,6 +1652,7 @@ defineExpose({
         ref="sheet"
         :thing="t"
         :page="t.type === 'page' ? facts.pageOf(t.ref) : undefined"
+        :text="t.type === 'page' ? facts.texts.value.get(t.ref) : undefined"
         :card="t.type === 'card' ? facts.cardOf(t.ref) : undefined"
         :column="
           t.type === 'card' && facts.cardOf(t.ref)
@@ -1652,6 +1672,8 @@ defineExpose({
         @office="emit('open', t)"
         @write="edit(t.id)"
         @go="(way) => expand(byId.get(way.to)!)"
+        @page="follow"
+        @link="(url) => emit('link', url)"
         @press="twice(`open-${t.id}`) && collapse()"
       />
     </div>
