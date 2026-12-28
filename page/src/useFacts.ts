@@ -23,6 +23,13 @@ export const dayOf = (card: AppCard, locale: string) =>
       }).format(new Date(`${card.dueOn}T00:00:00Z`))
     : "";
 
+/** The lines of a note, without its signs. */
+export const linesOf = (text: string) =>
+  textWords(text)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
 /** What a thing is, with its icon: "Note, risk". */
 export const kindOf = (t: Thing, w: Words) =>
   "icon" in t && t.icon
@@ -131,14 +138,10 @@ export function useFacts(app: OfficeApp, w: Words) {
       ? null
       : undefined);
   const read = new Map<string, { text: string; first: string }>();
-  /** The first line of a note, without its signs. */
   function firstWords({ id, text }: NoteEl): string {
     let known = read.get(id);
     if (known?.text !== text) {
-      const first = textWords(text)
-        .split("\n")
-        .find((line) => line.trim());
-      read.set(id, (known = { text, first: first?.trim() ?? "" }));
+      read.set(id, (known = { text, first: linesOf(text)[0] ?? "" }));
     }
     return known!.first;
   }

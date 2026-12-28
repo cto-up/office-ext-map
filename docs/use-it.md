@@ -49,13 +49,13 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 
 Select the note, then **Write**. A note is in Markdown, like a page.
 
-| To                     | Do this                                                                    |
-| ---------------------- | -------------------------------------------------------------------------- |
-| Bold, list, link       | The bar, or Ctrl or ⌘ with B or K for bold and link                        |
-| Boxes to tick, table   | The bar. Tick a box on the map itself: no need to write                    |
-| A heading              | Start the line with `## `                                                  |
-| Give it an icon        | Select the note, then **Icon**. Type to find one. **No icon** takes it off |
-| Read all of a long one | Double-click it                                                            |
+| To                     | Do this                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bold, list, link       | The bar, or Ctrl or ⌘ with B or K for bold and link                                                                                               |
+| Boxes to tick, table   | The bar. Tick a box on the map itself: no need to write                                                                                           |
+| A heading              | Start the line with `## `                                                                                                                         |
+| Give it an icon        | Select the note, then **Icon**. Type to find one. The note then shows the icon and its first line; open it for the rest. **No icon** takes it off |
+| Read all of a long one | Double-click it                                                                                                                                   |
 
 > Note: no pictures in a note. Put them in a page.
 

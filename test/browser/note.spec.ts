@@ -173,7 +173,7 @@ test("a note has an icon, found by its name, seen from afar, and said", async ({
   );
   await page.screenshot({ path: test.info().outputPath("icon.png") });
 
-  const words = box.locator(".words");
+  const words = box.locator(".first");
   await expect(words).toHaveCSS("opacity", "1");
   for (let i = 0; i < 6; i++)
     await f.getByRole("button", { name: "Zoom out" }).click();
@@ -193,6 +193,56 @@ test("a note has an icon, found by its name, seen from afar, and said", async ({
   await expect(box.locator(".mark")).toHaveCount(0);
 });
 
+test("with an icon, a note is the icon and its first line until it is opened", async ({
+  page,
+}) => {
+  const text =
+    "## 48 % of people\n\nfind their work **chaotic**.\n\n- [ ] ask\n\n*Microsoft, 2025*";
+  const f = await open(page, {
+    n9: note(text, 0, { icon: "risk" }),
+    alone: note("", 300, { icon: "goal" }),
+    one: note("One line", 600, { icon: "star" }),
+    small: note(text, 900, { icon: "risk", w: 80, h: 60 }),
+    plain: note(text, 1100),
+    usual: note("People find their work chaotic\n\nMore", 900, {
+      ...{ icon: "risk", w: 180, h: 148, y: 800 },
+    }),
+  });
+  const part = async (id: string, what: string) =>
+    (await f.locator(`[data-id="${id}"] ${what}`).boundingBox())!;
+  const all = (await f.locator('[data-id="n9"]').boundingBox())!;
+  await expect(f.locator('[data-id="n9"]')).toHaveText(
+    /^\s*48 % of people\s*…\s*$/,
+  );
+  await expect(f.locator('[data-id="one"]')).toHaveText(/^\s*One line\s*$/);
+  expect((await part("n9", ".mark")).height).toBeGreaterThan(all.height * 0.5);
+  expect((await part("alone", ".mark")).height).toBeGreaterThan(
+    all.height * 0.75,
+  );
+  // The smallest there is has room for its icon alone.
+  await expect(f.locator('[data-id="small"] .first')).toHaveCount(0);
+  const [mark, small] = [
+    await part("small", ".mark"),
+    (await f.locator('[data-id="small"]').boundingBox())!,
+  ];
+  expect(mark.height).toBeGreaterThan(small.height * 0.4);
+  // The size a note is made with, and a first line on two lines.
+  const [icon, line, usual] = [
+    await part("usual", ".mark"),
+    await part("usual", ".first"),
+    (await f.locator('[data-id="usual"]').boundingBox())!,
+  ];
+  expect(icon.height).toBeGreaterThan(usual.height * 0.35);
+  expect(icon.y + icon.height).toBeLessThanOrEqual(line.y + 0.5);
+  expect(line.y + line.height).toBeLessThan(usual.y + usual.height);
+  await expect(f.locator('[data-id="plain"] input')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("face.png") });
+  await f.locator('[data-id="n9"] .mark').dblclick();
+  const sheet = f.getByRole("region", { name: "Note, risk: 48 % of people" });
+  await expect(sheet.getByText("Microsoft, 2025")).toBeVisible();
+  await expect(sheet.locator(".mark")).toBeVisible();
+});
+
 for (const dark of [false, true])
   test(`on each colour a note reads well, ${dark ? "dark, on a phone" : "light"}`, async ({
     page,
@@ -201,15 +251,24 @@ for (const dark of [false, true])
     const text = `${LAUNCH}\n\n> said [so](/kb/p/${uuid(1)})`;
     const f = await open(
       page,
-      Object.fromEntries(
-        colors.map((color, i) => [
-          `c${i}`,
-          note(text, i * 280, { color, icon: "idea", h: 420 }),
-        ]),
-      ),
+      {
+        ...Object.fromEntries(
+          colors.map((color, i) => [
+            `c${i}`,
+            note(text, i * 280, { color, h: 420 }),
+          ]),
+        ),
+        ...Object.fromEntries(
+          colors.map((color, i) => [
+            `i${i}`,
+            note(text, i * 280, { color, icon: "idea", y: 1180 }),
+          ]),
+        ),
+      },
       { dark },
     );
     await expect(f.locator('[data-id="c5"] table')).toBeVisible();
+    await expect(f.locator(".thing .mark")).toHaveCount(6);
     await page.screenshot({ path: test.info().outputPath("colours.png") });
     expect(
       (
