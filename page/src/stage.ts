@@ -1,6 +1,6 @@
 /** The stage: a thing opened on the map, the room the others make for it, and
  * the way of the view from one to the next. */
-import { chars, clamp, middle, type Box, type Thing, type View } from "./model";
+import { clamp, middle, type Box, type View } from "./model";
 
 /** A thing on its way to being open: p goes from 0 to 1, and back. */
 export interface Opening {
@@ -57,27 +57,14 @@ export function roomFor(
 /** A wide screen, often at the end of a room, is read from further away. */
 export const stageZoom = (screen: Size) => clamp(screen.w / 1280, 1, 1.6);
 
-const TALL = { page: 620, card: 340, note: 620 };
-/** How large a thing opens, on the map: its neighbours stay in sight. */
-export function openSize(
-  t: Exclude<Thing, { type: "group" }>,
-  screen: Size,
-  /** A page that has no more than its first lines. */
-  short = false,
-): Size {
+/** How large a thing opens, on the map: almost the whole screen, with a thin
+ * edge of the map around it. */
+export function openSize(screen: Size): Size {
   const zoom = stageZoom(screen);
-  const wide = screen.w / zoom;
-  const w = Math.min(wide - 24, clamp(wide * 0.52, 480, 680));
-  let h = short ? TALL.card : TALL[t.type];
-  if (t.type === "note") {
-    const lines = t.text
-      .split("\n")
-      .reduce((n, l) => n + Math.max(1, Math.ceil((chars(l) * 11.5) / w)), 0);
-    h = clamp(190 + lines * 32, 280, h);
-  }
+  const edge = screen.w < 600 ? 10 : 20;
   return {
-    w: Math.round(w),
-    h: Math.round(Math.max(200, Math.min(h, (screen.h - 130) / zoom))),
+    w: Math.round(Math.max(240, screen.w - 2 * edge) / zoom),
+    h: Math.round(Math.max(200, screen.h - 2 * edge) / zoom),
   };
 }
 

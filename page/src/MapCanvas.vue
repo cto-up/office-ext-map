@@ -179,6 +179,9 @@ let home: View | null = null;
 let steered = false;
 /** The view goes with what plays. */
 let riding = false;
+/** The open thing fills the screen, so the tools would lie on it. They are
+ * back once the person moves the view. */
+const filled = ref(false);
 let playing = 0;
 /** The things of the story so far, in order, and the arrows followed. */
 const path = shallowRef<string[]>([]);
@@ -190,15 +193,13 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function steer() {
   riding = false;
   steered = true;
+  filled.value = false;
   framed.value = "";
 }
 const viewFor = (t: Thing) => viewOn(boxOf(t), stageZoom(size), size);
-/** Whether its first lines are likely all of it. */
-const isShort = (t: Thing) =>
-  t.type === "page" && (props.facts.pageOf(t.ref)?.excerpt.length ?? 0) < 180;
 function opening(t: Thing, p: number): Opening {
   const box = boxOf(t);
-  const { w, h } = t.type === "group" ? box : openSize(t, size, isShort(t));
+  const { w, h } = t.type === "group" ? box : openSize(size);
   return { id: t.id, p, box, w: Math.max(w, box.w), h: Math.max(h, box.h) };
 }
 /** Opens this one, closes the one before, and goes there, all in one move. */
@@ -209,6 +210,7 @@ function play(id: string, to: View | null) {
   if (id && !start.has(id)) start.set(id, 0);
   openId.value = id;
   riding = !!trip;
+  filled.value = !!id && riding;
   const ms = calm.matches ? 0 : (trip?.ms ?? 480);
   const began = performance.now();
   const step = (now: number) => {
@@ -1916,6 +1918,7 @@ defineExpose({
 
     <div
       v-if="canEdit"
+      v-show="!filled"
       class="tools floating"
       role="toolbar"
       :aria-label="w.toolsName"
@@ -1953,7 +1956,7 @@ defineExpose({
         <Icon name="redo" />
       </button>
     </div>
-    <div class="zoom floating">
+    <div v-show="!filled" class="zoom floating">
       <button
         type="button"
         class="square"

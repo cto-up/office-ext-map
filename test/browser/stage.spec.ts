@@ -64,13 +64,14 @@ test("a double press opens a page in the middle, the others make room, and anoth
   await still(f);
   const b = (await plans.boundingBox())!;
   expect(Math.abs(b.x + b.width / 2 - 700)).toBeLessThan(2);
-  expect(b.width).toBeGreaterThan(600);
+  expect(b.width).toBeGreaterThan(1340);
+  const tools = f.getByRole("toolbar", { name: "Tools" });
+  await expect(tools).toBeHidden();
   await expect(
     plans.getByRole("heading", { name: "Decision: three plans" }),
   ).toBeVisible();
   const beside = await box(f, LEGAL);
   expect(beside.x).toBeGreaterThan(b.x + b.width);
-  expect(beside.x).toBeLessThan(1400);
   await page.screenshot({ path: test.info().outputPath("open.png") });
   expect(
     (
@@ -83,6 +84,7 @@ test("a double press opens a page in the middle, the others make room, and anoth
   await plans.getByText("Starter, Team and Company").dblclick();
   await expect(plans).toHaveCount(0);
   await still(f);
+  await expect(tools).toBeVisible();
   expect(await box(f, PLANS)).toEqual(was);
   expect(await box(f, LEGAL)).toEqual(near);
   expect(await changes(page)).toBe(0);
@@ -93,14 +95,15 @@ test("a double press opens a page in the middle, the others make room, and anoth
   ).toBe(false);
 });
 
-test("a double press on another goes there: one closes while the next opens", async ({
+test("the name of another goes there: one closes while the next opens", async ({
   page,
 }) => {
   const f = await open(page);
   await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
   await still(f);
-  const at = await box(f, LEGAL);
-  await page.mouse.dblclick(at.x + 40, at.y + 40);
+  await sheet(f, PLANS)
+    .getByRole("button", { name: /Check the terms/ })
+    .click();
   await expect(f.locator(".sheet")).toHaveCount(2);
   await page.screenshot({ path: test.info().outputPath("between.png") });
   await still(f);
@@ -119,6 +122,7 @@ test("a double press on another goes there: one closes while the next opens", as
     .toBe(true);
   // The arrow followed is marked, on the whole map too.
   await expect(f.locator('.arrow.told[data-arrow="a4"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await f.getByRole("button", { name: "Show the whole map" }).click();
   await expect(f.locator(".sheet")).toHaveCount(0);
   await still(f);
@@ -223,14 +227,17 @@ test("the view moved by hand while it opens is left where it is put", async ({
   const f = await open(page);
   await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
   await still(f);
-  await page.mouse.move(80, 860);
+  await page.mouse.move(4, 860);
   await page.mouse.wheel(200, 0);
-  const at = await box(f, ACME);
+  await expect(
+    f.getByRole("button", { name: "Show the whole map" }),
+  ).toBeVisible();
+  const view = () => f.locator(".layer").getAttribute("style");
+  const put = await view();
   await page.keyboard.press("Escape");
+  await expect(f.locator(".sheet")).toHaveCount(0);
   await still(f);
-  const shift = (await box(f, ACME)).x - at.x;
-  expect(shift).toBeGreaterThan(150);
-  expect(shift).toBeLessThan(260);
+  expect(await view()).toBe(put);
 });
 
 test.describe("with less motion", () => {

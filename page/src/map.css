@@ -1320,7 +1320,7 @@ dialog .seg [aria-pressed="true"] {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 32px 24px;
+  padding: 8px max(32px, (100% - 860px) / 2) 24px;
   font-size: 1.125rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -1346,9 +1346,18 @@ dialog .seg [aria-pressed="true"] {
   gap: 8px 14px;
   font-size: 1rem;
 }
+.sheet:focus {
+  outline: none;
+}
+.sheet.note .body {
+  padding-inline: 32px;
+}
 .sheet .words {
+  font-size: 2rem;
+  line-height: 1.4;
+}
+.sheet.small .words {
   font-size: 1.375rem;
-  line-height: 1.45;
 }
 .sheet.note {
   color: #1d1b14;
@@ -1548,8 +1557,14 @@ dialog .seg [aria-pressed="true"] {
 }
 .writing.large textarea {
   padding: 60px 32px 24px;
-  font-size: 1.375rem;
-  line-height: 1.45;
+  font-size: 2rem;
+  line-height: 1.4;
+}
+@media (max-width: 479px) {
+  .writing.large textarea {
+    padding-inline: 20px 12px;
+    font-size: 1.375rem;
+  }
 }
 /* Each would be a picture of its own while it fades. */
 .canvas.many :is(.thing, .line, .label) {

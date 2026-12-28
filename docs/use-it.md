@@ -44,11 +44,12 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
 ## Tell a story with the map
 
 1. Double-click a page, a card or a note.
-   Check: it opens in the middle, and the others make room for it.
-2. Double-click the next one, or select it under the open one.
+   Check: it fills almost the whole map, and the others make room for it.
+2. Double-click the next one, or select its name under the open one.
    Check: the view travels there, along the arrow.
 3. Double-click the open one, or press Escape, to make it smaller.
-4. To end, double-click an empty place: the whole map shows, with the way of your story.
+4. To end, press Escape, then select **Show the whole map**.
+   Check: the map shows the way of your story.
 
 | To                               | Do this                                                     |
 | -------------------------------- | ----------------------------------------------------------- |

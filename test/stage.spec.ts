@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Box, NoteEl, View } from "../page/src/model";
+import type { Box, View } from "../page/src/model";
 import {
   openSize,
   roomFor,
@@ -86,38 +86,15 @@ describe("the room made for an open thing", () => {
 });
 
 describe("how it opens", () => {
-  const note = (text: string): NoteEl => ({
-    id: "n",
-    type: "note",
-    map: "m",
-    x: 0,
-    y: 0,
-    w: 200,
-    h: 100,
-    text,
-    color: "yellow",
-  });
-  it("is as large as the screen and its text allow", () => {
+  it("is read from further away on a wide screen", () => {
     expect(stageZoom({ w: 900, h: 700 })).toBe(1);
     expect(stageZoom({ w: 1920, h: 1000 })).toBe(1.5);
     expect(stageZoom({ w: 4000, h: 2000 })).toBe(1.6);
-    expect(openSize(note("Short"), { w: 390, h: 760 }).w).toBe(366);
-    const short = openSize(note("Short"), { w: 1400, h: 900 });
-    const long = openSize(note("Long ".repeat(400)), { w: 1400, h: 900 });
-    expect(short.h).toBe(280);
-    expect(long.h).toBe(620);
-    expect(openSize(note("x".repeat(2000)), { w: 1400, h: 500 }).h).toBe(
-      Math.round(370 / stageZoom({ w: 1400, h: 500 })),
-    );
   });
-});
-
-describe("the size of a page that opens", () => {
-  it("is less tall for one that has little to read", () => {
-    const page = { type: "page", ref: "r" } as never;
-    const screen = { w: 1400, h: 900 };
-    expect(openSize(page, screen).h).toBe(620);
-    expect(openSize(page, screen, true).h).toBe(340);
+  it("fills almost the whole screen, whatever its zoom", () => {
+    expect(openSize({ w: 1240, h: 530 })).toEqual({ w: 1200, h: 490 });
+    expect(openSize({ w: 1920, h: 1000 })).toEqual({ w: 1253, h: 640 });
+    expect(openSize({ w: 390, h: 760 })).toEqual({ w: 370, h: 740 });
   });
 });
 

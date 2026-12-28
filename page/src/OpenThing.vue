@@ -77,8 +77,11 @@ defineExpose({
 </script>
 
 <template>
+  <!-- Focusable, for Safari: a click on one of its buttons would else leave
+       the keys to nobody. -->
   <section
     class="sheet"
+    tabindex="-1"
     :class="[
       thing.type,
       thing.type === 'note' && `c-${thing.color}`,
