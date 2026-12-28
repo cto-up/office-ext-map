@@ -11,18 +11,21 @@ import {
   useTemplateRef,
   watch,
 } from "vue";
-import DropDown from "./DropDown.vue";
+import DropDown, { type Choice } from "./DropDown.vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
 import {
   around,
+  beyond,
   boxOf,
   chars,
   clamp,
   COLORS,
+  facing,
   fit,
   freeSpot,
   GROUP,
+  groupsOf,
   holds,
   inReadingOrder,
   LIMIT,
@@ -30,6 +33,8 @@ import {
   newId,
   NOTE,
   pathOf,
+  sideOf,
+  SIDES,
   snap,
   toMap,
   unionOf,
@@ -42,6 +47,7 @@ import {
   type GroupEl,
   type MapEl,
   type NoteEl,
+  type Side,
   type Thing,
   type View,
 } from "./model";
@@ -58,13 +64,18 @@ const props = defineProps<{
   at: string;
   others: AppPresence[];
   w: Words;
+  /** What may be added at the end of an arrow, beside a note. */
+  adds: Choice[];
 }>();
 const emit = defineEmits<{
   select: [id: string];
   open: [thing: Thing];
   links: [page: string];
   takeOff: [ids: string[]];
+  /** A new thing at the end of an arrow from this one. */
+  grow: [what: string, from: string, side: Side, end?: Point];
 }>();
+type Point = { x: number; y: number };
 
 const canEdit = computed(() => props.app.canEdit);
 const here = computed(() => props.maps.of(props.map.id));
@@ -199,6 +210,22 @@ const from = ref("");
 /** Where the pointer is on the map while an arrow is drawn. */
 const loose = ref<{ x: number; y: number } | null>(null);
 const over = ref("");
+/** The arrow whose end is held, and which end; `from` is then the other. */
+const turned = ref<{ id: string; end: "from" | "to" } | null>(null);
+/** A line is pulled from a dot, or an arrow by its end. */
+const pulling = ref(false);
+const giveUp = (e: KeyboardEvent) => {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  e.stopPropagation();
+  held = null;
+  rest();
+};
+watch(pulling, (on) => {
+  if (on) window.addEventListener("keydown", giveUp, true);
+  else window.removeEventListener("keydown", giveUp, true);
+});
+onBeforeUnmount(() => window.removeEventListener("keydown", giveUp, true));
 function pickTool(t: Tool) {
   tool.value = t;
   from.value = t === "arrow" && one.value ? one.value.id : "";
@@ -209,11 +236,13 @@ function rest() {
   from.value = "";
   loose.value = null;
   over.value = "";
+  turned.value = null;
+  pulling.value = false;
 }
 
 /** Writing starts at once: Office answers behind. */
-function begin(el: NoteEl | GroupEl) {
-  void props.maps.change([put(el)]);
+function begin(el: NoteEl | GroupEl, more: AppOp[] = []) {
+  void props.maps.change([put(el), ...more]);
   if (!byId.value.has(el.id)) return;
   choose([el.id]);
   void edit(el.id);
@@ -263,25 +292,46 @@ function useTool(t: Tool, byKey: boolean) {
   pickTool(t);
 }
 
-async function join(a: string, b: string) {
+const arrowTo = (a: string, b: string): ArrowEl => ({
+  id: newId("arrow"),
+  type: "arrow",
+  map: props.map.id,
+  from: a,
+  to: b,
+  label: "",
+});
+/** Its words are there to write; only by keyboard is one taken to them. */
+async function join(a: string, b: string, byKey = false) {
   rest();
   if (a === b || !byId.value.has(a) || !byId.value.has(b)) return;
-  const twin = here.value.arrows.find((x) => x.from === a && x.to === b);
+  const twin = twinOf(a, b);
   if (twin) return pickArrow(twin.id);
-  const el: ArrowEl = {
-    id: newId("arrow"),
-    type: "arrow",
-    map: props.map.id,
-    from: a,
-    to: b,
-    label: "",
-  };
+  const el = arrowTo(a, b);
   void props.maps.change([put(el)]);
   if (here.value.arrows.some((x) => x.id === el.id)) {
     pickArrow(el.id);
-    await nextTick();
-    document.querySelector<HTMLInputElement>(".bar input")?.focus();
+    if (byKey) await toWords();
   }
+}
+async function toWords() {
+  await nextTick();
+  root.value?.querySelector<HTMLInputElement>(".bar input")?.focus();
+}
+const twinOf = (a: string, b: string) =>
+  here.value.arrows.find((x) => x.from === a && x.to === b);
+function turn(id: string, end: "from" | "to", to: string) {
+  const a = here.value.arrows.find((x) => x.id === id);
+  rest();
+  if (!a || a[end] === to) return;
+  const next = { from: a.from, to: a.to, [end]: to };
+  if (next.from === next.to) return;
+  const twin = twinOf(next.from, next.to);
+  if (twin) return pickArrow(twin.id);
+  void patch(id, { [end]: to });
+}
+function reverse(a: ArrowEl) {
+  near.value = null;
+  void patch(a.id, { from: a.to, to: a.from });
 }
 function pickArrow(id: string) {
   selected.value = new Set();
@@ -312,6 +362,9 @@ type Held =
   | { is: "grip"; id: string }
   | { is: "frame"; x: number; y: number }
   | { is: "arrow"; id: string }
+  | { is: "link"; id: string; side: Side }
+  | { is: "end" }
+  | { is: "words" }
   | { is: "tool" };
 let held: (Held & { px: number; py: number; moved: boolean }) | null = null;
 const fingers = new Map<number, { x: number; y: number }>();
@@ -325,11 +378,25 @@ const thingAt = (e: Event) =>
   (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id ?? "";
 const underPoint = (p: { x: number; y: number }) =>
   [...drawn.value].reverse().find((t) => holds(boxOf(t), p))?.id ?? "";
+/** What an arrow would reach there. The group that the other end is in is one
+ * only by its name: the rest of it is empty space. */
+function reached(p: Point) {
+  const inside = groupsOf(things.value);
+  const mine = new Set<string>();
+  for (let g = inside.get(from.value); g; g = inside.get(g)) mine.add(g);
+  return (
+    [...drawn.value]
+      .reverse()
+      .find((t) => holds(mine.has(t.id) ? { ...boxOf(t), h: 48 } : boxOf(t), p))
+      ?.id ?? ""
+  );
+}
 
 function down(e: PointerEvent) {
   settle();
   const el = e.target as Element;
   if (el.closest("button, input, textarea")) return;
+  near.value = null;
   if (editing.value) finish();
   const p = spot(e);
   fingers.set(e.pointerId, p);
@@ -338,6 +405,7 @@ function down(e: PointerEvent) {
     const [a, b] = [...fingers.values()] as [typeof p, typeof p];
     held = null;
     move.value = null;
+    if (pulling.value) rest();
     pinch = {
       far: Math.hypot(a.x - b.x, a.y - b.y),
       view: view.value,
@@ -349,6 +417,24 @@ function down(e: PointerEvent) {
   if (e.button === 1) return hold({ is: "pan", view: view.value }, p);
   if (e.button !== 0) return;
   const at = toMap(view.value, p.x, p.y);
+  const dot = el.closest<HTMLElement>("[data-dot]")?.dataset;
+  if (dot && dots.value) {
+    const { id } = dots.value;
+    rest();
+    from.value = id;
+    pulling.value = true;
+    return hold({ is: "link", id, side: dot.dot as Side }, p);
+  }
+  const end = el.closest<HTMLElement>("[data-end]")?.dataset.end as
+    "from" | "to" | undefined;
+  if (end && pickedArrow.value) {
+    const { a } = pickedArrow.value;
+    rest();
+    from.value = end === "from" ? a.to : a.from;
+    turned.value = { id: a.id, end };
+    pulling.value = true;
+    return hold({ is: "end" }, p);
+  }
   const id = thingAt(e);
   if (tool.value === "note" || tool.value === "group")
     return hold({ is: "tool" }, p);
@@ -360,7 +446,12 @@ function down(e: PointerEvent) {
     return hold({ is: "arrow", id }, p);
   }
   const arrow = el.closest<HTMLElement>("[data-arrow]")?.dataset.arrow;
-  if (arrow) return pickArrow(arrow);
+  if (arrow) {
+    pickArrow(arrow);
+    // On the way up: the press itself takes the focus away.
+    if (twice(arrow) && canEdit.value) hold({ is: "words" }, p);
+    return;
+  }
   if (!id) {
     if (e.shiftKey) return hold({ is: "frame", ...at }, p);
     return hold({ is: "pan", view: view.value }, p);
@@ -424,8 +515,9 @@ function moved(e: PointerEvent) {
   }
   if (from.value) {
     loose.value = at;
-    over.value = underPoint(at);
+    over.value = reached(at);
   }
+  if (!held) hover(e, p);
   if (held) {
     const [sx, sy] = [p.x - held.px, p.y - held.py];
     if (!held.moved && Math.hypot(sx, sy) < 4) return;
@@ -499,8 +591,28 @@ async function up(e: PointerEvent) {
   const at = toMap(view.value, spot(e).x, spot(e).y);
   if (h.is === "tool")
     return void (tool.value === "note" ? addNote(at) : addGroup(at));
+  if (h.is === "words") return void toWords();
+  if (h.is === "link") {
+    const to = h.moved ? reached(at) : "";
+    if (!h.moved || !to) {
+      const b = nowAt(byId.value.get(h.id)!);
+      const side = h.moved ? facing(b, at) : h.side;
+      rest();
+      adding.value = { from: h.id, side, ...(h.moved && { end: at }) };
+    } else if (to === h.id) rest();
+    else await join(h.id, to);
+    return;
+  }
+  if (h.is === "end") {
+    const [t, to] = [turned.value, h.moved ? reached(at) : ""];
+    if (t && to) return turn(t.id, t.end, to);
+    rest();
+    // Only pressed, it is the arrow that was.
+    if (t && !h.moved && twice(t.id)) void toWords();
+    return;
+  }
   if (h.is === "arrow") {
-    const to = underPoint(at);
+    const to = reached(at);
     if (h.moved && to && to !== h.id) await join(h.id, to);
     return;
   }
@@ -546,6 +658,145 @@ function stop() {
   pinch = held = null;
   pending = "";
   move.value = stretch.value = frame.value = null;
+  if (pulling.value) rest();
+}
+
+// ---- Dots to pull an arrow from, and what is on an arrow pointed at
+
+const pointed = ref("");
+/** The arrow pointed at, and where: its buttons stay there. */
+const near = shallowRef<{ id: string; x: number; y: number } | null>(null);
+function hover(e: PointerEvent, p: Point) {
+  if (e.pointerType === "touch") return;
+  const el = e.target as Element;
+  if (el.closest("[data-dot], .floating, .menu")) return;
+  const id = thingAt(e);
+  const area =
+    byId.value.get(id)?.type === "group" && !el.closest("[data-head]");
+  pointed.value = area ? "" : id;
+  const arrow = el.closest<HTMLElement>("[data-arrow]")?.dataset.arrow ?? "";
+  if (!arrow || tool.value !== "select") near.value = null;
+  else if (near.value?.id !== arrow)
+    near.value = {
+      id: arrow,
+      x: clamp(p.x, 48, Math.max(48, size.w - 48)),
+      y: Math.max(56, p.y),
+    };
+}
+function away() {
+  if (held) return;
+  pointed.value = "";
+  near.value = null;
+}
+const nearArrow = computed(() =>
+  canEdit.value && !pulling.value && near.value?.id !== arrowPicked.value
+    ? here.value.arrows.find((a) => a.id === near.value?.id)
+    : undefined,
+);
+/** Too small on the screen, the dots would hide the thing. */
+const dots = computed(() => {
+  const t = byId.value.get(pointed.value) ?? one.value;
+  if (
+    !t ||
+    !canEdit.value ||
+    tool.value !== "select" ||
+    pulling.value ||
+    adding.value ||
+    move.value ||
+    stretch.value ||
+    editing.value
+  )
+    return null;
+  const b = nowAt(t);
+  const { tx, ty, zoom } = view.value;
+  if (b.w * zoom < 56 || b.h * zoom < 28) return null;
+  return {
+    id: t.id,
+    sides: SIDES.map((side) => {
+      const { x, y } = sideOf(b, side);
+      return { side, x: x * zoom + tx, y: y * zoom + ty };
+    }),
+  };
+});
+/** The ends of the arrow selected, a little inside: a dot stays free. */
+const END = 28;
+const ends = computed(() => {
+  const way = pickedArrow.value;
+  if (!way || !canEdit.value || pulling.value) return [];
+  const { tx, ty, zoom } = view.value;
+  const on = way.points.map(([x, y]) => ({
+    x: x * zoom + tx,
+    y: y * zoom + ty,
+  }));
+  const inside = (a: Point, b: Point) => {
+    const far = Math.hypot(b.x - a.x, b.y - a.y);
+    return far < END
+      ? b
+      : {
+          x: a.x + ((b.x - a.x) * END) / far,
+          y: a.y + ((b.y - a.y) * END) / far,
+        };
+  };
+  const long = on
+    .slice(1)
+    .reduce((sum, p, i) => sum + Math.hypot(p.x - on[i]!.x, p.y - on[i]!.y), 0);
+  if (long < 3 * END) return [];
+  return [
+    { end: "from", ...inside(on[0]!, on[1]!) },
+    { end: "to", ...inside(on.at(-1)!, on.at(-2)!) },
+  ];
+});
+
+// ---- What to add at the end of an arrow
+
+const adding = shallowRef<{ from: string; side: Side; end?: Point } | null>(
+  null,
+);
+const addAt = computed(() => {
+  const t = adding.value && byId.value.get(adding.value.from);
+  if (!adding.value || !t) return null;
+  const { side, end } = adding.value;
+  return end ?? beyond(boxOf(t), side, { w: 0, h: 0 });
+});
+const menuAt = computed(() => {
+  if (!addAt.value) return {};
+  const { tx, ty, zoom } = view.value;
+  const [x, y] = [addAt.value.x * zoom + tx, addAt.value.y * zoom + ty];
+  const [right, low] = [Math.max(8, size.w - 300), Math.max(8, size.h - 260)];
+  // Moved up for want of room, it goes beside what the arrow leaves.
+  const b = boxOf(byId.value.get(adding.value!.from)!);
+  const beside = (b.x + b.w) * zoom + tx + 12;
+  return {
+    left: `${clamp(y > low && beside <= right ? Math.max(x, beside) : x, 8, right)}px`,
+    top: `${clamp(y, 8, low)}px`,
+  };
+});
+function notNow(back: boolean) {
+  const from = adding.value?.from;
+  // Picking closes it first: what it was for is read right after.
+  void nextTick(() => (adding.value = null));
+  if (back && from) focusOn(from);
+}
+function grow(what: string) {
+  const a = adding.value;
+  const t = a && byId.value.get(a.from);
+  if (!a || !t) return;
+  if (what !== "note") return emit("grow", what, a.from, a.side, a.end);
+  const spot = freeSpot(
+    things.value,
+    NOTE,
+    beyond(boxOf(t), a.side, NOTE, a.end),
+  );
+  const el: NoteEl = {
+    id: newId("note"),
+    type: "note",
+    map: props.map.id,
+    ...spot,
+    ...NOTE,
+    text: "",
+    color: "yellow",
+  };
+  begin(el, [put(arrowTo(t.id, el.id))]);
 }
 
 function wheel(e: WheelEvent) {
@@ -655,6 +906,7 @@ const arrows = computed(() =>
     return [
       {
         a,
+        points: way.points,
         d: pathOf(way.points),
         x: way.label[0],
         y: way.label[1],
@@ -668,11 +920,17 @@ const arrows = computed(() =>
   }),
 );
 const draft = computed(() => {
-  const f = byId.value.get(from.value);
-  if (!f || !loose.value) return "";
+  const f = byId.value.get(adding.value?.from ?? from.value);
+  const at = addAt.value ?? loose.value;
+  if (!f || !at) return "";
   const to = byId.value.get(over.value);
-  const end = to && to.id !== f.id ? nowAt(to) : { ...loose.value, w: 1, h: 1 };
-  return pathOf(wayOf(nowAt(f), end).points);
+  const end = to && to.id !== f.id ? nowAt(to) : { ...at, w: 1, h: 1 };
+  const ends = [nowAt(f), end] as const;
+  return pathOf(
+    turned.value?.end === "from"
+      ? wayOf(ends[1], ends[0]).points
+      : wayOf(ends[0], ends[1]).points,
+  );
 });
 const pickedArrow = computed(() =>
   arrows.value.find(({ a }) => a.id === arrowPicked.value),
@@ -691,6 +949,7 @@ function label() {
 }
 const dropArrow = (id: string) => {
   arrowPicked.value = "";
+  near.value = null;
   void props.maps.change([{ op: "del", id }]);
 };
 
@@ -782,9 +1041,7 @@ function key(e: KeyboardEvent) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       pickArrow(arrow);
-      void nextTick(() =>
-        document.querySelector<HTMLInputElement>(".bar input")?.focus(),
-      );
+      void toWords();
     } else if (canEdit.value && (e.key === "Delete" || e.key === "Backspace"))
       dropArrow(arrow);
     return;
@@ -806,7 +1063,7 @@ function key(e: KeyboardEvent) {
   }
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
-    if (from.value) return void join(from.value, id);
+    if (from.value) return void join(from.value, id, true);
     if (tool.value === "arrow") return void (from.value = id);
     if (e.key === " " || !selected.value.has(id)) return choose([id]);
     return openIt(t);
@@ -864,9 +1121,13 @@ function openIt(t: Thing) {
 /** A second press on the same thing opens it. The browser's own event names
  * the canvas, which holds the pointer. */
 let last = { id: "", at: 0 };
-function pressed(id: string) {
+function twice(id: string) {
   const again = !!id && last.id === id && Date.now() - last.at < 450;
   last = again ? { id: "", at: 0 } : { id, at: Date.now() };
+  return again;
+}
+function pressed(id: string) {
+  const again = twice(id);
   const t = byId.value.get(id);
   if (again && t) openIt(t);
 }
@@ -876,9 +1137,18 @@ function pressed(id: string) {
 const barAt = computed(() => {
   const { tx, ty, zoom } = view.value;
   let box: Box | null = null;
-  if (pickedArrow.value)
-    box = { x: pickedArrow.value.x - 60, y: pickedArrow.value.y, w: 120, h: 0 };
-  else if (selected.value.size && !move.value && !editing.value)
+  if (pickedArrow.value) {
+    // Clear of its ends, which may be pulled.
+    const ys = pickedArrow.value.points.map(([, y]) => y);
+    const y = Math.min(...ys);
+    box = { x: pickedArrow.value.x - 60, y, w: 120, h: Math.max(...ys) - y };
+  } else if (
+    selected.value.size &&
+    !move.value &&
+    !editing.value &&
+    !pulling.value &&
+    !adding.value
+  )
     box = unionOf(
       [...selected.value].flatMap((id) => {
         const t = byId.value.get(id);
@@ -886,10 +1156,10 @@ const barAt = computed(() => {
       }),
     );
   if (!box) return null;
-  const top = box.y * zoom + ty - 58;
+  const top = box.y * zoom + ty - 66;
   return {
     left: `${clamp(box.x * zoom + tx, 8, Math.max(8, size.w - 320))}px`,
-    top: `${clamp(top < 8 ? (box.y + box.h) * zoom + ty + 12 : top, 8, Math.max(8, size.h - 130))}px`,
+    top: `${clamp(top < 8 ? (box.y + box.h) * zoom + ty + 20 : top, 8, Math.max(8, size.h - 130))}px`,
   };
 });
 const locked = computed(
@@ -937,7 +1207,7 @@ defineExpose({
   <div
     ref="root"
     class="canvas"
-    :class="[`tool-${tool}`, { moving: move }]"
+    :class="[`tool-${tool}`, { moving: move, pulling }]"
     role="region"
     :aria-label="map.name"
     aria-describedby="canvas-help"
@@ -945,6 +1215,7 @@ defineExpose({
     @pointermove="moved"
     @pointerup="up"
     @pointercancel="stop"
+    @pointerleave="away"
     @wheel="wheel"
     @keydown="key"
     @focusin="focused"
@@ -991,7 +1262,10 @@ defineExpose({
           v-for="{ a, d, said } in arrows"
           :key="a.id"
           class="arrow"
-          :class="{ selected: a.id === arrowPicked }"
+          :class="{
+            selected: a.id === arrowPicked,
+            held: a.id === turned?.id,
+          }"
           :data-arrow="a.id"
           role="button"
           tabindex="0"
@@ -1065,6 +1339,64 @@ defineExpose({
       <span :style="{ borderColor: p.color }">{{ p.name }}</span>
     </div>
 
+    <template v-if="dots">
+      <span
+        v-for="d in dots.sides"
+        :key="d.side"
+        class="dot"
+        :data-dot="d.side"
+        :style="{ transform: `translate(${d.x}px, ${d.y}px)` }"
+        :title="w.dot"
+        aria-hidden="true"
+      />
+    </template>
+    <span
+      v-for="e in ends"
+      :key="e.end"
+      class="dot end"
+      :data-end="e.end"
+      :style="{ transform: `translate(${e.x}px, ${e.y}px)` }"
+      :title="w.arrowEnd"
+      aria-hidden="true"
+    />
+    <div
+      v-if="nearArrow && near"
+      class="on-arrow"
+      :style="{ transform: `translate(${near.x}px, ${near.y}px)` }"
+    >
+      <div class="floating">
+        <button
+          type="button"
+          class="square"
+          :aria-label="w.reverse"
+          :title="w.reverse"
+          :disabled="!!twinOf(nearArrow.to, nearArrow.from)"
+          @click="reverse(nearArrow)"
+        >
+          <Icon name="reverse" />
+        </button>
+        <button
+          type="button"
+          class="square"
+          :aria-label="w.deleteArrow"
+          :title="w.deleteArrow"
+          @click="dropArrow(nearArrow.id)"
+        >
+          <Icon name="bin" />
+        </button>
+      </div>
+    </div>
+    <div v-if="adding" class="add-here" :style="menuAt" @pointerdown.stop>
+      <DropDown
+        :key="`${adding.from}-${adding.side}`"
+        now
+        :label="w.addLinked"
+        :choices="[...adds, { id: 'note', label: w.note, icon: 'note' }]"
+        @close="notNow"
+        @pick="grow"
+      />
+    </div>
+
     <div v-if="edited" class="writing" :class="edited.type" :style="editBox">
       <textarea
         v-if="edited.type === 'note'"
@@ -1128,6 +1460,17 @@ defineExpose({
           @keydown.enter="label"
         />
         <span v-else class="words">{{ pickedArrow.said }}</span>
+        <button
+          v-if="canEdit"
+          type="button"
+          class="square"
+          :aria-label="w.reverse"
+          :title="w.reverse"
+          :disabled="!!twinOf(pickedArrow.a.to, pickedArrow.a.from)"
+          @click="reverse(pickedArrow.a)"
+        >
+          <Icon name="reverse" />
+        </button>
         <button
           v-if="canEdit"
           type="button"
@@ -1203,6 +1546,9 @@ defineExpose({
 
     <p v-if="tool === 'arrow'" class="say floating" role="status">
       {{ from ? w.arrowTo : w.arrowFrom }}
+    </p>
+    <p v-else-if="pulling && loose" class="say floating" role="status">
+      {{ turned ? w.dropEnd : w.dropHere }}
     </p>
 
     <div

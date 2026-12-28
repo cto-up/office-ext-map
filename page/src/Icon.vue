@@ -5,6 +5,8 @@ export const PATHS = {
   note: "M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 20v-6h6",
   group: "M4 5h16v14H4zM7.5 9h4v4h-4zM13 12h3.5v3.5H13z",
   arrow: "M6 18L18 6M9 6h9v9",
+  reverse: "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
+  bin: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
   select: "M5 4l5.5 15 2.3-6.2L19 10.500z",
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",

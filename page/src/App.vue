@@ -22,6 +22,7 @@ import Icon from "./Icon.vue";
 import ImportFile from "./ImportFile.vue";
 import MapCanvas from "./MapCanvas.vue";
 import {
+  beyond,
   boxOf,
   freeSpot,
   middle,
@@ -29,6 +30,7 @@ import {
   PAGE_W,
   unionOf,
   type RefEl,
+  type Side,
   type Thing,
 } from "./model";
 import OutLine from "./OutLine.vue";
@@ -259,7 +261,15 @@ const addChoices = [
     icon: "find" as const,
   },
 ];
-function add(id: string) {
+/** The arrow that what is added goes at the end of. */
+interface Stem {
+  from: string;
+  side: Side;
+  end?: { x: number; y: number };
+}
+const stem = shallowRef<Stem | null>(null);
+function add(id: string, at: Stem | null = null) {
+  stem.value = at;
   if (id === "existing") return open("existing");
   if (ask.value === "add") ask.value = null;
   void create("");
@@ -286,6 +296,32 @@ function placeAll(
     return el;
   });
 }
+/** Those things where an arrow left off, and the arrows to them. */
+function placeAt(
+  refs: { type: "page" | "card"; ref: string }[],
+  at: Stem | null,
+): { els: RefEl[]; ops: AppOp[] } {
+  const t = at && here.value.things.find((t) => t.id === at.from);
+  if (!at || !t) return { els: placeAll(refs), ops: [] };
+  const size = boxOf({
+    ...placeAll([{ type: "page", ref: "" }])[0]!,
+    type: refs[0]?.type ?? "page",
+  });
+  const els = placeAll(refs, beyond(boxOf(t), at.side, size, at.end));
+  return {
+    els,
+    ops: els.map((el) =>
+      put({
+        id: newId("arrow"),
+        type: "arrow",
+        map: place.value.map,
+        from: t.id,
+        to: el.id,
+        label: "",
+      }),
+    ),
+  };
+}
 const sayAdded = (title: string) => say(w.added(title), () => void maps.undo());
 async function added(els: RefEl[], title: string, ops: AppOp[] = []) {
   if (!(await maps.change([...els.map(put), ...ops]))) return false;
@@ -294,19 +330,22 @@ async function added(els: RefEl[], title: string, ops: AppOp[] = []) {
   return true;
 }
 async function addFound(picked: Found[]) {
-  const els = placeAll(picked.map(({ type, ref }) => ({ type, ref })));
+  const { els, ops } = placeAt(
+    picked.map(({ type, ref }) => ({ type, ref })),
+    stem.value,
+  );
   ask.value = null;
   await nextTick();
-  await added(els, picked.map((p) => p.title).join(", "));
+  await added(els, picked.map((p) => p.title).join(", "), ops);
 }
 
 async function create(title: string) {
   const at = map.value;
   if (!at) return;
+  const end = stem.value;
   // Said before the page is written, not after.
-  const full = maps.refusal(
-    placeAll([{ type: "page", ref: "0".repeat(36) }]).map(put),
-  );
+  const trial = placeAt([{ type: "page", ref: "0".repeat(36) }], end);
+  const full = maps.refusal([...trial.els.map(put), ...trial.ops]);
   if (full) return say(full);
   try {
     const page = await app.action<{
@@ -323,7 +362,8 @@ async function create(title: string) {
     });
     ask.value = null;
     await nextTick();
-    await added(placeAll([{ type: "page", ref: page.id }]), page.title);
+    const { els, ops } = placeAt([{ type: "page", ref: page.id }], end);
+    await added(els, page.title, ops);
     if (page.notebookId)
       void maps.remember(at, page.notebookId, page.parentId ?? "");
   } catch (e) {
@@ -518,6 +558,8 @@ async function save() {
         :at="place.at"
         :others="near"
         :w="w"
+        :adds="addChoices"
+        @grow="(what, from, side, end) => add(what, { from, side, end })"
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="openThing"
         @links="(page) => go({ view: 'links', at: page })"

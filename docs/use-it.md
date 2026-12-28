@@ -24,7 +24,11 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 | To | Do this |
 | --- | --- |
 | Move | Drag it. On a phone, touch it first, then drag |
-| Draw an arrow | Select a thing, then the arrow; then select where it points to, and write what it says |
+| Link two things | Point at one, and drag from one of its dots to the other. On a phone, touch it first |
+| Add something linked | Drag from a dot to an empty place, or select the dot, and choose what to add |
+| Name a link | Select it twice, and write |
+| Reverse or delete a link | Point at it, and select the button. On a phone, touch it first |
+| Lead a link elsewhere | Select it, and drag one of its ends to another thing |
 | Write a note | Select the note, then a place. Escape ends it |
 | Draw a group | Select things with Shift, then **Add a group**. What is in a group moves with it |
 | Select several | Shift and drag around them, or Shift and select each |
@@ -33,7 +37,7 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 | Open a page or a card | Select it twice, or **Open** |
 | Take a page off | **More**, then **Take off the map**. The page is not deleted |
 
-By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it, Delete takes it off.
+By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it, Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
 
 **Outline** has the same map as a list, by group. A phone starts with it.
 

@@ -3,7 +3,9 @@ import { applyOps } from "office-ext-sdk";
 import { describe, expect, it } from "vitest";
 import {
   around,
+  beyond,
   boxOf,
+  facing,
   fit,
   freeSpot,
   groupsOf,
@@ -92,6 +94,21 @@ describe("what a map holds", () => {
   it("reads from the top, then from the left", () => {
     const things = [page("c", 0, 300), page("b", 300, 10), page("a", 0, 0)];
     expect(inReadingOrder(things).map((t) => t.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("places what an arrow ends at beyond the side it leaves", () => {
+    const b = { x: 0, y: 0, w: 200, h: 100 };
+    const size = { w: 240, h: 148 };
+    expect(beyond(b, "right", size)).toEqual({ x: 200 + 96 + 120, y: 50 });
+    expect(beyond(b, "top", size)).toEqual({ x: 100, y: -96 - 74 });
+    expect(beyond(b, "left", size, { x: -300, y: 20 })).toEqual({
+      x: -420,
+      y: 20,
+    });
+    expect(facing(b, { x: 400, y: 120 })).toBe("right");
+    expect(facing(b, { x: 100, y: 300 })).toBe("bottom");
+    expect(facing(b, { x: -50, y: 60 })).toBe("left");
+    expect(facing(b, { x: 150, y: -40 })).toBe("top");
   });
 
   it("finds a free place near a point, and lets a group be in the way", () => {

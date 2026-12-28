@@ -549,6 +549,99 @@ button:disabled {
   text-align: center;
   cursor: pointer;
 }
+.arrow.held {
+  opacity: 0.25;
+}
+.arrow:hover .line {
+  stroke: var(--mark);
+}
+.canvas.pulling,
+.canvas.pulling * {
+  cursor: crosshair;
+}
+/* Its size is of the screen, whatever the zoom; what takes the pointer is larger. */
+.dot {
+  --size: 28px;
+  position: absolute;
+  top: calc(var(--size) / -2);
+  left: calc(var(--size) / -2);
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  cursor: crosshair;
+  touch-action: none;
+}
+.dot::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--mark);
+  border-radius: 50%;
+  background: hsl(var(--card));
+}
+.dot:not(.end):hover::before {
+  width: 22px;
+  height: 22px;
+  background: var(--mark);
+}
+.dot:not(.end):hover::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 10px;
+  height: 10px;
+  background:
+    linear-gradient(hsl(var(--card)) 0 0) center / 10px 2px no-repeat,
+    linear-gradient(hsl(var(--card)) 0 0) center / 2px 10px no-repeat;
+}
+.dot.end {
+  --size: 24px;
+  z-index: 3;
+  cursor: grab;
+}
+.dot.end::before {
+  background: var(--mark);
+}
+@media (pointer: coarse) {
+  .dot {
+    --size: 44px;
+  }
+  .dot.end {
+    --size: 32px;
+  }
+  .dot::before {
+    width: 18px;
+    height: 18px;
+  }
+}
+/* Its foot reaches the line, so that the way up to the buttons stays on it. */
+.on-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+}
+.on-arrow .floating {
+  bottom: 10px;
+  left: -46px;
+}
+.on-arrow .floating::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 20px;
+  right: 20px;
+  height: 10px;
+}
+.add-here {
+  position: absolute;
+  z-index: 8;
+}
+.add-here .menu {
+  top: 0;
+}
 .pointer {
   position: absolute;
   top: 0;

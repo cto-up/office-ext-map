@@ -117,6 +117,13 @@ const en = {
   arrowFrom: "Select where the arrow starts.",
   arrowTo: "Now select where it points to.",
   arrow: "Arrow",
+  dot: "Drag to link, or select to add something linked",
+  dropHere: "Drop it on a thing to link it, or on an empty place to add one.",
+  dropEnd: "Drop it on the thing it should point to or start from.",
+  addLinked: "Add and link",
+  arrowEnd: "Drag to another thing",
+  reverse: "Reverse the arrow",
+  deleteArrow: "Delete the arrow",
   arrowName: "What it says",
   arrowSaid: (from: string, to: string, label: string) =>
     `Arrow from ${from} to ${to}${label ? `: ${label}` : ""}`,
@@ -335,6 +342,14 @@ const fr: Words = {
   arrowFrom: "Choisissez d'où part la flèche.",
   arrowTo: "Choisissez maintenant où elle mène.",
   arrow: "Flèche",
+  dot: "Tirez pour relier, ou choisissez pour ajouter un élément relié",
+  dropHere:
+    "Lâchez sur un élément pour le relier, ou sur une place vide pour en ajouter un.",
+  dropEnd: "Lâchez sur l'élément où elle doit mener, ou d'où elle doit partir.",
+  addLinked: "Ajouter et relier",
+  arrowEnd: "Tirez vers un autre élément",
+  reverse: "Inverser la flèche",
+  deleteArrow: "Supprimer la flèche",
   arrowName: "Ce qu'elle dit",
   arrowSaid: (from, to, label) =>
     `Flèche de ${from} vers ${to}${label ? ` : ${label}` : ""}`,

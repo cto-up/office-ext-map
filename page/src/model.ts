@@ -187,6 +187,44 @@ export function freeSpot(
   return start;
 }
 
+export const SIDES = ["top", "right", "bottom", "left"] as const;
+export type Side = (typeof SIDES)[number];
+const OUT: Record<Side, [number, number]> = {
+  top: [0, -1],
+  right: [1, 0],
+  bottom: [0, 1],
+  left: [-1, 0],
+};
+/** How far from a thing the next one goes: room for an arrow and its words. */
+export const APART = 96;
+/** The middle of a side of a box. */
+export function sideOf(b: Box, side: Side): { x: number; y: number } {
+  const [x, y] = OUT[side];
+  const m = middle(b);
+  return { x: m.x + (x * b.w) / 2, y: m.y + (y * b.h) / 2 };
+}
+/** The side of a box that faces a point: where an arrow to it leaves. */
+export function facing(b: Box, p: { x: number; y: number }): Side {
+  const m = middle(b);
+  const gapX = Math.max(p.x - (b.x + b.w), b.x - p.x);
+  const gapY = Math.max(p.y - (b.y + b.h), b.y - p.y);
+  if (gapX >= gapY) return p.x >= m.x ? "right" : "left";
+  return p.y >= m.y ? "bottom" : "top";
+}
+/** The middle of a thing of this size that an arrow from `side` reaches at
+ * `end`; left out, a little further than the box. */
+export function beyond(
+  b: Box,
+  side: Side,
+  size: { w: number; h: number },
+  end?: { x: number; y: number },
+): { x: number; y: number } {
+  const [x, y] = OUT[side];
+  const from = sideOf(b, side);
+  const at = end ?? { x: from.x + x * APART, y: from.y + y * APART };
+  return { x: at.x + (x * size.w) / 2, y: at.y + (y * size.h) / 2 };
+}
+
 /** The box around things, with room for a title. */
 export function around(things: Thing[]): Box {
   const all = unionOf(things.map(boxOf));

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import Icon, { type IconName } from "./Icon.vue";
 
 export interface Choice {
@@ -19,8 +19,10 @@ const props = defineProps<{
   many?: boolean;
   /** Opens upwards. */
   up?: boolean;
+  /** Without a button: open from the start, until something is picked. */
+  now?: boolean;
 }>();
-const emit = defineEmits<{ pick: [id: string] }>();
+const emit = defineEmits<{ pick: [id: string]; close: [back: boolean] }>();
 defineOptions({ inheritAttrs: false });
 
 const open = ref(false);
@@ -45,7 +47,9 @@ function close(back = true) {
   open.value = false;
   document.removeEventListener("pointerdown", outside, true);
   if (back) button.value?.focus();
+  emit("close", back);
 }
+onMounted(() => props.now && void show());
 onBeforeUnmount(() => close(false));
 
 function key(e: KeyboardEvent) {
@@ -66,7 +70,7 @@ function key(e: KeyboardEvent) {
   e.stopPropagation();
 }
 function pick(id: string) {
-  if (!props.many) close();
+  if (!props.many) close(!props.now);
   emit("pick", id);
 }
 </script>
@@ -74,6 +78,7 @@ function pick(id: string) {
 <template>
   <div ref="root" class="drop" @keydown="key">
     <button
+      v-if="!now"
       ref="button"
       type="button"
       v-bind="$attrs"
@@ -86,7 +91,13 @@ function pick(id: string) {
     >
       <slot><Icon name="more" /></slot>
     </button>
-    <div v-if="open" role="menu" class="menu" :class="{ end, up }">
+    <div
+      v-if="open"
+      role="menu"
+      class="menu"
+      :class="{ end, up }"
+      :aria-label="now ? label : undefined"
+    >
       <button
         v-for="c in choices"
         :key="c.id"
