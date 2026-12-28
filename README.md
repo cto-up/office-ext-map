@@ -31,12 +31,14 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 
 ## Work on it
 
-1. Run `npm install`, then `npm test`.
+1. Run `make install`, then `make test`. `make` alone lists every command.
    Check: the tests pass, and `apps/ctoup_map_canvas/index.html` is written.
-2. Run `npm run test:browser`.
+2. Run `make test-browser`.
    Check: it says `passed` for both browsers.
-3. Run `npm run dev`, give the address of a test organization, and select **Allow** in the browser.
+3. Run `make dev OFFICE=<address of a test organization>`, and select **Allow** in the browser.
    Check: **Map** is in the menu. Ctrl+C removes it.
+
+> Note: to give the address once for all: `git config office.address <address>`.
 
 > Note: it needs `office-ext-sdk` 0.2.1 and `office-ext` 0.2.2, and an Office that has them.
 
@@ -44,7 +46,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 
 1. Raise `version` in `extension.json` and `package.json`.
 2. Push. Check: **test** is green under **Actions**.
-3. Run `npm run submit`, with the provider's key in `OFFICE_PROVIDER_KEY`.
+3. Run `make submit OFFICE=<address of your Office>`, and paste the provider's key, or have it in `OFFICE_PROVIDER_KEY`.
    Check: it prints `Submitted:`.
 
 ## License
