@@ -1,0 +1,52 @@
+# Map
+
+An extension of Office: a team's notebook pages, cards and notes on one canvas, and how they connect. A page; no service, no database. How to use it: [docs/use-it.md](docs/use-it.md).
+
+| File | Holds |
+| --- | --- |
+| `extension.json` | What the extension is: its page, its permissions, and the elements of a map |
+| `page/src/model.ts` | What a map holds, where things are, how arrows go, undo. Plain functions |
+| `page/src/useMaps.ts` | The maps, live, their limits, and how a change is sent and taken back |
+| `page/src/useFacts.ts` | What Office says of pages and cards, read when looked at |
+| `page/src/graph.ts` | Where the pages go when drawn by their links |
+| `page/src/canvasFile.ts` | Maps as [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) files |
+| `page/src/i18n.ts` | Every word, in English and French; who sees a map is said in one place |
+| `page/src/*.vue` | The page, in Vue, on [`office-ext-sdk`](https://www.npmjs.com/package/office-ext-sdk) |
+| `apps/ctoup_map_canvas/index.html` | The page as Office takes it, which `npm run build` writes |
+| `test/browser/` | The page in Chromium and WebKit, with a page that stands for Office |
+
+> Note: a map keeps ids and places, never a title or a text of Office. Its elements have no field for one, and a test checks it.
+
+## Limits
+
+| What | At most | In |
+| --- | --- | --- |
+| Maps of a team | 40 | `LIMIT.maps` |
+| Elements of all its maps, and their size | 5,000 and 2 MB | `LIMIT.elements`, `LIMIT.bytes` |
+| Things and arrows of a map | 300 and 500 | `LIMIT.things`, `LIMIT.arrows` |
+| A note; a name | 2,000 and 80 characters | `LIMIT.note`, `LIMIT.name` |
+| A `.canvas` file | 1 MB | `MAX_FILE` |
+
+> Note: Office itself enforces the 5,000 elements, the 2 MB, and the characters of a note and a name.
+
+## Work on it
+
+1. Run `npm install`, then `npm test`.
+   Check: the tests pass, and `apps/ctoup_map_canvas/index.html` is written.
+2. Run `npm run test:browser`.
+   Check: it says `passed` for both browsers.
+3. Run `npm run dev`, give the address of a test organization, and select **Allow** in the browser.
+   Check: **Map** is in the menu. Ctrl+C removes it.
+
+> Note: it needs `office-ext-sdk` 0.2.1 and `office-ext` 0.2.2, and an Office that has them.
+
+## Release a version
+
+1. Raise `version` in `extension.json` and `package.json`.
+2. Push. Check: **test** is green under **Actions**.
+3. Run `npm run submit`, with the provider's key in `OFFICE_PROVIDER_KEY`.
+   Check: it prints `Submitted:`.
+
+## License
+
+AGPLv3: see [LICENSE](LICENSE). Copyright (C) 2026 CTO UP.

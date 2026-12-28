@@ -1,0 +1,75 @@
+# Use Map
+
+Lay out your team's notebook pages, cards and notes on one canvas, and draw how they connect.
+
+> Note: everyone in your team sees the maps and can change them. A page stays in its notebook and a card on its board: the map keeps only its place.
+
+## Make a map
+
+1. Open **Map** in the menu, say what the map is about, and select **Make the map**.
+   Check: the map is there, with **Start with a page**.
+2. For another one, open the menu on the map's name, then **New map**.
+
+## Add pages and cards
+
+1. Select **Add**, then:
+   - **New page**: write its title, and choose the notebook and the page it goes under. The next one starts at the same place.
+   - **Existing page or card**: type a part of the title, or paste a link. Tick what you want, then **Add**.
+2. Check: they are on the map, selected.
+
+> Note: only pages that everyone in your team can read are found.
+
+## Connect and arrange
+
+| To | Do this |
+| --- | --- |
+| Move | Drag it. On a phone, touch it first, then drag |
+| Draw an arrow | Select a thing, then the arrow; then select where it points to, and write what it says |
+| Write a note | Select the note, then a place. Escape ends it |
+| Draw a group | Select things with Shift, then **Add a group**. What is in a group moves with it |
+| Select several | Shift and drag around them, or Shift and select each |
+| See elsewhere | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms |
+| Take back your last change | **Undo**. It never takes back somebody else's |
+| Open a page or a card | Select it twice, or **Open** |
+| Take a page off | **More**, then **Take off the map**. The page is not deleted |
+
+By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it, Delete takes it off.
+
+**Outline** has the same map as a list, by group. A phone starts with it.
+
+## Find related pages
+
+1. Select a page on the map, then **Links**.
+   Check: it is in the middle, between the pages that link to it and those it links to.
+2. Select a page to put it in the middle, or its plus to add it to the map with an arrow.
+3. Select **Whole team** to see every page as a dot. Bigger dots have more links. **Pages without links** shows what nobody links to.
+
+## Bring a canvas from Obsidian, or take a map away
+
+1. In the list of maps, select **Import a .canvas file** and choose the file.
+   Check: it says what will come. Then select **Make the map**: no other map changes.
+2. To take a map away, open **More**, then **Export as a .canvas file**.
+
+| In the file | On the map |
+| --- | --- |
+| Text | A note |
+| File | The page with exactly that title, when there is only one; else a note with its name |
+| Link to a page or a card of your Office | That page or card |
+| Another link | A note with the address |
+| Group | A group. Its picture is left out |
+| Arrow and its words | An arrow. Its sides, ends and colour are left out |
+
+> Note: in an exported file, a page or a card is a text with its title and its address.
+
+## Limits
+
+| What | At most |
+| --- | --- |
+| Maps of a team | 40 |
+| All the maps of a team together | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
+| A map | 300 things and 500 arrows |
+| A note | 2,000 characters |
+| A name, a group's name, what an arrow says | 80 characters |
+| A file to import | 1 MB |
+| Links on each side of a page | The first 100 |
+| Pages of **Whole team** | The 1,000 changed last |

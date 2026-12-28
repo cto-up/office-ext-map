@@ -1,0 +1,724 @@
+<script setup lang="ts">
+import type { AppOp, AppPresence, OfficeApp } from "office-ext-sdk";
+import type { OfficeToast } from "office-ext-sdk/parts";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from "vue";
+import AddDialog, { type Found } from "./AddDialog.vue";
+import AroundPage from "./AroundPage.vue";
+import AskText from "./AskText.vue";
+import { writeCanvas } from "./canvasFile";
+import DialogBox from "./DialogBox.vue";
+import DropDown from "./DropDown.vue";
+import HomeMaps from "./HomeMaps.vue";
+import { wordsFor } from "./i18n";
+import Icon from "./Icon.vue";
+import ImportFile from "./ImportFile.vue";
+import MapCanvas from "./MapCanvas.vue";
+import {
+  boxOf,
+  freeSpot,
+  middle,
+  newId,
+  PAGE_W,
+  unionOf,
+  type RefEl,
+  type Thing,
+} from "./model";
+import OutLine from "./OutLine.vue";
+import { officeAddress, pathTo, placeOf, type Place } from "./place";
+import { useFacts, type Page } from "./useFacts";
+import { put, useMaps } from "./useMaps";
+import { useNet } from "./useNet";
+import WholeTeam from "./WholeTeam.vue";
+
+const props = defineProps<{ app: OfficeApp }>();
+const { app } = props;
+const { locale } = app.context;
+const w = wordsFor(locale);
+
+const toast = useTemplateRef<OfficeToast>("toast");
+const say = (sentence: string, undo?: () => void) =>
+  toast.value?.show(sentence, undo);
+const maps = useMaps(app, w, say);
+const facts = useFacts(app, w);
+const net = useNet(app, w);
+maps.sweep();
+
+// ---- Where the person is
+
+const place = ref<Place>(placeOf(app.context.page?.path ?? ""));
+const stopPlace = app.onNavigate((path) => (place.value = placeOf(path)));
+function go(to: Partial<Place>, replace = false) {
+  place.value = { ...place.value, ...to };
+  try {
+    app.navigate(pathTo(place.value), { replace });
+  } catch {
+    // An id that an address cannot hold: the map is shown all the same.
+  }
+}
+const phone = matchMedia("(max-width: 639px)");
+const narrow = ref(phone.matches);
+const turned = () => (narrow.value = phone.matches);
+phone.addEventListener("change", turned);
+/** A phone starts with the outline; the map is one touch away. */
+const drawnToo = ref(!!place.value.at);
+
+const map = computed(() => maps.mapOf(place.value.map));
+const here = computed(() => maps.of(place.value.map));
+const view = computed(() =>
+  place.value.view === "map" && narrow.value && !drawnToo.value
+    ? "outline"
+    : place.value.view,
+);
+const mine = computed(
+  () =>
+    new Set(
+      here.value.things.flatMap((t) => (t.type === "page" ? [t.ref] : [])),
+    ),
+);
+const onMap = (type: string, id: string) =>
+  here.value.things.some((t) => t.type === type && "ref" in t && t.ref === id);
+
+const VIEWS = computed(() =>
+  narrow.value
+    ? (["outline", "map", "links"] as const)
+    : (["map", "links", "outline"] as const),
+);
+const choosing = ref(false);
+function look(v: "map" | "links" | "outline") {
+  if (v === view.value) return;
+  choosing.value = false;
+  if (v === "links") {
+    const t = here.value.things.find((t) => t.id === place.value.at);
+    return go({ view: v, at: t?.type === "page" ? t.ref : "" });
+  }
+  drawnToo.value = v === "map";
+  go({ view: v, at: "" });
+}
+
+watch(
+  () => place.value.map,
+  () => maps.forget(),
+);
+watch(
+  () => here.value.things,
+  (things) => void facts.learn(things),
+  { immediate: true },
+);
+/** Somebody may have renamed a page: read again, once in a while. */
+let read = Date.now();
+const FRESH = 60_000;
+const stopRefresh = app.onRefresh(() => {
+  if (Date.now() - read < FRESH) return;
+  read = Date.now();
+  void facts.refresh(here.value.things);
+});
+
+// ---- Who else is here
+
+const others = shallowRef(new Map<string, AppPresence>());
+const stopPresence = app.onPresence((p) => {
+  others.value = new Map(others.value).set(p.connId, p);
+});
+const stopPeople = app.onPeople((people) => {
+  const there = new Set(people.map((p) => p.userId));
+  others.value = new Map(
+    [...others.value].filter(([, p]) => there.has(p.userId)),
+  );
+  announce();
+});
+const announce = () => map.value && app.sendPresence({ map: map.value.id });
+watch(() => map.value?.id, announce, { immediate: true });
+const near = computed(() =>
+  [...others.value.values()].filter(
+    (p) =>
+      map.value && (p.data as { map?: string } | null)?.map === map.value.id,
+  ),
+);
+const faces = computed(() => [
+  ...new Map(
+    near.value.map((p) => [
+      p.userId,
+      {
+        ...p,
+        letters: p.name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((n) => [...n][0] ?? "")
+          .join("")
+          .toUpperCase(),
+      },
+    ]),
+  ).values(),
+]);
+
+onBeforeUnmount(() => {
+  phone.removeEventListener("change", turned);
+  stopPlace();
+  stopRefresh();
+  stopPresence();
+  stopPeople();
+  facts.stop();
+  maps.stop();
+});
+
+// ---- What is asked
+
+type Ask =
+  | "add"
+  | "existing"
+  | "new"
+  | "rename"
+  | "remove"
+  | "import"
+  | "text"
+  | "connect";
+const ask = ref<Ask | null>(null);
+const about = shallowRef<Thing | null>(null);
+const refused = ref("");
+const busy = ref(false);
+const canvas = useTemplateRef<InstanceType<typeof MapCanvas>>("canvas");
+function open(what: Ask, thing: Thing | null = null) {
+  refused.value = "";
+  about.value = thing;
+  ask.value = what;
+}
+
+const mapChoices = computed(() => [
+  ...maps.maps.value.map((m) => ({
+    id: m.id,
+    label: m.name,
+    on: m.id === place.value.map,
+  })),
+  { id: "*", label: w.allMaps },
+  ...(app.canEdit ? [{ id: "+", label: w.newMap }] : []),
+]);
+function change(id: string) {
+  if (id === "+") return open("new");
+  openMap(id === "*" ? "" : id);
+}
+function openMap(id: string) {
+  drawnToo.value = false;
+  choosing.value = false;
+  go({ map: id, view: "map", at: "" });
+}
+const more = computed(() => [
+  ...(app.canEdit ? [{ id: "rename", label: w.rename }] : []),
+  { id: "export", label: w.exportFile },
+  ...(app.canEdit ? [{ id: "import", label: w.importFile }] : []),
+  { id: "refresh", label: w.refresh },
+  ...(app.canEdit ? [{ id: "remove", label: w.remove, danger: true }] : []),
+]);
+function act(id: string) {
+  if (id === "export") return void save();
+  if (id === "refresh") return void facts.refresh(here.value.things);
+  open(id as Ask);
+}
+
+async function make(name: string) {
+  busy.value = true;
+  const { id, why } = await maps.make(name);
+  busy.value = false;
+  refused.value = why ?? "";
+  if (!id) return;
+  ask.value = null;
+  openMap(id);
+}
+async function rename(name: string) {
+  busy.value = true;
+  const done = await maps.rename(map.value!, name);
+  busy.value = false;
+  if (done) ask.value = null;
+}
+async function remove() {
+  const gone = map.value!;
+  ask.value = null;
+  if (await maps.remove(gone)) go({ map: "", view: "map", at: "" });
+}
+function made(id: string, name: string) {
+  ask.value = null;
+  openMap(id);
+  say(w.imported(name));
+}
+
+// ---- Things to add
+
+const addChoices = [
+  { id: "page", label: w.newPage, hint: w.newPageHint, icon: "page" as const },
+  {
+    id: "existing",
+    label: w.existing,
+    hint: w.existingHint,
+    icon: "find" as const,
+  },
+];
+function add(id: string) {
+  if (id === "existing") return open("existing");
+  if (ask.value === "add") ask.value = null;
+  void create("");
+}
+
+/** Next to each other, near the middle of what is seen. */
+function placeAll(
+  refs: { type: "page" | "card"; ref: string }[],
+  at?: { x: number; y: number },
+): RefEl[] {
+  const all = [...here.value.things];
+  const start = at ?? canvas.value?.centre() ?? middle(unionOf(all.map(boxOf)));
+  return refs.map((r) => {
+    const el: RefEl = {
+      id: newId(r.type),
+      ...r,
+      map: place.value.map,
+      x: 0,
+      y: 0,
+      w: PAGE_W,
+    };
+    Object.assign(el, freeSpot(all, boxOf(el), start));
+    all.push(el);
+    return el;
+  });
+}
+const sayAdded = (title: string) => say(w.added(title), () => void maps.undo());
+async function added(els: RefEl[], title: string, ops: AppOp[] = []) {
+  if (!(await maps.change([...els.map(put), ...ops]))) return false;
+  if (canvas.value) await canvas.value.reveal(els.map((e) => e.id));
+  else sayAdded(title);
+  return true;
+}
+async function addFound(picked: Found[]) {
+  const els = placeAll(picked.map(({ type, ref }) => ({ type, ref })));
+  ask.value = null;
+  await nextTick();
+  await added(els, picked.map((p) => p.title).join(", "));
+}
+
+async function create(title: string) {
+  const at = map.value;
+  if (!at) return;
+  // Said before the page is written, not after.
+  const full = maps.refusal(
+    placeAll([{ type: "page", ref: "0".repeat(36) }]).map(put),
+  );
+  if (full) return say(full);
+  try {
+    const page = await app.action<{
+      id: string;
+      title: string;
+      notebookId?: string;
+      parentId?: string | null;
+    }>("pages.create", {
+      title,
+      markdown: "",
+      notebooks: "own",
+      ...(at.notebook && { notebookId: at.notebook }),
+      ...(at.parent && { parentId: at.parent }),
+    });
+    ask.value = null;
+    await nextTick();
+    await added(placeAll([{ type: "page", ref: page.id }]), page.title);
+    if (page.notebookId)
+      void maps.remember(at, page.notebookId, page.parentId ?? "");
+  } catch (e) {
+    if ((e as { code?: string }).code !== "cancelled")
+      say((e as Error).message || w.failed);
+  }
+}
+
+/** From Links: beside the page in the middle, joined the way they link. */
+async function addNear(
+  page: { id: string; title: string },
+  way: "from" | "to" | null,
+) {
+  const mid =
+    way &&
+    here.value.things.find(
+      (t) => t.type === "page" && t.ref === place.value.at,
+    );
+  const b = mid && boxOf(mid);
+  const [el] = placeAll(
+    [{ type: "page", ref: page.id }],
+    b
+      ? {
+          x: middle(b).x + (way === "from" ? -1 : 1) * (b.w + 96),
+          y: middle(b).y,
+        }
+      : undefined,
+  );
+  const arrow: AppOp[] = mid
+    ? [
+        put({
+          id: newId("arrow"),
+          type: "arrow",
+          map: place.value.map,
+          from: way === "from" ? el!.id : mid.id,
+          to: way === "from" ? mid.id : el!.id,
+          label: "",
+        }),
+      ]
+    : [];
+  if (await maps.change([put(el!), ...arrow]))
+    sayAdded(page.title || w.untitled);
+}
+
+// ---- What is done with a thing
+
+async function tried(run: () => Promise<unknown>) {
+  try {
+    await run();
+  } catch (e) {
+    if ((e as { code?: string }).code !== "cancelled")
+      say((e as Error).message || w.failed);
+  }
+}
+const openThing = (t: Thing) => {
+  if (t.type === "page") void tried(() => app.openPage(t.ref));
+  if (t.type === "card") void tried(() => app.openCard(t.ref));
+};
+const openPage = (id: string) => void tried(() => app.openPage(id));
+
+/** Off the map, with its arrows: the page or the card itself stays. */
+async function takeOff(ids: string[]) {
+  const gone = new Set(ids);
+  const ops: AppOp[] = [
+    ...here.value.arrows.filter((a) => gone.has(a.from) || gone.has(a.to)),
+    ...here.value.things.filter((t) => gone.has(t.id)),
+  ].map(({ id }) => ({ op: "del", id }));
+  if (place.value.view === "map" && gone.has(place.value.at))
+    go({ at: "" }, true);
+  if (await maps.change(ops)) say(w.taken(ids.length), () => void maps.undo());
+}
+async function write(text: string) {
+  const t = about.value!;
+  const fields = t.type === "note" ? { text } : { title: text };
+  if (await maps.change([{ op: "patch", id: t.id, fields }])) ask.value = null;
+}
+async function connect(to: Thing) {
+  const from = about.value!;
+  ask.value = null;
+  if (here.value.arrows.some((a) => a.from === from.id && a.to === to.id))
+    return say(w.sameArrow);
+  await maps.change([
+    put({
+      id: newId("arrow"),
+      type: "arrow",
+      map: place.value.map,
+      from: from.id,
+      to: to.id,
+      label: "",
+    }),
+  ]);
+}
+
+async function save() {
+  await facts.refresh(here.value.things);
+  if (facts.failed.value) return;
+  const text = writeCanvas(
+    here.value.things,
+    here.value.arrows,
+    (t) =>
+      t.type === "page" || t.type === "card" ? (facts.titleOf(t) ?? null) : "",
+    w.lockedPage,
+    officeAddress(),
+  );
+  await tried(async () => {
+    await app.action("file.save", {
+      name: map.value!.name.replace(/[/\\]/g, "-"),
+      type: "canvas",
+      text,
+    });
+    say(w.exported);
+  });
+}
+</script>
+
+<template>
+  <main :class="{ narrow }">
+    <template v-if="!map">
+      <p v-if="place.map" class="note" role="status">{{ w.gone }}</p>
+      <HomeMaps
+        :maps="maps"
+        :can-edit="app.canEdit"
+        :w="w"
+        :locale="locale"
+        @open="openMap"
+        @made="openMap"
+        @make="open('new')"
+        @import="open('import')"
+      />
+    </template>
+    <template v-else>
+      <div class="top">
+        <DropDown class="name" :choices="mapChoices" @pick="change">
+          <h1 dir="auto">{{ map.name }}</h1>
+          <Icon name="down" />
+        </DropDown>
+        <nav :aria-label="w.views">
+          <button
+            v-for="v in VIEWS"
+            :key="v"
+            type="button"
+            :aria-current="view === v ? 'page' : undefined"
+            @click="look(v)"
+          >
+            <Icon :name="v" />{{ w[v] }}
+          </button>
+        </nav>
+        <ul v-if="faces.length" class="faces" :aria-label="w.people">
+          <li
+            v-for="p in faces.slice(0, 5)"
+            :key="p.userId"
+            class="face"
+            :title="p.name"
+            :style="{ borderColor: p.color }"
+          >
+            <span aria-hidden="true">{{ p.letters }}</span><span class="sr">{{
+              p.name
+            }}</span>
+          </li>
+          <li v-if="faces.length > 5" class="face">+{{ faces.length - 5 }}</li>
+        </ul>
+        <DropDown
+          v-if="app.canEdit && !narrow"
+          class="main"
+          end
+          :choices="addChoices"
+          @pick="add"
+          ><Icon name="plus" />{{ w.add }}</DropDown
+        >
+        <DropDown
+          class="square"
+          end
+          :label="w.more"
+          :choices="more"
+          @pick="act"
+        />
+      </div>
+      <p v-if="facts.failed.value" class="note wrong" role="alert">
+        {{ facts.failed.value }}
+        <button type="button" class="text" @click="facts.refresh(here.things)">
+          {{ w.retry }}
+        </button>
+      </p>
+      <MapCanvas
+        v-if="view === 'map'"
+        ref="canvas"
+        :key="map.id"
+        :app="app"
+        :map="map"
+        :maps="maps"
+        :facts="facts"
+        :at="place.at"
+        :others="near"
+        :w="w"
+        @select="(id) => id !== place.at && go({ at: id }, true)"
+        @open="openThing"
+        @links="(page) => go({ view: 'links', at: page })"
+        @take-off="takeOff"
+      >
+        <template #empty>
+          <h2>{{ w.emptyTitle }}</h2>
+          <p class="muted">{{ w.emptyText }}</p>
+          <div v-if="app.canEdit" class="starts">
+            <button
+              v-for="c in addChoices"
+              :key="c.id"
+              type="button"
+              @click="add(c.id)"
+            >
+              <Icon :name="c.icon" />
+              <span
+                ><span class="said">{{ c.label }}</span
+                ><span class="muted small">{{ c.hint }}</span></span
+              >
+            </button>
+          </div>
+        </template>
+      </MapCanvas>
+      <OutLine
+        v-else-if="view === 'outline'"
+        :map="map.id"
+        :maps="maps"
+        :facts="facts"
+        :can-edit="app.canEdit"
+        :w="w"
+        :locale="locale"
+        @open="openThing"
+        @show="(id) => ((drawnToo = true), go({ view: 'map', at: id }))"
+        @edit="open('text', $event)"
+        @connect="open('connect', $event)"
+        @take-off="takeOff"
+        @drop-arrow="(id) => maps.change([{ op: 'del', id }])"
+      >
+        <template #empty
+          ><p class="note muted">
+            {{ w.emptyMap }} {{ w.emptyText }}
+          </p></template
+        >
+      </OutLine>
+      <div v-else class="links">
+        <div class="seg" role="group" :aria-label="w.linksName">
+          <button
+            type="button"
+            :aria-pressed="!!place.at || choosing"
+            @click="!place.at && (choosing = true)"
+          >
+            {{ w.around }}
+          </button>
+          <button
+            type="button"
+            :aria-pressed="!place.at && !choosing"
+            @click="((choosing = false), place.at && go({ at: '' }))"
+          >
+            {{ w.team }}
+          </button>
+        </div>
+        <AroundPage
+          v-if="place.at || choosing"
+          :app="app"
+          :facts="facts"
+          :at="place.at"
+          :mine="mine"
+          :map-name="map.name"
+          :can-edit="app.canEdit"
+          :w="w"
+          @go="(id) => go({ at: id })"
+          @open="openPage"
+          @add="(p: Page, way) => addNear(p, way)"
+        />
+        <WholeTeam
+          v-else
+          :app="app"
+          :store="net"
+          :mine="mine"
+          :narrow="narrow"
+          :can-edit="app.canEdit"
+          :w="w"
+          @around="(id) => go({ at: id })"
+          @open="openPage"
+          @add="(p) => addNear(p, null)"
+        />
+      </div>
+      <div v-if="narrow && app.canEdit && view !== 'links'" class="foot">
+        <button type="button" class="main" @click="open('add')">
+          <Icon name="plus" />{{ w.add }}
+        </button>
+      </div>
+    </template>
+
+    <DialogBox
+      v-if="ask === 'add'"
+      :heading="w.add"
+      :close="w.close"
+      @close="ask = null"
+    >
+      <div class="starts">
+        <button
+          v-for="c in addChoices"
+          :key="c.id"
+          type="button"
+          @click="add(c.id)"
+        >
+          <Icon :name="c.icon" />
+          <span
+            ><span class="said">{{ c.label }}</span
+            ><span class="muted small">{{ c.hint }}</span></span
+          >
+        </button>
+      </div>
+    </DialogBox>
+    <AddDialog
+      v-else-if="ask === 'existing'"
+      :app="app"
+      :facts="facts"
+      :on-map="onMap"
+      :w="w"
+      @close="ask = null"
+      @add="addFound"
+      @create="create"
+    />
+    <AskText
+      v-else-if="ask === 'new' || ask === 'rename'"
+      :key="ask"
+      :heading="ask === 'new' ? w.newMap : w.rename"
+      :label="ask === 'new' ? w.about : w.name"
+      :value="ask === 'new' ? '' : map?.name"
+      :action="ask === 'new' ? w.make : w.save"
+      :refused="refused"
+      :busy="busy"
+      :w="w"
+      @close="ask = null"
+      @done="$event && (ask === 'new' ? make($event) : rename($event))"
+    />
+    <AskText
+      v-else-if="ask === 'text' && about"
+      :heading="about.type === 'note' ? w.note : w.group"
+      :label="about.type === 'note' ? w.noteText : w.groupName"
+      :value="
+        about.type === 'note'
+          ? about.text
+          : about.type === 'group'
+            ? about.title
+            : ''
+      "
+      :long="about.type === 'note'"
+      optional
+      :action="w.save"
+      :w="w"
+      @close="ask = null"
+      @done="write"
+    />
+    <DialogBox
+      v-else-if="ask === 'connect' && about"
+      :heading="w.chooseThing(facts.nameOf(about))"
+      :close="w.close"
+      @close="ask = null"
+    >
+      <ul class="found" :aria-label="w.things">
+        <li
+          v-for="t in here.things.filter((t) => t.id !== about!.id)"
+          :key="t.id"
+        >
+          <button type="button" class="row" @click="connect(t)">
+            <Icon :name="t.type" /><span class="said grow" dir="auto">{{
+              facts.nameOf(t)
+            }}</span>
+          </button>
+        </li>
+      </ul>
+    </DialogBox>
+    <DialogBox
+      v-else-if="ask === 'remove' && map"
+      :heading="w.removeTitle(map.name)"
+      :close="w.close"
+      @close="ask = null"
+    >
+      <p>{{ w.removeText }}</p>
+      <footer>
+        <button type="button" class="quiet" @click="ask = null">
+          {{ w.cancel }}
+        </button>
+        <button type="button" class="main destroy" @click="remove">
+          {{ w.remove }}
+        </button>
+      </footer>
+    </DialogBox>
+    <ImportFile
+      v-else-if="ask === 'import'"
+      :app="app"
+      :maps="maps"
+      :facts="facts"
+      :w="w"
+      @close="ask = null"
+      @made="made"
+    />
+    <office-toast ref="toast" />
+  </main>
+</template>

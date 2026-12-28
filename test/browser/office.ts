@@ -1,0 +1,316 @@
+/** A page that stands for Office: the maps, the pages and the cards of one team
+ * in memory, and a frame for each person, sandboxed as Office's own. */
+import type { Page } from "@playwright/test";
+import type { AppCard, AppElement, AppOp } from "office-ext-sdk";
+import { APP_SANDBOX, appSrcdoc } from "office-ext-sdk/frame";
+import { readFileSync } from "node:fs";
+
+export interface Doc {
+  id: string;
+  title: string;
+  notebook: string;
+  excerpt: string;
+  /** The ids it links to. */
+  to: string[];
+  hidden?: boolean;
+}
+export interface Person {
+  id: string;
+  locale?: string;
+  path?: string;
+}
+declare global {
+  interface Window {
+    office: {
+      elements: Record<string, AppElement>;
+      docs: Doc[];
+      calls: { who: string; method: string; params: any }[];
+      paths: Record<string, string>;
+      refresh: () => void;
+      apply: (ops: AppOp[], from: string) => number;
+      goTo: (who: string, path: string) => void;
+    };
+  }
+}
+export const uuid = (n: number) =>
+  `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const LIGHT = {
+  background: "40 17% 94%",
+  foreground: "215 18% 13%",
+  card: "60 20% 98%",
+  "card-foreground": "215 18% 13%",
+  popover: "60 20% 98%",
+  "popover-foreground": "215 18% 13%",
+  primary: "218 39% 19%",
+  "primary-foreground": "60 20% 98%",
+  muted: "40 13% 91%",
+  "muted-foreground": "212 8% 36%",
+  accent: "40 13% 91%",
+  "accent-foreground": "215 18% 13%",
+  border: "42 13% 85%",
+  input: "216 6% 52%",
+  ring: "214 42% 42%",
+  link: "214 42% 42%",
+};
+const DARK = {
+  ...LIGHT,
+  background: "218 22% 9%",
+  foreground: "40 17% 94%",
+  card: "218 20% 12%",
+  "card-foreground": "40 17% 94%",
+  popover: "218 20% 14%",
+  "popover-foreground": "40 17% 94%",
+  primary: "40 17% 94%",
+  "primary-foreground": "218 39% 12%",
+  muted: "218 16% 18%",
+  "muted-foreground": "216 10% 68%",
+  accent: "218 16% 20%",
+  "accent-foreground": "40 17% 94%",
+  border: "218 14% 24%",
+  input: "218 10% 46%",
+  ring: "213 55% 66%",
+  link: "213 55% 66%",
+};
+
+export async function openOffice(
+  page: Page,
+  people: Person[],
+  {
+    dark = false,
+    elements = {} as Record<string, AppElement>,
+    docs = [] as Doc[],
+    cards = [] as Partial<AppCard>[],
+    truncated = false,
+  } = {},
+) {
+  const bundle = appSrcdoc(
+    readFileSync(
+      new URL("../../apps/ctoup_map_canvas/index.html", import.meta.url),
+      "utf8",
+    ),
+  );
+  const size = page.viewportSize()!;
+  await page.setContent(
+    `<!doctype html><title>Office</title><body style="margin:0">${people
+      .map(
+        (p) =>
+          `<iframe id="${p.id}" title="${p.id}" sandbox="${APP_SANDBOX}" style="display:block;border:0;width:${size.width}px;height:${size.height / people.length}px"></iframe>`,
+      )
+      .join("")}`,
+  );
+  await page.evaluate(
+    ({ people, bundle, theme, elements, docs, cards, truncated }) => {
+      const frame = (id: string) =>
+        document.getElementById(id) as HTMLIFrameElement;
+      const tell = (id: string, m: object) =>
+        frame(id).contentWindow!.postMessage({ v: 1, ...m }, "*");
+      const seen = (id: string) => {
+        const d = docs.find((d) => d.id === id);
+        if (!d || d.hidden) return { id, hidden: true as const };
+        const { title, notebook, excerpt } = d;
+        return {
+          id,
+          title,
+          notebook,
+          excerpt,
+          updatedAt: "2026-12-28T00:00:00Z",
+        };
+      };
+      const open = () => docs.filter((d) => !d.hidden);
+      let version = 0;
+      window.office = {
+        elements,
+        docs,
+        calls: [],
+        paths: {},
+        refresh: () => people.forEach((p) => tell(p.id, { event: "refresh" })),
+        goTo: (who, path) => tell(who, { event: "navigate", data: { path } }),
+        apply(ops, from) {
+          version++;
+          for (const op of ops)
+            if (op.op === "put") elements[op.id] = op.element;
+            else if (op.op === "del") delete elements[op.id];
+            else if (elements[op.id])
+              elements[op.id] = { ...elements[op.id]!, ...op.fields } as any;
+          for (const p of people)
+            tell(p.id, {
+              event: "ops",
+              data: { version, ops, userId: from, clientId: from },
+            });
+          return version;
+        },
+      };
+      const answer = (who: string, method: string, params: any): unknown => {
+        window.office.calls.push({ who, method, params });
+        switch (method) {
+          case "connect": {
+            const p = people.find((x) => x.id === who)!;
+            return {
+              elements: structuredClone(elements),
+              version,
+              canEdit: true,
+              me: { userId: who, name: who, color: "#123456" },
+              locale: p.locale ?? "en-GB",
+              surface: "full_page",
+              full: false,
+              page: { path: p.path ?? "" },
+              theme,
+            };
+          }
+          case "apply":
+            if (params.ops.length > 20)
+              throw { code: "invalid_ops", message: "20 at most" };
+            return { version: window.office.apply(params.ops, who) };
+          case "presence":
+            for (const p of people)
+              if (p.id !== who)
+                tell(p.id, {
+                  event: "presence",
+                  data: {
+                    userId: who,
+                    name: who,
+                    color: "#a05080",
+                    connId: who,
+                    data: params,
+                  },
+                });
+            return true;
+          case "board":
+            return {
+              columns: [
+                { id: "todo", name: "To do", kind: "TODO" },
+                { id: "doing", name: "In progress", kind: "IN_PROGRESS" },
+              ],
+              cards,
+              types: [],
+              people: [],
+              truncated: false,
+            };
+          case "findPages":
+            return open()
+              .filter((d) =>
+                d.title.toLowerCase().includes(params.q.toLowerCase()),
+              )
+              .slice(0, 10)
+              .map((d) => seen(d.id));
+          case "findPagesByTitle":
+            return params.titles.map((t: string) => {
+              const same = open().filter(
+                (d) => d.title.toLowerCase() === t.toLowerCase(),
+              );
+              return same.length === 1 ? seen(same[0]!.id) : null;
+            });
+          case "pages":
+            return params.ids.map(seen);
+          case "pageLinks": {
+            const d = docs.find((d) => d.id === params.id);
+            const from = open().filter((x) => x.to.includes(params.id));
+            const to = (d?.to ?? []).map(seen).filter((x) => !("hidden" in x));
+            return {
+              from: from.slice(0, 100).map((x) => seen(x.id)),
+              to: to.slice(0, 100),
+              truncated: from.length > 100 || to.length > 100,
+            };
+          }
+          case "pageGraph": {
+            const all = open();
+            const at = new Map(all.map((d, i) => [d.id, i]));
+            return {
+              pages: all.map(({ id, title, notebook }) => ({
+                id,
+                title,
+                notebook,
+                own: true,
+              })),
+              links: all.flatMap((d, i) =>
+                d.to.flatMap((t) => (at.has(t) ? [[i, at.get(t)!]] : [])),
+              ),
+              truncated,
+            };
+          }
+          case "action": {
+            const { name, args } = params;
+            if (name !== "pages.create") return { downloaded: true };
+            // The person writes a title in Office's own dialog.
+            const id = `20000000-0000-4000-8000-${String(docs.length).padStart(12, "0")}`;
+            const title = args.title || "Written in Office";
+            docs.push({
+              id,
+              title,
+              notebook: "Product notes",
+              excerpt: "",
+              to: [],
+            });
+            return {
+              id,
+              title,
+              url: `/kb/p/${id}`,
+              notebookId: "nb-1",
+              parentId: "pg-1",
+            };
+          }
+          case "navigate":
+            window.office.paths[who] = params.path;
+        }
+        return true;
+      };
+      window.addEventListener("message", (e) => {
+        const who = people.find(
+          (p) => frame(p.id).contentWindow === e.source,
+        )?.id;
+        if (!who) return;
+        try {
+          tell(who, {
+            id: e.data.id,
+            result: answer(who, e.data.method, e.data.params),
+          });
+        } catch (error) {
+          tell(who, { id: e.data.id, error });
+        }
+      });
+      for (const p of people) frame(p.id).srcdoc = bundle;
+    },
+    {
+      people,
+      elements,
+      docs,
+      cards: cards.map((c, i) => ({
+        id: uuid(900 + i),
+        title: "",
+        ownerId: null,
+        ownerName: null,
+        status: "TODO",
+        columnId: "todo",
+        dueOn: null,
+        tags: [],
+        type: null,
+        fields: {},
+        version: 1,
+        doneAt: null,
+        waitsOn: [],
+        neededBy: [],
+        ...c,
+      })),
+      truncated,
+      bundle,
+      theme: {
+        dark,
+        vars: {
+          ...(dark ? DARK : LIGHT),
+          secondary: LIGHT.muted,
+          "secondary-foreground": LIGHT.foreground,
+          destructive: "0 70% 45%",
+        },
+        tokens: {
+          error: dark ? "14 85% 66%" : "14 75% 38%",
+          radius: "0.5rem",
+          spacing: "0.25rem",
+        },
+      },
+    },
+  );
+  return Object.fromEntries(
+    people.map((p) => [p.id, page.frameLocator(`#${p.id}`)]),
+  );
+}

@@ -1,0 +1,378 @@
+/** What a map holds, where its things are, and how its arrows go. Plain
+ * functions: nothing here knows Office or the screen. */
+import type { AppElement, AppOp } from "office-ext-sdk";
+
+export const COLORS = [
+  "yellow",
+  "orange",
+  "pink",
+  "purple",
+  "blue",
+  "green",
+] as const;
+export type Color = (typeof COLORS)[number];
+
+export interface MapEl {
+  id: string;
+  type: "map";
+  name: string;
+  order: number;
+  notebook?: string;
+  parent?: string;
+}
+interface Placed {
+  id: string;
+  map: string;
+  x: number;
+  y: number;
+  w: number;
+}
+export interface RefEl extends Placed {
+  type: "page" | "card";
+  /** The id in Office. No title: Office gives it when the map is looked at. */
+  ref: string;
+}
+export interface NoteEl extends Placed {
+  type: "note";
+  h: number;
+  text: string;
+  color: Color;
+}
+export interface GroupEl extends Placed {
+  type: "group";
+  h: number;
+  title: string;
+}
+export interface ArrowEl {
+  id: string;
+  map: string;
+  type: "arrow";
+  from: string;
+  to: string;
+  label: string;
+}
+export type Thing = RefEl | NoteEl | GroupEl;
+export type El = MapEl | Thing | ArrowEl;
+
+export const LIMIT = {
+  /** Of all the maps of a team together: Office's own for one page. */
+  elements: 5_000,
+  bytes: 2 * 1024 * 1024,
+  maps: 40,
+  things: 300,
+  arrows: 500,
+  note: 2_000,
+  name: 80,
+  /** From here on, the list of maps says what is left. */
+  warn: 0.8,
+} as const;
+
+export const PAGE_W = 240;
+const REF_H = { page: 148, card: 132 };
+export const NOTE = { w: 232, h: 148 };
+export const GROUP = { w: 480, h: 320 };
+/** Between a group's edge and what it is drawn around; its title is above. */
+const PAD = 24;
+export const GROUP_HEAD = 56;
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export const boxOf = (t: Thing): Box => ({
+  x: t.x,
+  y: t.y,
+  w: t.w,
+  h: "h" in t ? t.h : REF_H[t.type],
+});
+export const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+export const holds = (b: Box, { x, y }: { x: number; y: number }) =>
+  x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const touch = (a: Box, b: Box) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+export const chars = (text: string) => [...text].length;
+export const cut = (text: string, to: number) => {
+  const all = [...text];
+  return all.length > to ? `${all.slice(0, to).join("")}…` : text;
+};
+
+/** The time is in it, so that what a lost import left behind has an age. */
+export const newId = (kind: string, now = Date.now()): string =>
+  `${kind[0]}${now.toString(36)}-${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`;
+export const timeOf = (id: string): number =>
+  parseInt(id.slice(1).split("-")[0]!, 36) || 0;
+
+/** The elements of the page's state, by what they are and the map they name. */
+export function sorted(elements: Record<string, AppElement>, locale: string) {
+  const maps: MapEl[] = [];
+  const of = new Map<string, { things: Thing[]; arrows: ArrowEl[] }>();
+  for (const [id, raw] of Object.entries(elements)) {
+    const el = { ...raw, id } as unknown as El;
+    if (el.type === "map") {
+      maps.push(el);
+      continue;
+    }
+    let at = of.get(el.map);
+    if (!at) of.set(el.map, (at = { things: [], arrows: [] }));
+    if (el.type === "arrow") at.arrows.push(el);
+    else at.things.push(el);
+  }
+  maps.sort(
+    (a, b) => a.order - b.order || a.name.localeCompare(b.name, locale),
+  );
+  return { maps, of };
+}
+
+/** The group each thing is in: the smallest that holds its middle. */
+export function groupsOf(things: Thing[]): Map<string, string> {
+  const groups = things
+    .filter((t) => t.type === "group")
+    .sort((a, b) => a.w * a.h - b.w * b.h);
+  const inside = new Map<string, string>();
+  for (const t of things) {
+    const at = middle(boxOf(t));
+    const g = groups.find(
+      (g) =>
+        g.id !== t.id && g.w * g.h > boxOf(t).w * boxOf(t).h && holds(g, at),
+    );
+    if (g) inside.set(t.id, g.id);
+  }
+  return inside;
+}
+
+/** ids, and all that is in those that are groups: what moves with them. */
+export function withInside(
+  ids: Iterable<string>,
+  things: Thing[],
+): Set<string> {
+  const inside = groupsOf(things);
+  const out = new Set(ids);
+  for (const t of things)
+    for (let g = inside.get(t.id); g; g = inside.get(g))
+      if (out.has(g)) out.add(t.id);
+  return out;
+}
+
+/** As one reads a map: from the top, then from the left, by rows. */
+export const inReadingOrder = <T extends Thing>(things: T[]): T[] =>
+  [...things].sort(
+    (a, b) =>
+      Math.round(a.y / 80) - Math.round(b.y / 80) || a.x - b.x || a.y - b.y,
+  );
+
+const SIDE_X = 24;
+/** A place near `at` for something of this size, on nothing else. A group is
+ * no obstacle. */
+export function freeSpot(
+  things: Thing[],
+  size: { w: number; h: number },
+  at: { x: number; y: number },
+): { x: number; y: number } {
+  const taken = things.filter((t) => t.type !== "group").map(boxOf);
+  const start = {
+    x: Math.round(at.x - size.w / 2),
+    y: Math.round(at.y - size.h / 2),
+  };
+  const [dx, dy] = [size.w + SIDE_X, size.h + SIDE_X];
+  for (let ring = 0; ring < 40; ring++)
+    for (let row = -ring; row <= ring; row++)
+      for (let col = -ring; col <= ring; col++) {
+        if (Math.max(Math.abs(row), Math.abs(col)) !== ring) continue;
+        const b = { ...size, x: start.x + col * dx, y: start.y + row * dy };
+        if (!taken.some((t) => touch(b, t))) return { x: b.x, y: b.y };
+      }
+  return start;
+}
+
+/** The box around things, with room for a title. */
+export function around(things: Thing[]): Box {
+  const all = unionOf(things.map(boxOf));
+  return {
+    x: all.x - PAD,
+    y: all.y - GROUP_HEAD,
+    w: Math.max(GROUP.w / 2, all.w + 2 * PAD),
+    h: Math.max(GROUP.h / 2, all.h + GROUP_HEAD + PAD),
+  };
+}
+export function unionOf(boxes: Box[]): Box {
+  if (!boxes.length) return { x: 0, y: 0, w: 0, h: 0 };
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return {
+    x,
+    y,
+    w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+    h: Math.max(...boxes.map((b) => b.y + b.h)) - y,
+  };
+}
+
+// ---- Arrows: from the side of one thing to that of the other (Diagram's way)
+
+type Point = [number, number];
+/** A step this small is drawn straight. */
+const ALMOST = 12;
+/** The corners of an arrow between two boxes, and where its words go. */
+export function wayOf(from: Box, to: Box): { points: Point[]; label: Point } {
+  const [a, b] = [middle(from), middle(to)];
+  const gapX = Math.max(to.x - (from.x + from.w), from.x - (to.x + to.w));
+  const gapY = Math.max(to.y - (from.y + from.h), from.y - (to.y + to.h));
+  if (gapX >= gapY) {
+    const right = b.x >= a.x;
+    const x1 = right ? from.x + from.w : from.x;
+    const x2 = right ? to.x : to.x + to.w;
+    const mid = Math.round((x1 + x2) / 2);
+    if (Math.abs(a.y - b.y) < ALMOST)
+      return {
+        points: [
+          [x1, b.y],
+          [x2, b.y],
+        ],
+        label: [mid, b.y - 14],
+      };
+    return {
+      points: [
+        [x1, a.y],
+        [mid, a.y],
+        [mid, b.y],
+        [x2, b.y],
+      ],
+      label: [mid, Math.round((a.y + b.y) / 2)],
+    };
+  }
+  const down = b.y >= a.y;
+  const y1 = down ? from.y + from.h : from.y;
+  const y2 = down ? to.y : to.y + to.h;
+  const mid = Math.round((y1 + y2) / 2);
+  if (Math.abs(a.x - b.x) < ALMOST)
+    return {
+      points: [
+        [b.x, y1],
+        [b.x, y2],
+      ],
+      label: [b.x, mid],
+    };
+  return {
+    points: [
+      [a.x, y1],
+      [a.x, mid],
+      [b.x, mid],
+      [b.x, y2],
+    ],
+    label: [Math.round((a.x + b.x) / 2), mid],
+  };
+}
+export const pathOf = (points: Point[]) =>
+  points.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
+
+// ---- The view
+
+export interface View {
+  tx: number;
+  ty: number;
+  zoom: number;
+}
+export const ZOOM = { min: 0.1, max: 2 };
+export const clamp = (n: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, n));
+export const toMap = (v: View, x: number, y: number) => ({
+  x: (x - v.tx) / v.zoom,
+  y: (y - v.ty) / v.zoom,
+});
+/** Zooms and keeps what is under (x, y) of the screen there. */
+export function zoomAt(v: View, x: number, y: number, zoom: number): View {
+  const z = clamp(zoom, ZOOM.min, ZOOM.max);
+  const p = toMap(v, x, y);
+  return { zoom: z, tx: x - p.x * z, ty: y - p.y * z };
+}
+/** The whole map, never larger than life. */
+export function fit(
+  box: Box,
+  width: number,
+  height: number,
+  largest = 1,
+): View {
+  if (!box.w || !box.h) return { tx: width / 2, ty: height / 2, zoom: 1 };
+  const room = { w: Math.max(80, width - 80), h: Math.max(80, height - 160) };
+  const zoom = clamp(
+    Math.min(room.w / box.w, room.h / box.h),
+    ZOOM.min,
+    largest,
+  );
+  return {
+    zoom,
+    tx: Math.round((width - box.w * zoom) / 2 - box.x * zoom),
+    ty: Math.round((height - 60 - box.h * zoom) / 2 - box.y * zoom),
+  };
+}
+
+// ---- Lining up while moving (Diagram's way)
+
+const PULL = 6;
+const lines = (at: number, size: number) => [at, at + size / 2, at + size];
+/** How far to nudge a moving box so that an edge or its middle lines up. */
+export function snap(moving: Box, others: Box[], zoom: number) {
+  const pull = (axis: "x" | "y", size: "w" | "h") => {
+    let best = 0;
+    let far = PULL / zoom + 0.001;
+    for (const o of others)
+      for (const at of lines(o[axis], o[size]))
+        for (const mine of lines(moving[axis], moving[size]))
+          if (Math.abs(at - mine) < far) {
+            far = Math.abs(at - mine);
+            best = at - mine;
+          }
+    return best;
+  };
+  return { dx: pull("x", "w"), dy: pull("y", "h") };
+}
+
+// ---- Undo
+
+/** What takes ops back, given the elements before them. */
+export function inverse(
+  ops: AppOp[],
+  before: Record<string, AppElement>,
+): AppOp[] {
+  return ops
+    .map((op): AppOp => {
+      const had = before[op.id];
+      if (!had) return { op: "del", id: op.id };
+      if (op.op !== "patch")
+        return { op: "put", id: op.id, element: { ...had } };
+      return {
+        op: "patch",
+        id: op.id,
+        fields: Object.fromEntries(
+          Object.keys(op.fields).map((k) => [k, had[k] ?? ""]),
+        ),
+      };
+    })
+    .reverse();
+}
+
+/** The part of `back` that takes back one's own change and nobody else's:
+ * what somebody changed since stays as they left it. */
+export function still(
+  back: AppOp[],
+  done: AppOp[],
+  now: Record<string, AppElement>,
+): AppOp[] {
+  const mine = new Map(done.map((op) => [op.id, op]));
+  return back.flatMap((op): AppOp[] => {
+    const did = mine.get(op.id);
+    const el = now[op.id];
+    if (op.op === "put") return !el || did?.op === "put" ? [op] : [];
+    if (!el) return [];
+    if (op.op === "del") return [op];
+    const set = did?.op === "patch" ? did.fields : {};
+    const fields = Object.fromEntries(
+      Object.entries(op.fields).filter(([k]) => el[k] === set[k]),
+    );
+    return Object.keys(fields).length
+      ? [{ op: "patch", id: op.id, fields }]
+      : [];
+  });
+}

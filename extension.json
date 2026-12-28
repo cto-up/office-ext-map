@@ -1,0 +1,357 @@
+{
+  "id": "com.ctoup.map",
+  "prefix": "ctoup_map",
+  "version": "1.0.0",
+  "name": {
+    "en": "Map",
+    "fr": "Carte"
+  },
+  "description": {
+    "en": "Your team's pages and cards, side by side, and how they connect.",
+    "fr": "Les pages et les cartes du tableau de votre équipe, côte à côte, et leurs liens."
+  },
+  "icon": "map-pin",
+  "category": "write",
+  "gets": [
+    {
+      "en": "Pages and cards laid out by hand, with arrows, notes and groups, live",
+      "fr": "Pages et cartes disposées à la main, avec flèches, notes et groupes"
+    },
+    {
+      "en": "Links: how the team's pages connect, around one or all together",
+      "fr": "Liens : comment les pages de l'équipe se tiennent, une ou toutes"
+    },
+    {
+      "en": "Pages stay in their notebooks and cards on the board, always",
+      "fr": "Les pages restent dans leurs carnets, les cartes sur le tableau"
+    }
+  ],
+  "apps": [
+    {
+      "key": "ctoup_map_canvas",
+      "elements": {
+        "map": {
+          "description": "A map: a name. Its things name it in \"map\".",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "name",
+            "order"
+          ],
+          "properties": {
+            "type": {
+              "const": "map"
+            },
+            "name": {
+              "description": "As people read it.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "order": {
+              "description": "Its place among the maps.",
+              "type": "number"
+            },
+            "notebook": {
+              "description": "The notebook of the last new page.",
+              "type": "string",
+              "maxLength": 36
+            },
+            "parent": {
+              "description": "The page that the last new page is under; empty for the top of the notebook.",
+              "type": "string",
+              "maxLength": 36
+            }
+          }
+        },
+        "page": {
+          "description": "A notebook page of the team, at its place. Only its id: Office gives the title when the map is looked at.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "map",
+            "ref",
+            "x",
+            "y",
+            "w"
+          ],
+          "properties": {
+            "type": {
+              "const": "page"
+            },
+            "map": {
+              "description": "The id of its map.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "x": {
+              "description": "From the left.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "description": "From the top.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "ref": {
+              "description": "The id of the notebook page in Office.",
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36
+            },
+            "w": {
+              "description": "Its width.",
+              "type": "number",
+              "minimum": 160,
+              "maximum": 600
+            }
+          }
+        },
+        "card": {
+          "description": "A card of the team, at its place. Only its id: Office gives the title when the map is looked at.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "map",
+            "ref",
+            "x",
+            "y",
+            "w"
+          ],
+          "properties": {
+            "type": {
+              "const": "card"
+            },
+            "map": {
+              "description": "The id of its map.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "x": {
+              "description": "From the left.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "description": "From the top.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "ref": {
+              "description": "The id of the card in Office.",
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36
+            },
+            "w": {
+              "description": "Its width.",
+              "type": "number",
+              "minimum": 160,
+              "maximum": 600
+            }
+          }
+        },
+        "note": {
+          "description": "A few words that are only on this map.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "map",
+            "x",
+            "y",
+            "w",
+            "h",
+            "text",
+            "color"
+          ],
+          "properties": {
+            "type": {
+              "const": "note"
+            },
+            "map": {
+              "description": "The id of its map.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "x": {
+              "description": "From the left.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "description": "From the top.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "w": {
+              "description": "Its width.",
+              "type": "number",
+              "minimum": 80,
+              "maximum": 1200
+            },
+            "h": {
+              "description": "Its height.",
+              "type": "number",
+              "minimum": 60,
+              "maximum": 1200
+            },
+            "text": {
+              "description": "Plain text.",
+              "type": "string",
+              "maxLength": 2000
+            },
+            "color": {
+              "description": "Its colour.",
+              "enum": [
+                "yellow",
+                "orange",
+                "pink",
+                "purple",
+                "blue",
+                "green"
+              ]
+            }
+          }
+        },
+        "group": {
+          "description": "A titled area. What has its middle in it is in the group.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "map",
+            "x",
+            "y",
+            "w",
+            "h",
+            "title"
+          ],
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "map": {
+              "description": "The id of its map.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "x": {
+              "description": "From the left.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "description": "From the top.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "w": {
+              "description": "Its width.",
+              "type": "number",
+              "minimum": 120,
+              "maximum": 20000
+            },
+            "h": {
+              "description": "Its height.",
+              "type": "number",
+              "minimum": 100,
+              "maximum": 20000
+            },
+            "title": {
+              "description": "As people read it; may be empty.",
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        },
+        "arrow": {
+          "description": "An arrow between two things of one map. It changes nothing in Office.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "map",
+            "from",
+            "to",
+            "label"
+          ],
+          "properties": {
+            "type": {
+              "const": "arrow"
+            },
+            "map": {
+              "description": "The id of its map.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "from": {
+              "description": "The id of the thing it leaves.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "to": {
+              "description": "The id of the thing it points to.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "label": {
+              "description": "What it says; may be empty.",
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        }
+      },
+      "permissions": [
+        "state",
+        "presence",
+        "cards:read",
+        "pages:read",
+        "pages:create",
+        "file:save"
+      ],
+      "starters": [
+        {
+          "key": "blank",
+          "name": {
+            "en": "No map yet",
+            "fr": "Aucune carte"
+          },
+          "elements": {}
+        }
+      ],
+      "maxBytes": 2097152
+    }
+  ],
+  "pages": [
+    {
+      "key": "map",
+      "app": "ctoup_map_canvas",
+      "icon": "map-pin",
+      "label": {
+        "en": "Map",
+        "fr": "Carte"
+      }
+    }
+  ]
+}
