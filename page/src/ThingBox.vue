@@ -2,8 +2,9 @@
 import type { AppCard } from "office-ext-sdk";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
+import NoteImage from "./NoteImage.vue";
 import type { Words } from "./i18n";
-import type { Thing } from "./model";
+import { NOTE_EDGE, type Thing } from "./model";
 import { wholeLines } from "./lines";
 import TextView from "./TextView.vue";
 import { dayOf, kindOf, linesOf, type Page } from "./useFacts";
@@ -15,6 +16,8 @@ const props = defineProps<{
   page?: Page | null;
   card?: AppCard | null;
   column?: string;
+  /** Of its image, as NoteImage has it. */
+  url?: string | null;
   name: string;
   selected: boolean;
   target: boolean;
@@ -44,6 +47,7 @@ defineEmits<{
   page: [id: string];
   link: [url: string];
   tick: [n: number, done: boolean];
+  noImage: [];
 }>();
 
 const locked = computed(
@@ -82,17 +86,20 @@ const lines = computed(() =>
 const cut = ref(0);
 const text = useTemplateRef<InstanceType<typeof TextView>>("text");
 const MORE = 18;
+/** What the words may take of a note, under its image. */
+const UNDER = 0.5;
 watch(
   () => [
     text.value,
     props.width,
     props.height,
     props.thing.type === "note" && props.thing.text,
+    props.thing.type === "note" && props.thing.image,
   ],
   () => {
     const el = text.value?.$el as HTMLElement | undefined;
     if (!el || props.thing.type !== "note") return;
-    const room = props.height - 28;
+    const room = (props.height - NOTE_EDGE) * (props.thing.image ? UNDER : 1);
     cut.value =
       el.offsetHeight > room ? wholeLines(el, Math.max(MORE, room - MORE)) : 0;
   },
@@ -105,6 +112,7 @@ watch(
     class="thing"
     :class="[
       thing.type,
+      thing.type === 'note' && thing.image && 'pictured',
       'color' in thing && thing.color && `c-${thing.color}`,
       { selected, target, locked, editing, open, told, dim, folded },
     ]"
@@ -152,6 +160,14 @@ watch(
     </template>
     <template v-else-if="thing.type === 'note'">
       <template v-if="!editing">
+        <NoteImage
+          v-if="thing.image"
+          :note="thing"
+          :url="url"
+          :can-edit="canEdit"
+          :w="w"
+          @take-off="$emit('noImage')"
+        />
         <template v-if="thing.icon">
           <Icon class="mark" :name="thing.icon" />
           <p v-if="lines.length" class="first" dir="auto">
@@ -174,7 +190,7 @@ watch(
             @tick="(n, done) => $emit('tick', n, done)"
           />
         </div>
-        <p v-else class="muted">{{ w.noteEmpty }}</p>
+        <p v-else-if="!thing.image" class="muted">{{ w.noteEmpty }}</p>
         <p v-if="cut && !thing.icon" class="cut" aria-hidden="true">…</p>
       </template>
     </template>

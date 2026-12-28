@@ -57,7 +57,20 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Give it an icon        | Select the note, then **Icon**. Scroll the themes, or type a word: a train, a theme. The note then shows the icon and its first line; open it for the rest. **No icon** takes it off |
 | Read all of a long one | Double-click it                                                                                                                                                                      |
 
-> Note: no pictures in a note. Put them in a page.
+### Put an image in it
+
+1. Copy an image or a screenshot, select the note, and paste. Or drop a file on the note, or select the note, then **Add an image**.
+   Check: the image is above the words. With no note selected, a paste makes a new note; so does a file dropped on an empty place.
+2. Say what the image shows, for who cannot see it, then Enter. Escape leaves it empty.
+
+| To                               | Do this                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| See it large                     | Make the note larger, by its corner, or double-click the note                   |
+| Replace, describe or take it off | Select the note, then **Image**                                                 |
+| Have back an image, or its note  | **Undo**. Office keeps an image 30 days after the last note that had it lost it |
+
+> Note: a PNG, a JPEG, a WebP or a GIF, one a note. Office makes it 1,600 pixels a side at most, and keeps the first picture of an animated one.
+> Seen from afar, a note shows its image; one with an icon shows the icon.
 
 ## Take a passage out of a page
 
@@ -115,7 +128,7 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Group                                   | A group. Its picture is left out                                                    |
 | Arrow and its words                     | An arrow. Its sides, ends and colour are left out                                   |
 
-> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon is left out.
+> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon and its image are left out; with no words, it has the description of its image.
 
 ## Limits
 
@@ -125,6 +138,8 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | All the maps of a team together            | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
 | A map                                      | 300 things and 500 arrows                                            |
 | A note, its Markdown signs counted         | 2,000 characters                                                     |
+| An image                                   | 25 MB when you give it. Its description, 200 characters              |
+| The images of all the maps of a team       | 100                                                                  |
 | A name, a group's name, what an arrow says | 80 characters                                                        |
 | A file to import                           | 1 MB                                                                 |
 | The text of an open page                   | Its first 100,000 characters                                         |

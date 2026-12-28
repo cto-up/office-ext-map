@@ -239,6 +239,10 @@ export interface NoteEl extends Placed {
   color: Color;
   /** Left out, or empty: none. */
   icon?: NoteIcon | "";
+  /** The id Office gave it. Left out, or empty: none. */
+  image?: string;
+  /** What it shows, for who cannot see it. */
+  imageAlt?: string;
 }
 /** How a note or a group looks; empty: none. */
 export interface Look {
@@ -272,6 +276,7 @@ export const LIMIT = {
   arrows: 500,
   note: 2_000,
   name: 80,
+  alt: 200,
   /** From here on, the list of maps says what is left. */
   warn: 0.8,
 } as const;
@@ -280,6 +285,25 @@ export const PAGE_W = 240;
 const REF_H = { page: 148, card: 132 };
 export const NOTE = { w: 232, h: 148 };
 export const GROUP = { w: 480, h: 320 };
+
+/** Around what a note holds. */
+export const NOTE_EDGE = 28;
+/** The size of a note that holds an image and no words. */
+export function noteFor(image: { width: number; height: number }) {
+  const w = 320;
+  const high = ((w - NOTE_EDGE) * image.height) / image.width;
+  return { w, h: Math.round(clamp(high + NOTE_EDGE, 100, 480)) };
+}
+/** The height of a note whose words, that high, now have an image above them. */
+export function withImage(
+  note: { w: number; h: number },
+  words: number,
+  image: { width: number; height: number },
+) {
+  const high = ((note.w - NOTE_EDGE) * image.height) / image.width;
+  const all = NOTE_EDGE + 8 + Math.min(320, high) + words;
+  return Math.round(clamp(all, note.h, 1200));
+}
 /** Between a group's edge and what it is drawn around; its title is above. */
 const PAD = 24;
 export const GROUP_HEAD = 56;

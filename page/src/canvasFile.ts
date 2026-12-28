@@ -240,7 +240,12 @@ export function writeCanvas(
         ...(t.color && { color: PRESET_OF[t.color] }),
       };
     if (t.type === "note")
-      return { ...at, type: "text", text: t.text, color: PRESET_OF[t.color] };
+      return {
+        ...at,
+        type: "text",
+        text: t.text || t.imageAlt || "",
+        color: PRESET_OF[t.color],
+      };
     const title = titleOf(t);
     const text =
       title === null ? gone : `${title}\n\n${addressOf(t.type, t.ref, office)}`;

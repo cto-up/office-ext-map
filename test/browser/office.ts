@@ -17,6 +17,8 @@ const NEEDS: Record<string, string> = {
   pageLinks: "pages:read",
   pageGraph: "pages:read",
   openPage: "pages:read",
+  addImage: "state",
+  images: "state",
   pageText: "pages:text",
 };
 
@@ -33,6 +35,8 @@ export interface Doc {
   to: string[];
   hidden?: boolean;
 }
+/** What Office keeps of an image; "gone" once it deleted it. */
+export type Kept = { type: string; base64: string } | "gone";
 export interface Person {
   id: string;
   locale?: string;
@@ -43,6 +47,9 @@ declare global {
     office: {
       elements: Record<string, AppElement>;
       docs: Doc[];
+      images: Record<string, Kept>;
+      /** Set, an image waits for it before it is kept. */
+      hold?: Promise<void>;
       calls: { who: string; method: string; params: any }[];
       paths: Record<string, string>;
       refresh: () => void;
@@ -102,6 +109,7 @@ export async function openOffice(
     docs = [] as Doc[],
     cards = [] as Partial<AppCard>[],
     truncated = false,
+    images = {} as Record<string, Kept>,
   } = {},
 ) {
   const bundle = appSrcdoc(
@@ -131,6 +139,7 @@ export async function openOffice(
       canEdit,
       needs,
       permissions,
+      images,
     }) => {
       const frame = (id: string) =>
         document.getElementById(id) as HTMLIFrameElement;
@@ -153,6 +162,7 @@ export async function openOffice(
       window.office = {
         elements,
         docs,
+        images,
         calls: [],
         paths: {},
         refresh: () => people.forEach((p) => tell(p.id, { event: "refresh" })),
@@ -274,6 +284,39 @@ export async function openOffice(
               truncated,
             };
           }
+          case "addImage": {
+            if (!canEdit) throw { code: "app_read_only", message: "read" };
+            const keep = async () => {
+              await window.office.hold;
+              const blob = new Blob([params.data], { type: params.type });
+              const { width, height } = await createImageBitmap(blob).catch(
+                () => {
+                  throw {
+                    code: "not_an_image",
+                    message: "This file is not an image.",
+                  };
+                },
+              );
+              const id = `30000000-0000-4000-8000-${String(Object.keys(images).length).padStart(12, "0")}`;
+              let text = "";
+              for (const b of new Uint8Array(params.data))
+                text += String.fromCharCode(b);
+              images[id] = { type: params.type, base64: btoa(text) };
+              return { id, width, height };
+            };
+            return keep();
+          }
+          case "images":
+            if (params.ids.length > 20)
+              throw { code: "invalid", message: "20 at most" };
+            return params.ids.map((id: string) => {
+              const kept = images[id];
+              if (!kept || kept === "gone") return { id, gone: true };
+              const data = Uint8Array.from(atob(kept.base64), (c) =>
+                c.charCodeAt(0),
+              ).buffer;
+              return { id, type: kept.type, data };
+            });
           case "action": {
             const { name, args } = params;
             if (name !== "pages.create") return { downloaded: true };
@@ -300,7 +343,7 @@ export async function openOffice(
         }
         return true;
       };
-      window.addEventListener("message", (e) => {
+      window.addEventListener("message", async (e) => {
         const who = people.find(
           (p) => frame(p.id).contentWindow === e.source,
         )?.id;
@@ -308,7 +351,7 @@ export async function openOffice(
         try {
           tell(who, {
             id: e.data.id,
-            result: answer(who, e.data.method, e.data.params),
+            result: await answer(who, e.data.method, e.data.params),
           });
         } catch (error) {
           tell(who, { id: e.data.id, error });
@@ -339,6 +382,7 @@ export async function openOffice(
       })),
       truncated,
       canEdit,
+      images,
       needs: NEEDS,
       permissions: extension.apps[0]!.permissions,
       bundle,

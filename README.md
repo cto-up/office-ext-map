@@ -8,6 +8,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | `page/src/model.ts` | What a map holds, where things are, how arrows go, undo. Plain functions |
 | `page/src/useMaps.ts` | The maps, live, their limits, and how a change is sent and taken back |
 | `page/src/useFacts.ts` | What Office says of pages and cards, read when looked at |
+| `page/src/useImages.ts` | The images of notes, read when they come into view. Office keeps them; a note has the id |
 | `page/src/graph.ts` | Where the pages go when drawn by their links |
 | `page/src/canvasFile.ts` | Maps as [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) files |
 | `page/src/noteIcons.ts` | The drawing of each icon, from [Lucide](https://lucide.dev) (ISC); their names by theme are in `model.ts` |
@@ -25,7 +26,8 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | Maps of a team | 40 | `LIMIT.maps` |
 | Elements of all its maps, and their size | 5,000 and 2 MB | `LIMIT.elements`, `LIMIT.bytes` |
 | Things and arrows of a map | 300 and 500 | `LIMIT.things`, `LIMIT.arrows` |
-| A note; a name | 2,000 and 80 characters | `LIMIT.note`, `LIMIT.name` |
+| A note; a name; what an image shows | 2,000, 80 and 200 characters | `LIMIT.note`, `LIMIT.name`, `LIMIT.alt` |
+| Images of a team's maps | 100, 25 MB each when given, 500 KB kept | Office itself |
 | A `.canvas` file | 1 MB | `MAX_FILE` |
 
 > Note: Office itself enforces the 5,000 elements, the 2 MB, and the characters of a note and a name.
@@ -43,7 +45,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 
 > Note: to give the address once for all: `git config office.address <address>`.
 
-> Note: it needs `office-ext-sdk` 0.3.0 and `office-ext` 0.3.0, and an Office that has them.
+> Note: it needs `office-ext-sdk` 0.5.0 and `office-ext` 0.3.0, and an Office that has them.
 
 ## Release a version
 

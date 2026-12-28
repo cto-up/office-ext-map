@@ -36,6 +36,7 @@ import {
 import OutLine from "./OutLine.vue";
 import { officeAddress, pathTo, placeOf, type Place } from "./place";
 import { useFacts, type Page } from "./useFacts";
+import { useImages } from "./useImages";
 import { put, useMaps } from "./useMaps";
 import { useNet } from "./useNet";
 import WholeTeam from "./WholeTeam.vue";
@@ -51,6 +52,7 @@ const say = (sentence: string, undo?: () => void) =>
 const maps = useMaps(app, w, say);
 const facts = useFacts(app, w);
 const net = useNet(app, w);
+const images = useImages(app);
 maps.sweep();
 
 // ---- Where the person is
@@ -171,6 +173,7 @@ onBeforeUnmount(() => {
   stopPresence();
   stopPeople();
   facts.stop();
+  images.stop();
   maps.stop();
 });
 
@@ -539,8 +542,9 @@ async function save() {
             :title="p.name"
             :style="{ borderColor: p.color }"
           >
-            <span aria-hidden="true">{{ p.letters }}</span
-            ><span class="sr">{{ p.name }}</span>
+            <span aria-hidden="true">{{ p.letters }}</span><span class="sr">{{
+              p.name
+            }}</span>
           </li>
           <li v-if="faces.length > 5" class="face">+{{ faces.length - 5 }}</li>
         </ul>
@@ -574,6 +578,7 @@ async function save() {
         :map="map"
         :maps="maps"
         :facts="facts"
+        :images="images"
         :at="place.at"
         :others="near"
         :w="w"
@@ -583,6 +588,7 @@ async function save() {
             add(what, { from, side, end, words })
         "
         @added="sayAdded"
+        @say="say"
         @write="writePage"
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="openThing"

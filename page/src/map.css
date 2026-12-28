@@ -1695,6 +1695,64 @@ dialog .seg [aria-pressed="true"] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* An image takes what the words leave, whole. */
+.thing.note.pictured {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.pictured > .words {
+  flex: none;
+}
+.pictured > .cut {
+  flex: none;
+  margin-top: -8px;
+}
+.picture {
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pictured > .picture {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+div.picture {
+  border-radius: calc(var(--r) - 2px);
+  background: rgb(0 0 0 / 0.06);
+}
+.picture.gone {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  overflow: hidden;
+  padding: 8px;
+  font-size: 0.875rem;
+  text-align: center;
+}
+.sheet .picture {
+  max-width: 100%;
+  margin: 0 auto 20px;
+}
+.sheet div.picture {
+  height: 160px;
+}
+.thing.note.pictured > .mark {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border-radius: calc(var(--r) - 2px);
+  background: var(--c);
+}
+.bar input.alt {
+  width: min(360px, 70vw);
+}
 .mark {
   display: block;
   width: 28px;
@@ -1716,6 +1774,22 @@ dialog .seg [aria-pressed="true"] {
   width: 80%;
   height: 80%;
   margin: 0;
+}
+.far .pictured:not(:has(> .mark)) > :not(.picture, .grip) {
+  opacity: 0;
+}
+.far .pictured > .picture {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+}
+.far .thing.note.pictured > .mark {
+  inset: 10%;
+  width: 80%;
+  height: 80%;
+  padding: 0;
+  background: none;
 }
 .thing.open {
   border-radius: calc(var(--r) + 6px);

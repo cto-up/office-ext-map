@@ -2,6 +2,8 @@
 import type { AppCard, AppPageText } from "office-ext-sdk";
 import { computed, useTemplateRef } from "vue";
 import Icon from "./Icon.vue";
+import ImageTool from "./ImageTool.vue";
+import NoteImage from "./NoteImage.vue";
 import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
 import type { Box, Look, Thing } from "./model";
@@ -27,6 +29,8 @@ const props = defineProps<{
   text?: AppPageText | null;
   card?: AppCard | null;
   column: string;
+  /** Of its image, as NoteImage has it. */
+  url?: string | null;
   name: string;
   box: Box;
   width: number;
@@ -48,6 +52,9 @@ const emit = defineEmits<{
   page: [id: string];
   link: [url: string];
   press: [];
+  files: [files: File[]];
+  describe: [];
+  noImage: [];
   /** Words chosen in the page, for a note or a new page. */
   pull: [what: "note" | "page", words: string];
 }>();
@@ -122,12 +129,20 @@ defineExpose({
       >
         {{ w.openOffice }}
       </button>
-      <ThingLook
-        v-else-if="thing.type === 'note' && canEdit"
-        :thing="thing"
-        :w="w"
-        @look="(fields) => emit('look', fields)"
-      />
+      <template v-else-if="thing.type === 'note' && canEdit">
+        <ImageTool
+          :note="thing"
+          :w="w"
+          @files="(files) => emit('files', files)"
+          @describe="emit('describe')"
+          @take-off="emit('noImage')"
+        />
+        <ThingLook
+          :thing="thing"
+          :w="w"
+          @look="(fields) => emit('look', fields)"
+        />
+      </template>
       <!-- Who may write a page is known to Office alone. -->
       <button
         v-if="thing.type === 'page' || (thing.type !== 'card' && canEdit)"
@@ -185,6 +200,14 @@ defineExpose({
         </p>
       </template>
       <div v-else-if="thing.type === 'note'" class="words">
+        <NoteImage
+          v-if="thing.image"
+          :note="thing"
+          :url="url"
+          :can-edit="canEdit"
+          :w="w"
+          @take-off="emit('noImage')"
+        />
         <Icon v-if="thing.icon" class="mark" :name="thing.icon" />
         <TextView
           v-if="thing.text.trim()"
@@ -195,7 +218,7 @@ defineExpose({
           @link="(url) => emit('link', url)"
           @tick="(n, done) => emit('tick', n, done)"
         />
-        <p v-else class="muted">{{ w.noteEmpty }}</p>
+        <p v-else-if="!thing.image" class="muted">{{ w.noteEmpty }}</p>
       </div>
     </div>
     <template v-if="pulls">

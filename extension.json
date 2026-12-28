@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -181,6 +181,16 @@
               "type": "number",
               "minimum": 60,
               "maximum": 1200
+            },
+            "image": {
+              "description": "The id of its image, as Office gave it when it was added; empty for none. It is shown above the text.",
+              "type": "string",
+              "maxLength": 36
+            },
+            "imageAlt": {
+              "description": "What its image shows, for who cannot see it.",
+              "type": "string",
+              "maxLength": 200
             },
             "text": {
               "description": "Markdown: titles, bold, lists, boxes (\"- [ ] \"), tables and links.",

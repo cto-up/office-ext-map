@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import type { AppOp, AppPresence, OfficeApp } from "office-ext-sdk";
+import {
+  type AppImage,
+  type AppOp,
+  type AppPresence,
+  type OfficeApp,
+} from "office-ext-sdk";
 import {
   computed,
   nextTick,
@@ -13,9 +18,11 @@ import {
 } from "vue";
 import { tickText, type TextFormat } from "office-ext-sdk/text";
 import { closeUp } from "./closeUp";
+import DialogBox from "./DialogBox.vue";
 import DropDown, { type Choice } from "./DropDown.vue";
 import Formats from "./Formats.vue";
 import Icon from "./Icon.vue";
+import ImageTool from "./ImageTool.vue";
 import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
 import {
@@ -38,6 +45,8 @@ import {
   middle,
   newId,
   NOTE,
+  NOTE_EDGE,
+  noteFor,
   pathOf,
   sideOf,
   SIDES,
@@ -45,6 +54,7 @@ import {
   toMap,
   unionOf,
   upFrom,
+  withImage,
   wayOf,
   withInside,
   zoomAt,
@@ -72,6 +82,7 @@ import {
 import { nextOf } from "./story";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
+import { IMAGE_TYPES, type Images } from "./useImages";
 import { put, type Maps } from "./useMaps";
 import { format, formatKeys } from "./writing";
 
@@ -80,6 +91,7 @@ const props = defineProps<{
   map: MapEl;
   maps: Maps;
   facts: Facts;
+  images: Images;
   /** The thing the address names. */
   at: string;
   others: AppPresence[];
@@ -99,6 +111,7 @@ const emit = defineEmits<{
   /** A page, to be written beside the map. */
   write: [page: string];
   added: [title: string];
+  say: [sentence: string];
 }>();
 type Point = { x: number; y: number };
 
@@ -616,20 +629,31 @@ const sight = computed((): Box => {
     h: (size.h + 2 * room) / zoom,
   };
 });
+const meets = (a: Box, b: Box) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /** Only what is on the screen is drawn, and what is held. */
 const visible = computed(() => {
   const box = sight.value;
   if (things.value.length <= 100) return drawn.value;
   return drawn.value.filter((t) => {
-    const b = restAt(t);
-    return (
-      selected.value.has(t.id) ||
-      (b.x < box.x + box.w &&
-        box.x < b.x + b.w &&
-        b.y < box.y + box.h &&
-        box.y < b.y + b.h)
-    );
+    return selected.value.has(t.id) || meets(restAt(t), box);
   });
+});
+
+const urlOf = (t: Thing) =>
+  t.type === "note" && t.image ? props.images.urlOf(t.image) : undefined;
+/** The images of the notes on the screen, which alone are read. */
+const wanted = computed(() =>
+  drawn.value
+    .flatMap((t) =>
+      t.type === "note" && t.image && meets(restAt(t), sight.value)
+        ? [t.image]
+        : [],
+    )
+    .join(),
+);
+watch(wanted, (ids) => ids && props.images.want(ids.split(",")), {
+  immediate: true,
 });
 
 // ---- Selection
@@ -904,9 +928,7 @@ function down(e: PointerEvent) {
     return hold({ is: "link", id, side: dot.dot as Side }, p);
   }
   const end = el.closest<HTMLElement>("[data-end]")?.dataset.end as
-    | "from"
-    | "to"
-    | undefined;
+    "from" | "to" | undefined;
   if (end && pickedArrow.value) {
     const { a } = pickedArrow.value;
     rest();
@@ -1332,6 +1354,171 @@ function drop(e: DragEvent) {
   const { x, y } = spot(e);
   void pull("note", e.dataTransfer!.getData(PASSAGE), toMap(view.value, x, y));
 }
+
+// ---- Images
+
+const sending = ref(0);
+/** The note whose image is being described. */
+const describing = ref("");
+const alt = ref("");
+const replacing = shallowRef<{ id: string; file: File } | null>(null);
+const noteOf = (id: string) => {
+  const t = byId.value.get(id);
+  return t?.type === "note" ? t : undefined;
+};
+/** Into that note, or a new one there. */
+function takeFiles(files: File[], id = "", at?: Point) {
+  const [file] = files;
+  if (!file || !canEdit.value) return;
+  if (files.length > 1) return emit("say", props.w.oneImage);
+  if (!IMAGE_TYPES.includes(file.type)) return emit("say", props.w.notAnImage);
+  if (noteOf(id)?.image) replacing.value = { id, file };
+  else void addImage(file, id, at);
+}
+function noteOfImage(image: AppImage, at?: Point): NoteEl {
+  const box = noteFor(image);
+  const open = byId.value.get(openId.value);
+  const to = at ?? (open ? beyond(boxOf(open), "right", box) : centre());
+  return {
+    id: newId("note"),
+    type: "note",
+    map: props.map.id,
+    ...(at
+      ? { x: Math.round(at.x - box.w / 2), y: Math.round(at.y - box.h / 2) }
+      : freeSpot(things.value, box, to)),
+    ...box,
+    text: "",
+    color: "yellow",
+    image: image.id,
+  };
+}
+/** How high the words of a note are on the map. */
+const wordsOf = (t: NoteEl) =>
+  Math.min(
+    root.value?.querySelector<HTMLElement>(
+      `[data-id="${CSS.escape(t.id)}"] .office-text`,
+    )?.offsetHeight ?? Infinity,
+    t.h - NOTE_EDGE,
+  );
+async function addImage(file: File, id: string, at?: Point) {
+  // Said before the image is sent, not after.
+  const full =
+    !id &&
+    props.maps.refusal([
+      put(noteOfImage({ id: "0".repeat(36), width: 4, height: 3 })),
+    ]);
+  if (full) return emit("say", full);
+  sending.value++;
+  let image: AppImage;
+  try {
+    image = await props.app.addImage(file);
+  } catch (e) {
+    return emit("say", (e as Error).message || props.w.failed);
+  } finally {
+    sending.value--;
+  }
+  const note = noteOf(id);
+  if (id ? !note : !props.maps.mapOf(props.map.id))
+    return emit("say", props.w.imageNoteGone);
+  const el = note ?? noteOfImage(image, at);
+  const done = await props.maps.change([
+    note
+      ? {
+          op: "patch",
+          id,
+          fields: {
+            image: image.id,
+            imageAlt: "",
+            ...(!note.image &&
+              note.text.trim() && { h: withImage(note, wordsOf(note), image) }),
+          },
+        }
+      : put(el),
+  ]);
+  if (!done) return;
+  // Office passes over a change to what is no longer there.
+  if (!noteOf(el.id)) return emit("say", props.w.imageNoteGone);
+  if (editing.value || (openId.value && openId.value !== el.id)) return;
+  choose([el.id]);
+  void describe(el.id);
+}
+function replace() {
+  const { id, file } = replacing.value!;
+  replacing.value = null;
+  void addImage(file, id);
+}
+async function describe(id: string) {
+  const t = noteOf(id);
+  if (!t) return;
+  if (editing.value) finish();
+  alt.value = t.imageAlt ?? "";
+  describing.value = id;
+  await nextTick();
+  root.value?.querySelector<HTMLInputElement>(".bar input.alt")?.focus();
+}
+function described(back = false) {
+  const t = noteOf(describing.value);
+  describing.value = "";
+  if (!t) return;
+  if (alt.value.trim() !== (t.imageAlt ?? ""))
+    void patch(t.id, { imageAlt: alt.value.trim() });
+  if (back) focusOn(t.id);
+}
+function noImage(id: string) {
+  void patch(id, { image: "", imageAlt: "" });
+  focusOn(id);
+}
+
+const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+/** All over the page: a file dropped beside the map would else take its place. */
+function filesOver(e: DragEvent) {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  const there = canEdit.value && root.value!.contains(e.target as Node);
+  e.dataTransfer!.dropEffect = there ? "copy" : "none";
+}
+function filesDropped(e: DragEvent) {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  const el = e.target as Element;
+  if (!root.value!.contains(el)) return;
+  const id = el.closest(".writing")
+    ? editing.value
+    : el.closest(".sheet")
+      ? openId.value
+      : thingAt(e);
+  const p = spot(e);
+  takeFiles(
+    [...e.dataTransfer!.files],
+    noteOf(id)?.id,
+    close.value.from(toMap(view.value, p.x, p.y)),
+  );
+}
+function pasted(e: ClipboardEvent) {
+  const files = [...(e.clipboardData?.files ?? [])];
+  const el = e.target as Element | null;
+  const field = el?.closest?.("input, textarea");
+  // Office suites put a picture beside the words they copy.
+  if (
+    !files.length ||
+    el?.closest?.("dialog") ||
+    (field && e.clipboardData!.types.includes("text/plain"))
+  )
+    return;
+  e.preventDefault();
+  const id = editing.value || openId.value || one.value?.id || "";
+  takeFiles(files, noteOf(id)?.id);
+}
+onMounted(() => {
+  window.addEventListener("dragover", filesOver);
+  window.addEventListener("drop", filesDropped);
+  window.addEventListener("paste", pasted);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("dragover", filesOver);
+  window.removeEventListener("drop", filesDropped);
+  window.removeEventListener("paste", pasted);
+});
 
 function wheel(e: WheelEvent) {
   const el = e.target as Element;
@@ -1852,12 +2039,13 @@ const barAt = computed(() => {
   const { tx, ty, zoom } = view.value;
   let box: Box | null = null;
   const writing = edited.value?.type === "note" ? edited.value : null;
-  if (writing && writing.id === openId.value) {
-    // In the empty band above its words.
-    const b = nowAt(writing);
+  const said = writing ?? noteOf(describing.value);
+  if (said && said.id === openId.value) {
+    // In the empty band above its words; one describes under its buttons.
+    const b = nowAt(said);
     return {
       right: `${size.w - (b.x + b.w) * zoom - tx + 12}px`,
-      top: `${b.y * zoom + ty + 8}px`,
+      top: `${b.y * zoom + ty + (writing ? 8 : 68 * stageZoom(size))}px`,
     };
   }
   if (pickedArrow.value) {
@@ -1881,7 +2069,7 @@ const barAt = computed(() => {
     );
   if (!box) return null;
   const top = box.y * zoom + ty;
-  const wide = { note: 460, group: 660, page: 320, card: 320 }[
+  const wide = { note: 510, group: 660, page: 320, card: 320 }[
     one.value?.type ?? "page"
   ];
   return {
@@ -2099,7 +2287,9 @@ defineExpose({
         v-bind="drawnAt(t)"
         :w="w"
         :locale="app.context.locale"
+        :url="urlOf(t)"
         @take-off="emit('takeOff', [t.id])"
+        @no-image="noImage(t.id)"
         @page="follow"
         @link="(url) => emit('link', url)"
         @tick="(n, done) => tick(t as NoteEl, n, done)"
@@ -2126,6 +2316,10 @@ defineExpose({
         :can-edit="canEdit"
         :w="w"
         :locale="app.context.locale"
+        :url="urlOf(t)"
+        @files="(files) => takeFiles(files, t.id)"
+        @describe="describe(t.id)"
+        @no-image="noImage(t.id)"
         @close="collapse"
         @office="emit('open', t)"
         @write="write(t)"
@@ -2264,7 +2458,20 @@ defineExpose({
       class="bar floating"
       :style="barAt"
     >
-      <template v-if="pickedArrow">
+      <input
+        v-if="describing"
+        v-model="alt"
+        class="alt"
+        type="text"
+        :maxlength="LIMIT.alt"
+        :aria-label="w.imageShows"
+        :placeholder="w.imageShows"
+        dir="auto"
+        @blur="described()"
+        @keydown.enter="described(true)"
+        @keydown.esc.stop="described(true)"
+      />
+      <template v-else-if="pickedArrow">
         <input
           v-if="canEdit"
           v-model="words"
@@ -2341,6 +2548,14 @@ defineExpose({
             :w="w"
             @pick="formatNote"
           />
+          <ImageTool
+            v-if="one.type === 'note' && canEdit"
+            :note="one"
+            :w="w"
+            @files="(files) => takeFiles(files, one!.id)"
+            @describe="describe(one!.id)"
+            @take-off="noImage(one!.id)"
+          />
           <ThingLook
             v-if="
               (one.type === 'note' || (one.type === 'group' && !editing)) &&
@@ -2388,6 +2603,25 @@ defineExpose({
     <p v-else-if="pulling && loose" class="say floating" role="status">
       {{ turned ? w.dropEnd : w.dropHere }}
     </p>
+    <p v-else-if="sending" class="say floating" role="status">
+      {{ w.addingImage }}
+    </p>
+    <DialogBox
+      v-if="replacing"
+      :heading="w.replaceTitle"
+      :close="w.close"
+      @close="replacing = null"
+    >
+      <p>{{ w.replaceText }}</p>
+      <footer>
+        <button type="button" class="quiet" @click="replacing = null">
+          {{ w.cancel }}
+        </button>
+        <button type="button" class="main" @click="replace">
+          {{ w.replaceImage }}
+        </button>
+      </footer>
+    </DialogBox>
 
     <div
       v-if="canEdit"

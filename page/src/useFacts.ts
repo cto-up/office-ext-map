@@ -148,7 +148,11 @@ export function useFacts(app: OfficeApp, w: Words) {
   /** What a thing is called in a sentence. */
   const nameOf = (t: Thing | undefined): string => {
     if (!t) return "";
-    if (t.type === "note") return cut(firstWords(t) || w.note, 60);
+    if (t.type === "note")
+      return cut(
+        firstWords(t) || t.imageAlt || (t.image ? w.image : w.note),
+        60,
+      );
     if (t.type === "group") return t.title || w.group;
     const title = titleOf(t);
     if (title === null) return t.type === "page" ? w.lockedPage : w.lockedCard;

@@ -9,6 +9,9 @@ import {
   facing,
   fit,
   freeSpot,
+  LIMIT,
+  noteFor,
+  withImage,
   groupsOf,
   inReadingOrder,
   COLORS,
@@ -257,4 +260,20 @@ it("a note's colours and icons are those that Office lets in", () => {
   expect(group.properties.color.enum).toEqual(["", ...COLORS]);
   expect(group.properties.icon.enum).toEqual(["", ...NOTE_ICONS]);
   expect(group.required).toEqual(["type", "map", "x", "y", "w", "h", "title"]);
+});
+
+it("a note is made for its image, and grows by what the image takes", () => {
+  expect(noteFor({ width: 400, height: 200 })).toEqual({ w: 320, h: 174 });
+  expect(noteFor({ width: 10, height: 4000 })).toEqual({ w: 320, h: 480 });
+  expect(noteFor({ width: 4000, height: 10 })).toEqual({ w: 320, h: 100 });
+  const wide = { width: 400, height: 200 };
+  expect(withImage({ w: 228, h: 148 }, 120, wide)).toBe(256);
+  expect(withImage({ w: 228, h: 400 }, 20, wide)).toBe(400);
+  expect(withImage({ w: 1200, h: 1190 }, 900, wide)).toBe(1200);
+});
+it("an image has the lengths that Office lets in", () => {
+  const { image, imageAlt } = extension.apps[0]!.elements.note.properties;
+  expect(image.maxLength).toBe(36);
+  expect(imageAlt.maxLength).toBe(LIMIT.alt);
+  expect(extension.apps[0]!.elements.note.required).not.toContain("image");
 });
