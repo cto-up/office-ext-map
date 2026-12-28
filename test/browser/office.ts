@@ -4,6 +4,21 @@ import type { Page } from "@playwright/test";
 import type { AppCard, AppElement, AppOp } from "office-ext-sdk";
 import { APP_SANDBOX, appSrcdoc } from "office-ext-sdk/frame";
 import { readFileSync } from "node:fs";
+import extension from "../../extension.json" with { type: "json" };
+
+/** What each call needs, as Office refuses it. */
+const NEEDS: Record<string, string> = {
+  presence: "presence",
+  board: "cards:read",
+  openCard: "cards:read",
+  findPages: "pages:read",
+  findPagesByTitle: "pages:read",
+  pages: "pages:read",
+  pageLinks: "pages:read",
+  pageGraph: "pages:read",
+  openPage: "pages:read",
+  pageText: "pages:text",
+};
 
 export interface Doc {
   id: string;
@@ -104,7 +119,17 @@ export async function openOffice(
       .join("")}`,
   );
   await page.evaluate(
-    ({ people, bundle, theme, elements, docs, cards, truncated }) => {
+    ({
+      people,
+      bundle,
+      theme,
+      elements,
+      docs,
+      cards,
+      truncated,
+      needs,
+      permissions,
+    }) => {
       const frame = (id: string) =>
         document.getElementById(id) as HTMLIFrameElement;
       const tell = (id: string, m: object) =>
@@ -147,6 +172,8 @@ export async function openOffice(
       };
       const answer = (who: string, method: string, params: any): unknown => {
         window.office.calls.push({ who, method, params });
+        if (needs[method] && !permissions.includes(needs[method]))
+          throw { code: "permission_denied", message: needs[method] };
         switch (method) {
           case "connect": {
             const p = people.find((x) => x.id === who)!;
@@ -309,6 +336,8 @@ export async function openOffice(
         ...c,
       })),
       truncated,
+      needs: NEEDS,
+      permissions: extension.apps[0]!.permissions,
       bundle,
       theme: {
         dark,
