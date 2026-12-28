@@ -53,7 +53,7 @@ function done() {
         v-model="text"
         rows="8"
         dir="auto"
-        @keydown="formatKeys"
+        @keydown="formatKeys($event)"
         :aria-invalid="!!wrong || undefined"
         aria-describedby="wrong"
       />

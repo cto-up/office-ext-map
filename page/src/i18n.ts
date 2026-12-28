@@ -387,7 +387,9 @@ const en = {
   connect: "Draw an arrow to…",
   removeArrow: (title: string) => `Remove the arrow to ${title}`,
   emptyMap: "Nothing on this map yet.",
-  people: "On this map now",
+  writes: (name: string, more: number) =>
+    more ? `${name} and ${more} more are writing` : `${name} is writing`,
+  lost: (kind: string) => `${kind}: somebody took off what you were writing in`,
 
   tooMany: {
     maps: `A team has ${LIMIT.maps} maps at most. Delete one first.`,
@@ -850,7 +852,9 @@ const fr: Words = {
   connect: "Tracer une flèche vers…",
   removeArrow: (title) => `Retirer la flèche vers ${title}`,
   emptyMap: "Rien sur cette carte pour le moment.",
-  people: "Sur cette carte maintenant",
+  writes: (name, more) =>
+    more ? `${name} et ${more} de plus écrivent` : `${name} écrit`,
+  lost: (kind) => `${kind} : quelqu'un a enlevé ce que vous écriviez`,
 
   tooMany: {
     maps: `Une équipe a ${LIMIT.maps} cartes au plus. Supprimez-en une d'abord.`,

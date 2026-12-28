@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AppCard } from "office-ext-sdk";
+import type { AppCard, AppPerson } from "office-ext-sdk";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
 import NoteImage from "./NoteImage.vue";
@@ -22,6 +22,8 @@ const props = defineProps<{
   selected: boolean;
   target: boolean;
   editing: boolean;
+  /** Who else writes in it. */
+  writers?: AppPerson[];
   canEdit: boolean;
   /** Open, it is only the ground of what is read over it. */
   open: boolean;
@@ -127,6 +129,13 @@ watch(
     "
     :aria-current="selected || undefined"
   >
+    <p
+      v-if="writers?.length && !editing"
+      class="writes"
+      :style="{ borderColor: writers[0]!.color }"
+    >
+      {{ w.writes(writers[0]!.name, writers.length - 1) }}
+    </p>
     <template v-if="locked">
       <p class="lock"><Icon name="lock" />{{ name }}</p>
       <button

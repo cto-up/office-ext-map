@@ -1,10 +1,16 @@
 import { createApp } from "vue";
 import { connect } from "office-ext-sdk";
-import { defineParts, OfficeToast } from "office-ext-sdk/parts";
+import {
+  defineParts,
+  OfficeCursors,
+  OfficePeople,
+  OfficeToast,
+} from "office-ext-sdk/parts";
+import { OfficeText } from "office-ext-sdk/parts/text";
 import App from "./App.vue";
 import "./map.css";
 
-defineParts(OfficeToast);
+defineParts(OfficeToast, OfficePeople, OfficeCursors, OfficeText);
 void connect().then((app) => {
   document.documentElement.lang = app.context.locale;
   createApp(App, { app }).mount("#app");

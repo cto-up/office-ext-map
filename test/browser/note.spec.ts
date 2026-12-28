@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { NOTE_ICONS } from "../../page/src/model";
-import { openOffice, uuid } from "./office";
+import { openOffice, rewrite, uuid, written } from "./office";
 import { cards, docs, elements } from "./sample";
 
 const LAUNCH = `# Launch
@@ -130,21 +130,21 @@ test("the bar and the keys write the signs", async ({ page }) => {
   await page.keyboard.type("Price first");
   await field.press("ControlOrMeta+b");
   await page.keyboard.type("now");
-  await expect(field).toHaveValue("Price first**now**");
-  await field.fill("one\ntwo");
+  await expect.poll(() => written(f)).toBe("Price first**now**");
+  await rewrite(page, f, "one\ntwo");
   await field.press("ControlOrMeta+a");
   const formats = f.getByRole("group", { name: "Format" });
   await formats.getByRole("button", { name: "Boxes to tick" }).click();
-  await expect(field).toHaveValue("- [ ] one\n- [ ] two");
+  await expect.poll(() => written(f)).toBe("- [ ] one\n- [ ] two");
   await expect(field).toBeFocused();
   await formats.getByRole("button", { name: "List" }).focus();
   await page.keyboard.press("Enter");
-  await expect(field).toHaveValue("- one\n- two");
+  await expect.poll(() => written(f)).toBe("- one\n- two");
   await page.screenshot({ path: test.info().outputPath("bar.png") });
   await field.press("ControlOrMeta+a");
   await field.press("ControlOrMeta+k");
   await page.keyboard.type("a.test");
-  await expect(field).toHaveValue("[- one\n- two](https://a.test)");
+  await expect.poll(() => written(f)).toBe("[- one\n- two](https://a.test)");
   await field.press("Escape");
   await expect.poll(() => saved(page, "n9")).toContain("https://a.test");
 });

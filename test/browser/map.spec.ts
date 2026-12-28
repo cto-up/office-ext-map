@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openOffice, uuid } from "./office";
+import { openOffice, rewrite, uuid } from "./office";
 import { cards, docs, elements } from "./sample";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -134,9 +134,9 @@ test("two people: what one moves is seen by the other, and Undo takes back only 
     .poll(async () => (await box(theirs)).x)
     .toBeLessThan(before.x - 100);
   await expect(ben!.locator(".pointer", { hasText: "ana" })).toBeVisible();
-  await expect(
-    ben!.getByRole("list", { name: "On this map now" }),
-  ).toContainText("ana");
+  await expect(ben!.getByRole("list", { name: "Also here" })).toContainText(
+    "ana",
+  );
   expect((await state(page)).bill.x).toBe(312);
   await page.mouse.up();
   await expect.poll(async () => (await state(page)).bill.x).toBeLessThan(200);
@@ -286,11 +286,11 @@ test("a note changes colour while it is written, selected and open", async ({
 
   await f.getByRole("button", { name: "Write", exact: true }).click();
   const field = f.getByRole("textbox", { name: "Note" });
-  await field.fill("Still writing");
+  await rewrite(page, f, "Still writing");
   await pick("Pink").click();
   await expect.poll(saved).toBe("pink");
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue("Still writing");
+  await expect(field).toHaveText("Still writing");
   await page.screenshot({ path: test.info().outputPath("writing.png") });
   await page.keyboard.press("Escape");
   await page.evaluate(() => {
@@ -332,13 +332,11 @@ test("a note of 2,001 characters stays open with all of it; 2,000 are kept", asy
     .getByRole("region", { name: "Onboarding" })
     .click({ position: { x: 300, y: 250 } });
   const text = ana!.getByRole("textbox", { name: "Note" });
-  await text.fill("a".repeat(2001));
+  await rewrite(page, ana!, "a".repeat(2001));
   await text.press("Escape");
-  await expect(ana!.getByRole("alert")).toContainText(
-    "2,000 characters at most, this one has 2,001",
-  );
-  await expect(text).toHaveValue("a".repeat(2001));
-  await text.fill("a".repeat(2000));
+  await expect(ana!.getByRole("alert")).toContainText("2001");
+  await expect(text).toHaveText("a".repeat(2001));
+  await rewrite(page, ana!, "a".repeat(2000));
   await text.press("Escape");
   await expect(text).toHaveCount(0);
   await expect
@@ -420,7 +418,7 @@ test("a group is drawn around what is selected, and moves with it", async ({
     .getByRole("group", { name: /^Note: Open question/ })
     .click({ modifiers: ["Shift"] });
   await ana!.getByRole("button", { name: "Add a group" }).last().click();
-  await ana!.getByRole("textbox", { name: "Name of the group" }).fill("Later");
+  await rewrite(page, ana!, "Later");
   await page.keyboard.press("Enter");
   const group = ana!.getByRole("group", { name: "Group: Later" });
   const at = await box(group);

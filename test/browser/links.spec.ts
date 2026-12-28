@@ -90,14 +90,20 @@ test("the whole team: a dot chosen, its panel, the filters, and the same as a li
     [{ id: "ana", path: "m1/links" }],
     all(),
   );
+  // It looks for a dot by some 100 clicks.
+  test.slow();
   const picture = ana!.getByRole("img", { name: "7 pages and 4 links" });
   await expect(picture).toBeVisible();
   const dots = async () => {
     const at = (await picture.boundingBox())!;
+    // Through the frame element, each call would read the whole page in it.
+    const inside = page.frames()[1]!;
     for (let y = 40; y < at.height - 60; y += 30)
       for (let x = 60; x < at.width - 60; x += 30) {
-        await picture.click({ position: { x, y } });
-        if (await ana!.locator(".about").count()) return;
+        await inside
+          .getByRole("img", { name: "7 pages and 4 links" })
+          .click({ position: { x, y } });
+        if (await inside.locator(".about").count()) return;
       }
   };
   await dots();

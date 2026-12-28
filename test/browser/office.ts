@@ -1,7 +1,8 @@
 /** A page that stands for Office: the maps, the pages and the cards of one team
  * in memory, and a frame for each person, sandboxed as Office's own. */
-import type { Page } from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
 import type { AppCard, AppElement, AppOp } from "office-ext-sdk";
+import type { OfficeText } from "office-ext-sdk/parts/text";
 import { APP_SANDBOX, appSrcdoc } from "office-ext-sdk/frame";
 import { readFileSync } from "node:fs";
 import extension from "../../extension.json" with { type: "json" };
@@ -9,6 +10,7 @@ import extension from "../../extension.json" with { type: "json" };
 /** What each call needs, as Office refuses it. */
 const NEEDS: Record<string, string> = {
   presence: "presence",
+  editing: "presence",
   board: "cards:read",
   openCard: "cards:read",
   findPages: "pages:read",
@@ -60,6 +62,18 @@ declare global {
 }
 export const uuid = (n: number) =>
   `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** What is in the note or the name that a person writes. */
+export const written = (f: FrameLocator) =>
+  f.locator("office-text").evaluate((el) => (el as OfficeText).value);
+
+/** Writes over all that is there, by the keyboard: Playwright's own fill does
+ * not reach it in WebKit. */
+export async function rewrite(page: Page, f: FrameLocator, text: string) {
+  await f.locator("office-text").getByRole("textbox").focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(text);
+}
 
 const LIGHT = {
   background: "40 17% 94%",
@@ -159,6 +173,42 @@ export async function openOffice(
       };
       const open = () => docs.filter((d) => !d.hidden);
       let version = 0;
+      const changed: { version: number; op: AppOp }[] = [];
+      /** The version that somebody's last change of a text made: the next goes
+       * on from it, unless that one was refused. */
+      const wrote = new Map<string, number>();
+      /** As Office does: a text op becomes a patch with the whole text. */
+      const patchOf = (op: AppOp): AppOp => {
+        if (op.op !== "text") return op;
+        const was = String(elements[op.id]?.[op.field] ?? "");
+        let at = 0;
+        let text = "";
+        for (const part of op.changes as (number | [number, ...string[]])[]) {
+          const [units, ...lines] = typeof part === "number" ? [part] : part;
+          text +=
+            typeof part === "number"
+              ? was.slice(at, at + part)
+              : lines.join("\n");
+          at += units;
+        }
+        const { id, field, base, changes } = op;
+        return { op: "patch", id, fields: { [field]: text }, base, changes };
+      };
+      const write = (who: string, op: AppOp & { op: "text" }) => {
+        const key = `${who} ${op.id} ${op.field}`;
+        const base = op.base ?? wrote.get(key) ?? -1;
+        wrote.delete(key);
+        const since = changed.some(
+          (c) =>
+            c.version > base &&
+            c.op.id === op.id &&
+            (c.op.op !== "patch" || op.field in c.op.fields),
+        );
+        if (base < 0 || since || !elements[op.id])
+          throw { code: "text_moved", message: "It moved.", version };
+        wrote.set(key, window.office.apply([op], who));
+        return { version };
+      };
       window.office = {
         elements,
         docs,
@@ -167,13 +217,15 @@ export async function openOffice(
         paths: {},
         refresh: () => people.forEach((p) => tell(p.id, { event: "refresh" })),
         goTo: (who, path) => tell(who, { event: "navigate", data: { path } }),
-        apply(ops, from) {
+        apply(given, from) {
+          const ops = given.map(patchOf);
           version++;
           for (const op of ops)
             if (op.op === "put") elements[op.id] = op.element;
             else if (op.op === "del") delete elements[op.id];
-            else if (elements[op.id])
+            else if (op.op === "patch" && elements[op.id])
               elements[op.id] = { ...elements[op.id]!, ...op.fields } as any;
+          for (const op of ops) changed.push({ version, op });
           for (const p of people)
             tell(p.id, {
               event: "ops",
@@ -194,6 +246,7 @@ export async function openOffice(
               version,
               canEdit,
               me: { userId: who, name: who, color: "#123456" },
+              clientId: who,
               locale: p.locale ?? "en-GB",
               surface: "full_page",
               full: false,
@@ -204,7 +257,23 @@ export async function openOffice(
           case "apply":
             if (params.ops.length > 20)
               throw { code: "invalid_ops", message: "20 at most" };
+            if (params.ops[0].op === "text") return write(who, params.ops[0]);
             return { version: window.office.apply(params.ops, who) };
+          case "editing":
+            for (const p of people)
+              if (p.id !== who)
+                tell(p.id, {
+                  event: "editing",
+                  data: {
+                    userId: who,
+                    name: who,
+                    color: "#a05080",
+                    connId: who,
+                    element: params.element,
+                    ...params.caret,
+                  },
+                });
+            return true;
           case "presence":
             for (const p of people)
               if (p.id !== who)

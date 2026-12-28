@@ -134,7 +134,7 @@ test("pasted, an image makes a note, which asks what it shows", async ({
   );
   await page.screenshot({ path: test.info().outputPath("pasted.png") });
   await undo(f);
-  await expect.poll(async () => (await notes(page))[0].imageAlt).toBe("");
+  await expect.poll(async () => (await notes(page))[0].imageAlt).toBeFalsy();
   await undo(f);
   await expect.poll(async () => (await notes(page)).length).toBe(0);
 });

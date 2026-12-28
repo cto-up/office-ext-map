@@ -102,7 +102,7 @@ test("Start folded is for everyone who opens the map, and Undo takes it back", a
   await page.screenshot({ path: test.info().outputPath("menu.png") });
   await page.keyboard.press("Escape");
   await f.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(async () => (await stored(page, "g2"))!.folded).toBe(false);
+  await expect.poll(async () => (await stored(page, "g2"))!.folded).toBeFalsy();
 });
 
 test("a presenter's remote unfolds a group it comes to, then goes through it", async ({
@@ -514,12 +514,14 @@ test.describe("three groups side by side", () => {
       );
     };
     await expect.poll(near).toBeLessThan(0.02);
-    const [tip, note] = [
-      (await bob!.locator(".pointer svg").boundingBox())!,
-      await at(bob!, "gc4"),
-    ];
-    expect(tip.x + 4).toBeGreaterThan(note.x);
-    expect(tip.x).toBeLessThan(right(note));
+    // It glides to its place.
+    await expect
+      .poll(async () => {
+        const tip = (await bob!.locator(".pointer svg").boundingBox())!;
+        const note = await at(bob!, "gc4");
+        return tip.x + 4 > note.x && tip.x < right(note);
+      })
+      .toBe(true);
     await page.mouse.up();
     await expect.poll(near).toBeLessThan(0.02);
   });

@@ -37,7 +37,7 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 | Fold a group into one box        | Double-click it, or select it, then **Fold**. The same again unfolds it. Only you see it    |
 | Select several                   | Shift and drag around them, or Shift and select each                                        |
 | See elsewhere                    | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                                  |
-| Take back your last change       | **Undo**. It never takes back somebody else's                                               |
+| Take back your last change       | **Undo**. It leaves what somebody else changed since                                        |
 | Rename a group                   | Select it, then **Rename**                                                                  |
 | Take a page off                  | **More**, then **Take off the map**. The page is not deleted                                |
 
@@ -56,6 +56,14 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | A heading              | Start the line with `## `                                                                                                                                                            |
 | Give it an icon        | Select the note, then **Icon**. Scroll the themes, or type a word: a train, a theme. The note then shows the icon and its first line; open it for the rest. **No icon** takes it off |
 | Read all of a long one | Double-click it                                                                                                                                                                      |
+
+### Write it with somebody
+
+1. Select a note that says "… is writing", then **Write**.
+   Check: you see their caret, with their name, and both your words stay.
+2. Take back what you typed: Ctrl or ⌘ and Z while you write. After Escape, **Undo** takes back all you wrote, unless somebody else wrote in it meanwhile.
+
+> Note: what you type is kept as you go. If somebody takes off the note you are writing in, **Undo** in the message puts it back.
 
 ### Put an image in it
 

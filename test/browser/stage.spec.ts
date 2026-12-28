@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { openOffice } from "./office";
+import { openOffice, rewrite } from "./office";
 import { still } from "./still";
 import { cards, docs, elements } from "./sample";
 
@@ -172,9 +172,12 @@ test("a note opens to be read, and Write changes it there", async ({
   const field = f.getByRole("textbox", { name: "Note" });
   await expect(field).toBeFocused();
   await still(f);
-  const [a, b] = [(await field.boundingBox())!, (await note.boundingBox())!];
+  const [a, b] = [
+    (await f.locator("office-text").boundingBox())!,
+    (await note.boundingBox())!,
+  ];
   expect(a.width).toBeCloseTo(b.width, 0);
-  await field.fill("They keep their price.");
+  await rewrite(page, f, "They keep their price.");
   await page.screenshot({ path: test.info().outputPath("write.png") });
   await page.keyboard.press("Escape");
   await expect(sheet(f, "Note: They keep their price.")).toBeVisible();
@@ -292,7 +295,7 @@ async function smooth(page: Page, key: string, moving: string, name: string) {
     while (style() === was)
       await new Promise((go) => requestAnimationFrame(go));
     let last = performance.now();
-    for (let same = 0, at = style(); same < 3; ) {
+    for (let same = 0, at = style(); same < 3;) {
       await new Promise((go) => requestAnimationFrame(go));
       out.push(performance.now() - last);
       last = performance.now();

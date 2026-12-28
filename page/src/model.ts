@@ -1,6 +1,6 @@
 /** What a map holds, where its things are, and how its arrows go. Plain
  * functions: nothing here knows Office or the screen. */
-import type { AppElement, AppOp } from "office-ext-sdk";
+import type { AppElement } from "office-ext-sdk";
 
 export const COLORS = [
   "yellow",
@@ -637,55 +637,4 @@ export function snap(moving: Box, others: Box[], zoom: number) {
     return best;
   };
   return { dx: pull("x", "w"), dy: pull("y", "h") };
-}
-
-// ---- Undo
-
-/** What takes ops back, given the elements before them. */
-export function inverse(
-  ops: AppOp[],
-  before: Record<string, AppElement>,
-): AppOp[] {
-  return ops
-    .map((op): AppOp => {
-      const had = before[op.id];
-      if (!had) return { op: "del", id: op.id };
-      if (op.op !== "patch")
-        return { op: "put", id: op.id, element: { ...had } };
-      return {
-        op: "patch",
-        id: op.id,
-        fields: Object.fromEntries(
-          Object.entries(op.fields).map(([k, set]) => [
-            k,
-            had[k] ?? (typeof set === "boolean" ? false : ""),
-          ]),
-        ),
-      };
-    })
-    .reverse();
-}
-
-/** The part of `back` that takes back one's own change and nobody else's:
- * what somebody changed since stays as they left it. */
-export function still(
-  back: AppOp[],
-  done: AppOp[],
-  now: Record<string, AppElement>,
-): AppOp[] {
-  const mine = new Map(done.map((op) => [op.id, op]));
-  return back.flatMap((op): AppOp[] => {
-    const did = mine.get(op.id);
-    const el = now[op.id];
-    if (op.op === "put") return !el || did?.op === "put" ? [op] : [];
-    if (!el) return [];
-    if (op.op === "del") return [op];
-    const set = did?.op === "patch" ? did.fields : {};
-    const fields = Object.fromEntries(
-      Object.entries(op.fields).filter(([k]) => el[k] === set[k]),
-    );
-    return Object.keys(fields).length
-      ? [{ op: "patch", id: op.id, fields }]
-      : [];
-  });
 }

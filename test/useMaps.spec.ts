@@ -171,7 +171,8 @@ describe("one's own changes", () => {
     expect(app.elements.b!.text).toBe("of Ben");
     await maps.redo();
     expect(app.elements.a!.x).toBe(50);
-    expect(maps.redos.value).toHaveLength(0);
+    expect(maps.canRedo.value).toBe(false);
+    expect(maps.canUndo.value).toBe(true);
   });
 
   it("jump over one that has nothing left to take back", async () => {
@@ -185,6 +186,14 @@ describe("one's own changes", () => {
     other([{ op: "del", id: "b" }]);
     await maps.undo();
     expect(app.elements.a!.x).toBe(0);
+  });
+
+  it("take back Start folded as it was: Office takes only yes or no", async () => {
+    const group = { type: "group", map: "m", x: 0, y: 0, w: 9, h: 9 };
+    const { app, maps } = open({ m: map("M"), g: { ...group, title: "" } });
+    await maps.change([{ op: "patch", id: "g", fields: { folded: true } }]);
+    await maps.undo();
+    expect(app.elements.g).toEqual({ ...group, title: "" });
   });
 
   it("take with them the arrows that lost an end", async () => {
@@ -206,7 +215,7 @@ describe("one's own changes", () => {
       await maps.change([{ op: "patch", id: "a", fields: { x: 1 } }]),
     ).toBe(false);
     expect(said).toEqual(["No answer."]);
-    expect(maps.undos.value).toHaveLength(0);
+    expect(maps.canUndo.value).toBe(false);
   });
 });
 

@@ -1,13 +1,21 @@
 /** Writing Markdown in a field: what the row of formats and the keys do. */
+import type { OfficeText } from "office-ext-sdk/parts/text";
 import { formatText, type TextFormat } from "office-ext-sdk/text";
 
 export const FORMATS: TextFormat[] = ["bold", "list", "boxes", "table", "link"];
 const KEYS: Record<string, TextFormat> = { b: "bold", k: "link" };
 
-export function format(field: HTMLTextAreaElement, what: TextFormat) {
+/** What the person writes in: a field of a dialog, or a note's. */
+type Field = HTMLTextAreaElement | OfficeText;
+
+export function format(field: Field, what: TextFormat) {
   const was = field.value;
+  const at =
+    "selection" in field
+      ? field.selection
+      : { from: field.selectionStart, to: field.selectionEnd };
   const { text, start, end } = formatText(
-    { text: was, start: field.selectionStart, end: field.selectionEnd },
+    { text: was, start: at.from, end: at.to },
     what,
   );
   let from = 0;
@@ -18,9 +26,12 @@ export function format(field: HTMLTextAreaElement, what: TextFormat) {
     was.at(-1 - same) === text.at(-1 - same)
   )
     same++;
-  field.focus();
-  field.setSelectionRange(from, was.length - same);
+  const to = was.length - same;
   const words = text.slice(from, text.length - same);
+  field.focus();
+  if ("selection" in field)
+    return field.change({ from, to, insert: words }, { from: start, to: end });
+  field.setSelectionRange(from, to);
   // As if typed: the browser's own Undo takes it back.
   document.execCommand(words ? "insertText" : "delete", false, words);
   if (field.value !== text) {
@@ -29,9 +40,10 @@ export function format(field: HTMLTextAreaElement, what: TextFormat) {
   }
   field.setSelectionRange(start, end);
 }
-export function formatKeys(e: KeyboardEvent) {
+export function formatKeys(e: KeyboardEvent, field?: OfficeText) {
   const what = KEYS[e.key.toLowerCase()];
   if (!what || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
   e.preventDefault();
-  format(e.target as HTMLTextAreaElement, what);
+  e.stopPropagation();
+  format(field ?? (e.target as HTMLTextAreaElement), what);
 }

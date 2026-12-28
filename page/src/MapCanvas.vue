@@ -16,6 +16,8 @@ import {
   useTemplateRef,
   watch,
 } from "vue";
+import type { OfficeCursors } from "office-ext-sdk/parts";
+import type { OfficeText } from "office-ext-sdk/parts/text";
 import { tickText, type TextFormat } from "office-ext-sdk/text";
 import { closeUp } from "./closeUp";
 import DialogBox from "./DialogBox.vue";
@@ -111,7 +113,7 @@ const emit = defineEmits<{
   /** A page, to be written beside the map. */
   write: [page: string];
   added: [title: string];
-  say: [sentence: string];
+  say: [sentence: string, undo?: () => void];
 }>();
 type Point = { x: number; y: number };
 
@@ -896,7 +898,7 @@ function down(e: PointerEvent) {
   settle();
   dragged = false;
   const el = e.target as Element;
-  if (el.closest("button, input, textarea, .sheet")) return;
+  if (el.closest("button, input, textarea, office-text, .sheet")) return;
   near.value = null;
   if (editing.value) finish();
   const p = spot(e);
@@ -1497,7 +1499,7 @@ function filesDropped(e: DragEvent) {
 function pasted(e: ClipboardEvent) {
   const files = [...(e.clipboardData?.files ?? [])];
   const el = e.target as Element | null;
-  const field = el?.closest?.("input, textarea");
+  const field = el?.closest?.("input, textarea, office-text");
   // Office suites put a picture beside the words they copy.
   if (
     !files.length ||
@@ -1522,7 +1524,7 @@ onBeforeUnmount(() => {
 
 function wheel(e: WheelEvent) {
   const el = e.target as Element;
-  if (el.closest("textarea")) return;
+  if (el.closest("textarea, office-text")) return;
   if (el.closest(".sheet .body") && !e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
   steer();
@@ -1583,11 +1585,29 @@ function tell(at = shownAt) {
   });
 }
 interface Seen {
+  map: string;
   x: number;
   y: number;
   move?: { ids: string[]; dx: number; dy: number };
 }
 const tells = (p: AppPresence) => p.data as Partial<Seen>;
+const cursors = useTemplateRef<OfficeCursors>("cursors");
+const offPointers = props.app.onPresence((p) => {
+  const { map, x, y } = (p.data ?? {}) as Partial<Seen>;
+  const here = map === props.map.id && Number.isFinite(x) && Number.isFinite(y);
+  cursors.value?.show(p, here ? { x: x!, y: y! } : null);
+});
+const offPeople = props.app.onPeople((all) => cursors.value?.keep(all));
+/** Who writes in what, drawn on a note that is not open here. */
+const writers = shallowRef(props.app.editing);
+const offEditing = props.app.onEditing(
+  () => (writers.value = props.app.editing),
+);
+onBeforeUnmount(() => {
+  offPointers();
+  offPeople();
+  offEditing();
+});
 /** How far each thing is from its place: my own move first, then theirs. */
 const shifts = computed(() => {
   const by = new Map<string, { dx: number; dy: number }>();
@@ -1665,23 +1685,14 @@ function drawnAt(t: Thing) {
   };
 }
 const nowAt = (t: Thing): Box => boxes.value.get(t.id) ?? boxOf(t);
-const pointers = computed(() =>
-  props.others.flatMap((p) => {
-    const { x, y } = tells(p);
-    if (typeof x !== "number" || typeof y !== "number") return [];
-    const { tx, ty, zoom } = view.value;
-    const at = roomFor({ ...close.value.to({ x, y }), w: 0, h: 0 }, acts.value);
-    return [
-      {
-        id: p.connId,
-        name: p.name,
-        color: p.color,
-        x: at.x * zoom + tx,
-        y: at.y * zoom + ty,
-      },
-    ];
-  }),
-);
+/** Where a place of the map is on this screen. */
+function onScreen(place: { x: number; y: number }) {
+  const { tx, ty, zoom } = view.value;
+  const at = roomFor({ ...close.value.to(place), w: 0, h: 0 }, acts.value);
+  return { x: at.x * zoom + tx, y: at.y * zoom + ty };
+}
+onMounted(() => (cursors.value!.toScreen = onScreen));
+watch([view, close, acts], () => cursors.value?.redraw(), { flush: "post" });
 
 // ---- Arrows
 
@@ -1815,49 +1826,91 @@ const dropArrow = (id: string) => {
 // ---- Writing in a note, or a group's name
 
 const editing = ref("");
-const text = ref("");
-const editor = useTemplateRef<HTMLTextAreaElement | HTMLInputElement>("editor");
+const editor = useTemplateRef<OfficeText>("editor");
 const edited = computed(
   () => byId.value.get(editing.value) as NoteEl | GroupEl | undefined,
 );
 const limit = computed(() =>
   edited.value?.type === "note" ? LIMIT.note : LIMIT.name,
 );
+/** The element as it was last here: for who writes in one that goes. */
+let written: Thing | undefined;
+watch(edited, (t) => t && (written = t), { flush: "sync" });
 async function edit(id: string) {
   const t = byId.value.get(id);
   if (!canEdit.value || !t || (t.type !== "note" && t.type !== "group")) return;
+  if (editing.value) finish();
+  if (editing.value) return;
   editing.value = id;
-  text.value = t.type === "note" ? t.text : t.title;
   show(t);
   await nextTick();
-  editor.value?.focus();
-  props.app.setUnsaved(true);
+  const field = editor.value;
+  if (!field) return;
+  field.join(props.app, { id, field: t.type === "note" ? "text" : "title" });
+  field.select(field.value.length, field.value.length);
+  field.focus();
 }
 const write = (t: Thing) =>
   t.type === "page" ? emit("write", t.ref) : void edit(t.id);
+/** What is typed is kept as it goes, unless it is too long. */
+function typed() {
+  const text = editor.value?.value ?? "";
+  props.app.setUnsaved(chars(text) > limit.value);
+}
 /** Too long, it stays open with all that was typed. */
 function finish(back = false) {
   const t = edited.value;
-  if (!t) return leave();
-  if (chars(text.value) > limit.value) return;
-  const was = t.type === "note" ? t.text : t.title;
-  const now = t.type === "note" ? text.value.trimEnd() : text.value.trim();
-  if (now !== was)
-    void patch(t.id, t.type === "note" ? { text: now } : { title: now });
+  const field = editor.value;
+  if (!t || !field) return leave();
+  const text = field.value;
+  if (chars(text) > limit.value) return;
+  const end = text.trimEnd().length;
+  // Somebody else may be about to write after that space.
+  if (end < text.length && !writers.value.has(t.id))
+    field.change({ from: end, to: text.length, insert: "" });
   leave();
   if (back) focusOn(t.id);
 }
-/** Going to the bar beside it is not leaving it. */
+/** Going to the bar beside it is not leaving it, nor to another window: that
+ * is known once the focus went there. */
 function blurred(e: FocusEvent) {
-  if (!(e.relatedTarget as Element | null)?.closest(".bar")) finish();
+  const id = editing.value;
+  if ((e.relatedTarget as Element | null)?.closest(".bar")) return;
+  setTimeout(() => {
+    if (document.hasFocus() && editing.value === id && !writingNow()) finish();
+  });
 }
+const writingNow = () => document.activeElement === editor.value;
 function look(id: string, fields: Look) {
   void patch(id, { ...fields });
   if (editing.value) void nextTick(() => editor.value?.focus());
 }
 const formatNote = (what: TextFormat) =>
-  format(editor.value as HTMLTextAreaElement, what);
+  editor.value && format(editor.value, what);
+function writingKeys(e: KeyboardEvent) {
+  if (edited.value?.type === "note") formatKeys(e, editor.value!);
+  else if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    e.stopPropagation();
+    finish(true);
+  }
+}
+/** Somebody took off what this person writes in: they can have it back. */
+function lost() {
+  const was = written;
+  leave();
+  if (was)
+    emit("say", props.w.lost(props.w.kinds[was.type]), () => {
+      void props.maps.change([put(was)]);
+    });
+}
+/** The field says it while it is open. */
+function notTaken(e: Event) {
+  if (!(e.target as Element).isConnected)
+    emit("say", (e as CustomEvent).detail.why.message || props.w.failed);
+}
 function leave() {
+  editor.value?.leave();
   editing.value = "";
   props.app.setUnsaved(false);
 }
@@ -1915,7 +1968,7 @@ function onStage(e: KeyboardEvent): boolean {
 }
 function key(e: KeyboardEvent) {
   const el = e.target as HTMLElement;
-  if (el.closest("input, textarea")) return;
+  if (el.closest("input, textarea, office-text")) return;
   const cmd = e.metaKey || e.ctrlKey;
   if (!cmd && !e.altKey && onStage(e)) return e.preventDefault();
   if (el.closest(".sheet") && !cmd) return;
@@ -2189,6 +2242,7 @@ defineExpose({
         :selected="selected.has(t.id)"
         :target="!!from && over === t.id && from !== t.id"
         :editing="editing === t.id"
+        :writers="writers.get(t.id)"
         :can-edit="canEdit"
         :open="openId === t.id"
         :told="path.length > 1 && told.has(t.id)"
@@ -2280,6 +2334,7 @@ defineExpose({
         :selected="selected.has(t.id)"
         :target="!!from && over === t.id && from !== t.id"
         :editing="editing === t.id"
+        :writers="writers.get(t.id)"
         :can-edit="canEdit"
         :open="openId === t.id"
         :told="path.length > 1 && told.has(t.id)"
@@ -2333,16 +2388,7 @@ defineExpose({
       />
     </div>
 
-    <div
-      v-for="p in pointers"
-      :key="p.id"
-      class="pointer"
-      :style="{ transform: `translate(${p.x}px, ${p.y}px)` }"
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 16 16"><path d="M2 2l4.500 12 2-5 5-2z" /></svg>
-      <span :style="{ borderColor: p.color }">{{ p.name }}</span>
-    </div>
+    <office-cursors ref="cursors" />
 
     <template v-if="dots">
       <span
@@ -2408,45 +2454,21 @@ defineExpose({
       :class="[edited.type, { large: edited.id === openId }]"
       :style="editBox"
     >
-      <textarea
-        v-if="edited.type === 'note'"
+      <office-text
         ref="editor"
-        v-model="text"
-        :class="`c-${edited.color}`"
-        :aria-label="w.note"
-        :aria-invalid="chars(text) > limit || undefined"
-        aria-describedby="writing-size"
-        :placeholder="w.noteEmpty"
-        dir="auto"
+        plain
+        :class="edited.type === 'note' && `c-${edited.color}`"
+        :multiline="edited.type === 'note' || null"
+        :label="edited.type === 'note' ? w.note : w.groupName"
+        :placeholder="edited.type === 'note' ? w.noteEmpty : w.groupName"
+        :max="limit"
         @blur="blurred"
-        @keydown="formatKeys"
+        @change="typed"
+        @gone="lost"
+        @refused="notTaken"
+        @keydown.capture="writingKeys"
         @keydown.esc.stop="finish(true)"
       />
-      <input
-        v-else
-        ref="editor"
-        v-model="text"
-        type="text"
-        :aria-label="w.groupName"
-        :aria-invalid="chars(text) > limit || undefined"
-        aria-describedby="writing-size"
-        :placeholder="w.groupName"
-        dir="auto"
-        @blur="finish()"
-        @keydown.esc.stop="finish(true)"
-        @keydown.enter="finish(true)"
-      />
-      <p
-        id="writing-size"
-        class="over"
-        :role="chars(text) > limit ? 'alert' : undefined"
-      >
-        <template v-if="chars(text) > limit">{{
-          edited.type === "note"
-            ? w.tooMany.note(chars(text))
-            : w.tooMany.name(chars(text))
-        }}</template>
-      </p>
     </div>
 
     <div v-if="!things.length" class="empty">
@@ -2647,13 +2669,13 @@ defineExpose({
         class="square"
         :aria-label="w.tools.undo"
         :title="w.tools.undo"
-        :disabled="!maps.undos.value.length"
+        :disabled="!maps.canUndo.value"
         @click="maps.undo()"
       >
         <Icon name="undo" />
       </button>
       <button
-        v-if="maps.redos.value.length"
+        v-if="maps.canRedo.value"
         type="button"
         class="square"
         :aria-label="w.tools.redo"

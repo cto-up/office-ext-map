@@ -4,11 +4,9 @@ import type { Draft } from "./canvasFile";
 import type { Words } from "./i18n";
 import {
   chars,
-  inverse,
   LIMIT,
   newId,
   sorted,
-  still,
   timeOf,
   type ArrowEl,
   type El,
@@ -17,10 +15,6 @@ import {
 } from "./model";
 
 export type Say = (sentence: string, undo?: () => void) => void;
-interface Step {
-  back: AppOp[];
-  done: AppOp[];
-}
 
 /** What Office takes in one post, and how many posts in ten seconds, a few
  * kept for the person who goes on working. */
@@ -41,10 +35,14 @@ export const put = ({ id, ...element }: El): AppOp => ({
 export function useMaps(app: OfficeApp, w: Words, say: Say) {
   const { locale } = app.context;
   const state = shallowRef(sorted(app.elements, locale));
-  const undos = shallowRef<Step[]>([]);
-  const redos = shallowRef<Step[]>([]);
+  const canUndo = ref(app.canUndo);
+  const canRedo = ref(app.canRedo);
   const busy = ref(false);
-  const read = () => (state.value = sorted(app.elements, locale));
+  const read = () => {
+    state.value = sorted(app.elements, locale);
+    canUndo.value = app.canUndo;
+    canRedo.value = app.canRedo;
+  };
   const stop = app.onChange(read);
 
   const maps = computed(() => state.value.maps);
@@ -69,7 +67,7 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     for (const op of ops)
       if (op.op === "put") after[op.id] = op.element;
       else if (op.op === "del") delete after[op.id];
-      else if (after[op.id])
+      else if (op.op === "patch" && after[op.id])
         after[op.id] = { ...after[op.id]!, ...op.fields } as AppElement;
     const now = Object.values(after);
     const before = Object.values(app.elements);
@@ -135,10 +133,13 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
       await Promise.all(posts);
       return true;
     } catch (e) {
-      say((e as Error).message || w.failed);
-      return false;
+      return failed(e);
     }
   }
+  const failed = (e: unknown) => {
+    say((e as Error).message || w.failed);
+    return false;
+  };
 
   /** The arrows of a map that lost an end to somebody else's change. */
   const loose = (map: string): AppOp[] => {
@@ -157,10 +158,6 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
       say(why);
       return false;
     }
-    const back = inverse(ops, app.elements);
-    const step = { back, done: ops };
-    undos.value = [...undos.value, step].slice(-100);
-    redos.value = [];
     const map = ops
       .map((op) =>
         op.op === "put" ? op.element.map : app.elements[op.id]?.map,
@@ -168,29 +165,14 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
       .find(Boolean) as string | undefined;
     const known = new Set(ops.map((op) => op.id));
     const tidy = map ? loose(map).filter((op) => !known.has(op.id)) : [];
-    if (await send([...ops, ...tidy])) return true;
-    undos.value = undos.value.filter((s) => s !== step);
-    return false;
+    const done = app.change(ops).then(() => true, failed);
+    if (tidy.length) void send(tidy);
+    return done;
   }
 
-  async function step(from: typeof undos, to: typeof undos) {
-    const last = from.value.at(-1);
-    if (!last) return;
-    from.value = from.value.slice(0, -1);
-    const ops = still(last.back, last.done, app.elements);
-    if (!ops.length) return step(from, to);
-    const why = refusal(ops);
-    if (why) return say(why);
-    to.value = [...to.value, { back: inverse(ops, app.elements), done: ops }];
-    await send(ops);
-  }
-  const undo = () => step(undos, redos);
-  const redo = () => step(redos, undos);
-  /** Undo is of the map one looks at. */
-  function forget() {
-    undos.value = [];
-    redos.value = [];
-  }
+  /** Undo and Redo leave what somebody changed since. */
+  const undo = () => app.undo().catch(failed);
+  const redo = () => app.redo().catch(failed);
 
   const nextOrder = () => Math.max(0, ...maps.value.map((m) => m.order)) + 1;
 
@@ -283,9 +265,9 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     change,
     undo,
     redo,
-    forget,
-    undos,
-    redos,
+    forget: () => app.forget(),
+    canUndo,
+    canRedo,
     make,
     bring,
     rename,

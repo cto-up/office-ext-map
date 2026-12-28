@@ -3,8 +3,6 @@ import {
   foldedBox,
   groupsOf,
   hiddenIn,
-  inverse,
-  still,
   upFrom,
   type Thing,
 } from "../page/src/model";
@@ -46,15 +44,6 @@ describe("what is in a folded group", () => {
     });
     expect(foldedBox({ x: 5, y: 5, w: 120, h: 100 }).w).toBe(120);
   });
-  it("Undo of Start folded says no, as Office takes only yes or no", () => {
-    const now = { g: { type: "group" } };
-    const ops = [{ op: "patch" as const, id: "g", fields: { folded: true } }];
-    const back = inverse(ops, now);
-    expect(back).toEqual([{ op: "patch", id: "g", fields: { folded: false } }]);
-    expect(still(back, ops, { g: { type: "group", folded: true } })).toEqual(
-      back,
-    );
-  });
 });
 
 describe("the way of a story", () => {
@@ -67,7 +56,7 @@ describe("the way of a story", () => {
     const folds = new Set(folded);
     const told = new Set([start]);
     const way = [start];
-    for (let at: string | undefined = start; way.length < 9; ) {
+    for (let at: string | undefined = start; way.length < 9;) {
       at = nextOf(at, {
         order,
         inside,

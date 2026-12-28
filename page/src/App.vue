@@ -149,23 +149,6 @@ const near = computed(() =>
       map.value && (p.data as { map?: string } | null)?.map === map.value.id,
   ),
 );
-const faces = computed(() => [
-  ...new Map(
-    near.value.map((p) => [
-      p.userId,
-      {
-        ...p,
-        letters: p.name
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((n) => [...n][0] ?? "")
-          .join("")
-          .toUpperCase(),
-      },
-    ]),
-  ).values(),
-]);
-
 onBeforeUnmount(() => {
   phone.removeEventListener("change", turned);
   stopPlace();
@@ -534,20 +517,7 @@ async function save() {
             <Icon :name="v" />{{ w[v] }}
           </button>
         </nav>
-        <ul v-if="faces.length" class="faces" :aria-label="w.people">
-          <li
-            v-for="p in faces.slice(0, 5)"
-            :key="p.userId"
-            class="face"
-            :title="p.name"
-            :style="{ borderColor: p.color }"
-          >
-            <span aria-hidden="true">{{ p.letters }}</span><span class="sr">{{
-              p.name
-            }}</span>
-          </li>
-          <li v-if="faces.length > 5" class="face">+{{ faces.length - 5 }}</li>
-        </ul>
+        <office-people v-if="near.length" :people="near" />
         <DropDown
           v-if="app.canEdit && !narrow"
           class="main"

@@ -15,12 +15,10 @@ import {
   groupsOf,
   inReadingOrder,
   COLORS,
-  inverse,
   NOTE_ICONS,
   newId,
   snap,
   sorted,
-  still,
   timeOf,
   toMap,
   unionOf,
@@ -199,55 +197,6 @@ describe("arrows and the view", () => {
   it("lines up with what is near, and only then", () => {
     expect(snap(at(4, 200), [at(0, 0)], 1)).toEqual({ dx: -4, dy: 0 });
     expect(snap(at(30, 200), [at(1000, 0)], 1)).toEqual({ dx: 0, dy: 0 });
-  });
-});
-
-describe("undo", () => {
-  const start = (): Record<string, AppElement> => ({
-    a: { type: "note", x: 0, y: 0, text: "one" },
-    b: { type: "note", x: 5, y: 5, text: "two" },
-  });
-  const run = (all: Record<string, AppElement>, ops: AppOp[]) => {
-    applyOps(all, ops);
-    return all;
-  };
-
-  it.each<[string, AppOp[]]>([
-    ["a new thing", [{ op: "put", id: "c", element: { type: "note", x: 1 } }]],
-    ["a move", [{ op: "patch", id: "a", fields: { x: 9, y: 9 } }]],
-    [
-      "what was taken off",
-      [
-        { op: "del", id: "a" },
-        { op: "del", id: "b" },
-      ],
-    ],
-  ])("takes back %s", (_, ops) => {
-    const all = start();
-    const back = inverse(ops, all);
-    run(all, ops);
-    run(all, still(back, ops, all));
-    expect(all).toEqual(start());
-  });
-
-  it("leaves what somebody else changed since", () => {
-    const all = start();
-    const mine: AppOp[] = [
-      { op: "patch", id: "a", fields: { x: 9, text: "mine" } },
-    ];
-    const back = inverse(mine, all);
-    run(all, mine);
-    run(all, [{ op: "patch", id: "a", fields: { x: 50 } }]);
-    run(all, still(back, mine, all));
-    expect(all.a).toMatchObject({ x: 50, text: "one" });
-  });
-
-  it("does nothing on a thing that somebody took off", () => {
-    const all = start();
-    const mine: AppOp[] = [{ op: "patch", id: "a", fields: { x: 9 } }];
-    const back = inverse(mine, all);
-    run(all, [...mine, { op: "del", id: "a" }]);
-    expect(still(back, mine, all)).toEqual([]);
   });
 });
 
