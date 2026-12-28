@@ -97,6 +97,7 @@ export async function openOffice(
   people: Person[],
   {
     dark = false,
+    canEdit = true,
     elements = {} as Record<string, AppElement>,
     docs = [] as Doc[],
     cards = [] as Partial<AppCard>[],
@@ -127,6 +128,7 @@ export async function openOffice(
       docs,
       cards,
       truncated,
+      canEdit,
       needs,
       permissions,
     }) => {
@@ -180,7 +182,7 @@ export async function openOffice(
             return {
               elements: structuredClone(elements),
               version,
-              canEdit: true,
+              canEdit,
               me: { userId: who, name: who, color: "#123456" },
               locale: p.locale ?? "en-GB",
               surface: "full_page",
@@ -336,6 +338,7 @@ export async function openOffice(
         ...c,
       })),
       truncated,
+      canEdit,
       needs: NEEDS,
       permissions: extension.apps[0]!.permissions,
       bundle,

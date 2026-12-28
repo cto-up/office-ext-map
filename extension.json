@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -308,6 +308,10 @@
               "description": "As people read it; may be empty.",
               "type": "string",
               "maxLength": 80
+            },
+            "folded": {
+              "description": "Whether it is one small box when the map is opened, with what is in it out of sight. Left out: no.",
+              "type": "boolean"
             }
           }
         },

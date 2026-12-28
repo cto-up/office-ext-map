@@ -21,25 +21,26 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 
 ## Connect and arrange
 
-| To                         | Do this                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------ |
-| Move                       | Drag it. On a phone, touch it first, then drag                                       |
-| Link two things            | Point at one, and drag from one of its dots to the other. On a phone, touch it first |
-| Add something linked       | Drag from a dot to an empty place, or select the dot, and choose what to add         |
-| Name a link                | Select it twice, and write                                                           |
-| Reverse or delete a link   | Point at it, and select the button. On a phone, touch it first                       |
-| Lead a link elsewhere      | Select it, and drag one of its ends to another thing                                 |
-| Write a note               | Select the note, then a place. Escape ends it. Later: select it, then **Write**      |
-| Change a note's colour     | Select the note, open it or write it, then select a colour                           |
-| Put a note behind things   | Make it larger, by its corner: links, pages and cards stay above it                  |
-| Draw a group               | Select things with Shift, then **Add a group**. What is in a group moves with it     |
-| Select several             | Shift and drag around them, or Shift and select each                                 |
-| See elsewhere              | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                           |
-| Take back your last change | **Undo**. It never takes back somebody else's                                        |
-| Rename a group             | Select it, then **Rename**                                                           |
-| Take a page off            | **More**, then **Take off the map**. The page is not deleted                         |
+| To                         | Do this                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| Move                       | Drag it. On a phone, touch it first, then drag                                           |
+| Link two things            | Point at one, and drag from one of its dots to the other. On a phone, touch it first     |
+| Add something linked       | Drag from a dot to an empty place, or select the dot, and choose what to add             |
+| Name a link                | Select it twice, and write                                                               |
+| Reverse or delete a link   | Point at it, and select the button. On a phone, touch it first                           |
+| Lead a link elsewhere      | Select it, and drag one of its ends to another thing                                     |
+| Write a note               | Select the note, then a place. Escape ends it. Later: select it, then **Write**          |
+| Change a note's colour     | Select the note, open it or write it, then select a colour                               |
+| Put a note behind things   | Make it larger, by its corner: links, pages and cards stay above it                      |
+| Draw a group               | Select things with Shift, then **Add a group**. What is in a group moves with it         |
+| Fold a group into one box  | Double-click it, or select it, then **Fold**. The same again unfolds it. Only you see it |
+| Select several             | Shift and drag around them, or Shift and select each                                     |
+| See elsewhere              | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                               |
+| Take back your last change | **Undo**. It never takes back somebody else's                                            |
+| Rename a group             | Select it, then **Rename**                                                               |
+| Take a page off            | **More**, then **Take off the map**. The page is not deleted                             |
 
-By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it in the middle, Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
+By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it in the middle (a group folds or unfolds), Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
 
 **Outline** has the same map as a list, by group. A phone starts with it.
 
@@ -75,16 +76,20 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 4. To end, press Escape, then select **Show the whole map**.
    Check: the map shows the way of your story.
 
-| To                               | Do this                                                                |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote                     |
-| Show a group whole               | Double-click it. Again, for the whole map                              |
-| Read an open page to its end     | Scroll, or Page down                                                   |
-| Follow a link in it              | Select it: a page of the map opens there, another in Office            |
-| Change the page                  | **Write**, or E: it opens beside the map. Close it to see the new text |
-| Forget the way of the story      | Escape, with nothing open                                              |
+| To                               | Do this                                                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote                                                                                 |
+| Keep a part for later            | Before: select its group, **More**, then **Start folded**. It is folded for everyone who opens the map. **Start unfolded** ends it |
+| Show what is in a folded group   | Double-click it. Again, to fold it and go back                                                                                     |
+| Show a group whole               | Select it, then **Show it whole**                                                                                                  |
+| Read an open page to its end     | Scroll, or Page down                                                                                                               |
+| Follow a link in it              | Select it: a page of the map opens there, another in Office                                                                        |
+| Change the page                  | **Write**, or E: it opens beside the map. Close it to see the new text                                                             |
+| Forget the way of the story      | Escape, with nothing open                                                                                                          |
 
-> Note: a picture, a chart or a list of cards in a page says "shown in Office": open the page there to see it.
+> Note: the right arrow key unfolds a group it comes to, then goes through all that is in it before what comes after.
+> A folded group keeps its place: the rest of the map does not move. Put something in that place, and it unfolds.
+> A picture, a chart or a list of cards in a page says "shown in Office": open the page there to see it.
 > Only you see what you open. Share your screen to present it.
 
 ## Find related pages

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { openOffice } from "./office";
+import { still } from "./still";
 import { cards, docs, elements } from "./sample";
 
 const all = () => ({ docs: docs(), cards: cards(), elements: elements() });
@@ -24,32 +25,6 @@ async function open(page: Page, more = {}, path = "m1", locale = "en-GB") {
   await expect(ana!.locator(".thing").first()).toBeVisible();
   return ana!;
 }
-/** Until nothing moves any more. */
-const still = (f: FrameLocator) =>
-  expect
-    .poll(async () => {
-      const at = () =>
-        f
-          .locator(".layer")
-          .evaluate(
-            (l) =>
-              l.getAttribute("style")! +
-              [...l.querySelectorAll(".thing, .sheet")]
-                .map((x) => x.getAttribute("style"))
-                .join(),
-          );
-      const before = await at();
-      await f
-        .locator(".layer")
-        .evaluate(
-          () =>
-            new Promise((r) =>
-              requestAnimationFrame(() => requestAnimationFrame(r)),
-            ),
-        );
-      return before === (await at());
-    })
-    .toBe(true);
 const box = async (f: FrameLocator, name: string) =>
   (await thing(f, name).boundingBox())!;
 
@@ -167,12 +142,13 @@ test("a story is told along the arrows, by keys, by a presenter's remote and by 
   await expect(f.locator(".told")).toHaveCount(0);
 });
 
-test("a group is a chapter, and an empty place shows the whole map", async ({
+test("a group is shown whole, and an empty place shows the whole map", async ({
   page,
 }) => {
   const f = await open(page);
   const whole = await box(f, "Group: What we decided");
-  await f.getByText("What we decided", { exact: true }).dblclick();
+  await f.getByText("What we decided", { exact: true }).click();
+  await f.getByRole("button", { name: "Show it whole" }).click();
   await still(f);
   const g = await box(f, "Group: What we decided");
   expect(g.width).toBeGreaterThan(whole.width * 1.2);
@@ -276,19 +252,13 @@ test("in French, in the dark, and on a phone", async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath("phone.png") });
 });
 
-test("on a full map, it opens and travels smoothly on a slow computer", async ({
-  page,
-  browserName,
-}) => {
-  if (browserName === "chromium") {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  }
-  const full: Record<string, any> = {
+/** 300 notes, and 500 arrows between them. */
+const full = () => {
+  const all: Record<string, any> = {
     m1: { type: "map", name: "Full", order: 1 },
   };
   for (let i = 0; i < 300; i++)
-    full[`p${i}`] = {
+    all[`p${i}`] = {
       type: "note",
       map: "m1",
       text: `Note ${i}`,
@@ -299,44 +269,79 @@ test("on a full map, it opens and travels smoothly on a slow computer", async ({
       h: 120,
     };
   for (let i = 0; i < 500; i++)
-    full[`a${i}`] = {
+    all[`a${i}`] = {
       type: "arrow",
       map: "m1",
       from: `p${i % 300}`,
       to: `p${(i * 7 + 1) % 300}`,
       label: "",
     };
-  const f = await open(page, { elements: full });
-  const frame = page.frames()[1]!;
-  for (const [name, key] of [
-    ["opening", "Enter"],
-    ["travelling", "ArrowRight"],
-  ] as const) {
-    if (key === "Enter") {
-      await f.locator('[data-id="p150"]').focus();
-      await page.keyboard.press("Enter");
+  return all;
+};
+async function slow(page: Page, browserName: string) {
+  if (browserName !== "chromium") return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+}
+/** The frames of what a key starts, until this is still again. */
+async function smooth(page: Page, key: string, moving: string, name: string) {
+  const times = page.frames()[1]!.evaluate(async (moving) => {
+    const out: number[] = [];
+    const style = () => document.querySelector(moving)!.getAttribute("style");
+    const was = style();
+    while (style() === was)
+      await new Promise((go) => requestAnimationFrame(go));
+    let last = performance.now();
+    for (let same = 0, at = style(); same < 3; ) {
+      await new Promise((go) => requestAnimationFrame(go));
+      out.push(performance.now() - last);
+      last = performance.now();
+      const now = style();
+      same = now === at ? same + 1 : 0;
+      at = now;
     }
-    const times = frame.evaluate(async () => {
-      const out: number[] = [];
-      const layer = document.querySelector(".layer")!;
-      const was = layer.getAttribute("style");
-      while (layer.getAttribute("style") === was)
-        await new Promise((go) => requestAnimationFrame(go));
-      let last = performance.now();
-      for (let same = 0, at = ""; same < 3; ) {
-        await new Promise((go) => requestAnimationFrame(go));
-        out.push(performance.now() - last);
-        last = performance.now();
-        const now = layer.getAttribute("style")!;
-        same = now === at ? same + 1 : 0;
-        at = now;
-      }
-      return out.sort((a, b) => a - b);
-    });
-    await page.keyboard.press(key);
-    const all = await times;
-    const middle = all[Math.floor(all.length / 2)]!;
-    console.log(browserName, name, "ms a frame", middle, "worst", all.at(-1));
-    expect(middle).toBeLessThan(50);
-  }
+    return out.sort((a, b) => a - b);
+  }, moving);
+  await page.keyboard.press(key);
+  const all = await times;
+  const middle = all[Math.floor(all.length / 2)]!;
+  console.log(name, "ms a frame", middle, "worst", all.at(-1));
+  expect(middle).toBeLessThan(50);
+}
+
+test("on a full map, it opens and travels smoothly on a slow computer", async ({
+  page,
+  browserName,
+}) => {
+  await slow(page, browserName);
+  const f = await open(page, { elements: full() });
+  await f.locator('[data-id="p150"]').focus();
+  await page.keyboard.press("Enter");
+  await smooth(page, "Enter", ".layer", `${browserName} opening`);
+  await smooth(page, "ArrowRight", ".layer", `${browserName} travelling`);
+});
+
+test("all of a full map folds into one box and out of it smoothly on a slow computer", async ({
+  page,
+  browserName,
+}) => {
+  await slow(page, browserName);
+  const all = full();
+  delete all.p299;
+  all.g = {
+    type: "group",
+    map: "m1",
+    title: "All",
+    x: -60,
+    y: -60,
+    w: 5500,
+    h: 2800,
+  };
+  const f = await open(page, { elements: all });
+  await f.locator('[data-id="g"]').focus();
+  await page.keyboard.press("Enter");
+  await smooth(page, "Enter", ".group", `${browserName} folding`);
+  await expect(f.locator(".thing")).toHaveCount(1);
+  await smooth(page, "Enter", ".group", `${browserName} unfolding`);
+  await expect(f.locator('[data-id="p150"]')).toBeVisible();
 });

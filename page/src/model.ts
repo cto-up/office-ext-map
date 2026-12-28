@@ -74,6 +74,8 @@ export interface GroupEl extends Placed {
   type: "group";
   h: number;
   title: string;
+  /** How it is when the map is opened. */
+  folded?: boolean;
 }
 export interface ArrowEl {
   id: string;
@@ -175,6 +177,46 @@ export function groupsOf(things: Thing[]): Map<string, string> {
   return inside;
 }
 
+/** The groups a thing is in, from the smallest. */
+export function upFrom(
+  inside: ReadonlyMap<string, string>,
+  id: string,
+): string[] {
+  const out: string[] = [];
+  for (let g = inside.get(id); g; g = inside.get(g)) out.push(g);
+  return out;
+}
+
+/** What is out of sight, and the largest folded group that it is in. */
+export function hiddenIn(
+  inside: ReadonlyMap<string, string>,
+  folded: ReadonlySet<string>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!folded.size) return out;
+  for (const id of inside.keys()) {
+    const g = upFrom(inside, id)
+      .filter((g) => folded.has(g))
+      .at(-1);
+    if (g) out.set(id, g);
+  }
+  return out;
+}
+
+const FOLDED = { w: 240, h: 96 };
+/** A folded group, in the middle of its place. */
+export function foldedBox(b: Box): Box {
+  const [w, h] = [Math.min(FOLDED.w, b.w), Math.min(FOLDED.h, b.h)];
+  return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h };
+}
+/** On the way from one box to another. */
+export const between = (a: Box, b: Box, p: number): Box => ({
+  x: a.x + (b.x - a.x) * p,
+  y: a.y + (b.y - a.y) * p,
+  w: a.w + (b.w - a.w) * p,
+  h: a.h + (b.h - a.h) * p,
+});
+
 /** ids, and all that is in those that are groups: what moves with them. */
 export function withInside(
   ids: Iterable<string>,
@@ -183,8 +225,7 @@ export function withInside(
   const inside = groupsOf(things);
   const out = new Set(ids);
   for (const t of things)
-    for (let g = inside.get(t.id); g; g = inside.get(g))
-      if (out.has(g)) out.add(t.id);
+    if (upFrom(inside, t.id).some((g) => out.has(g))) out.add(t.id);
   return out;
 }
 
@@ -416,7 +457,10 @@ export function inverse(
         op: "patch",
         id: op.id,
         fields: Object.fromEntries(
-          Object.keys(op.fields).map((k) => [k, had[k] ?? ""]),
+          Object.entries(op.fields).map(([k, set]) => [
+            k,
+            had[k] ?? (typeof set === "boolean" ? false : ""),
+          ]),
         ),
       };
     })

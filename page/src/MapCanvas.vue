@@ -20,14 +20,17 @@ import type { Words } from "./i18n";
 import {
   around,
   beyond,
+  between,
   boxOf,
   chars,
   clamp,
   facing,
   fit,
+  foldedBox,
   freeSpot,
   GROUP,
   groupsOf,
+  hiddenIn,
   holds,
   inReadingOrder,
   LIMIT,
@@ -40,6 +43,7 @@ import {
   snap,
   toMap,
   unionOf,
+  upFrom,
   wayOf,
   withInside,
   zoomAt,
@@ -63,6 +67,7 @@ import {
   viewOn,
   type Opening,
 } from "./stage";
+import { nextOf } from "./story";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { put, type Maps } from "./useMaps";
@@ -100,7 +105,7 @@ const here = computed(() => props.maps.of(props.map.id));
 const things = computed(() => here.value.things);
 const byId = computed(() => new Map(things.value.map((t) => [t.id, t])));
 /** Groups lie under all the rest, the largest at the bottom. */
-const drawn = computed(() => {
+const ordered = computed(() => {
   const groups = things.value
     .filter((t) => t.type === "group")
     .sort((a, b) => b.w * b.h - a.w * a.h);
@@ -109,6 +114,107 @@ const drawn = computed(() => {
     ...inReadingOrder(things.value.filter((t) => t.type !== "group")),
   ];
 });
+const drawn = computed(() =>
+  ordered.value.filter((t) => !hidden.value.has(t.id)),
+);
+
+// ---- Folded groups: one box each, with what is in it out of sight
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** Draws each step of a move, from 0 to 1; `next` is 0 after the last. */
+function animate(
+  ms: number,
+  draw: (t: number) => void,
+  next: (frame: number) => void,
+) {
+  const began = performance.now();
+  const step = (now: number) => {
+    const t = ms && !calm.matches ? clamp((now - began) / ms, 0, 1) : 1;
+    draw(t);
+    next(t < 1 ? requestAnimationFrame(step) : 0);
+  };
+  step(began);
+}
+
+const inside = computed(() => groupsOf(things.value));
+/** The groups this person has folded, or that started so. */
+const folds = shallowRef<ReadonlySet<string>>(new Set());
+/** How far each is folded: from 0, left out, to 1. */
+const tuck = shallowRef<ReadonlyMap<string, number>>(new Map());
+let folding = 0;
+function foldTo(next: ReadonlySet<string>, ms = 480) {
+  folds.value = next;
+  const was = tuck.value;
+  const goals = [...new Set([...was.keys(), ...next])].map((id) => ({
+    id,
+    from: was.get(id) ?? 0,
+    to: next.has(id) ? 1 : 0,
+  }));
+  if (goals.every((g) => g.from === g.to)) return;
+  cancelAnimationFrame(folding);
+  animate(
+    ms,
+    (t) =>
+      (tuck.value = new Map(
+        goals.flatMap(({ id, from, to }): [string, number][] => {
+          const p = from + (to - from) * ease(t);
+          return p ? [[id, p]] : [];
+        }),
+      )),
+    (frame) => (folding = frame),
+  );
+}
+onBeforeUnmount(() => cancelAnimationFrame(folding));
+/** Unfolds what these are hidden in, and these. */
+function unfold(...ids: string[]) {
+  const all = new Set(ids.flatMap((id) => [id, ...upFrom(inside.value, id)]));
+  const left = [...folds.value].filter((id) => !all.has(id));
+  if (left.length < folds.value.size) foldTo(new Set(left));
+}
+const closed = computed(() =>
+  [...folds.value].filter((id) => tuck.value.get(id) === 1).join("\n"),
+);
+const hidden = computed(() =>
+  hiddenIn(inside.value, new Set(closed.value.split("\n").filter(Boolean))),
+);
+const seenAs = (id: string) => hidden.value.get(id) ?? id;
+const counts = computed(() => {
+  const by = new Map<string, number>();
+  for (const t of things.value)
+    if (t.type !== "group")
+      for (const g of upFrom(inside.value, t.id))
+        by.set(g, (by.get(g) ?? 0) + 1);
+  return by;
+});
+let begun = false;
+watch(
+  things,
+  (now, before) => {
+    if (!now.length) return;
+    if (!begun) {
+      begun = true;
+      const start = now.filter((t) => t.type === "group" && t.folded);
+      const sought = upFrom(inside.value, props.at);
+      return foldTo(
+        new Set(start.map((t) => t.id).filter((id) => !sought.includes(id))),
+        0,
+      );
+    }
+    if (!folds.value.size) return;
+    // What was just put in the place of a folded group is not lost in it.
+    const was = hiddenIn(groupsOf(before ?? []), folds.value);
+    const lost = [...hiddenIn(inside.value, folds.value).keys()];
+    unfold(
+      ...lost
+        .filter((id) => !was.has(id))
+        .flatMap((id) => upFrom(inside.value, id)),
+    );
+  },
+  { immediate: true },
+);
+/** Where a thing is once nothing moves, with nothing open. */
+const restAt = (t: Thing) =>
+  folds.value.has(t.id) ? foldedBox(boxOf(t)) : boxOf(t);
 
 // ---- What is seen
 
@@ -144,14 +250,12 @@ function fitAll() {
   view.value = fit(unionOf(things.value.map(boxOf)), size.w, size.h);
 }
 function lookAt(t: Thing) {
-  const { x, y } = middle(boxOf(t));
-  const zoom = Math.max(view.value.zoom, 0.6);
-  view.value = { zoom, tx: size.w / 2 - x * zoom, ty: size.h / 2 - y * zoom };
+  view.value = viewOn(restAt(t), Math.max(view.value.zoom, 0.6), size);
 }
 /** Moves the view only when the thing is out of it. */
 function show(t: Thing) {
   if (playing || openId.value) return;
-  const b = boxOf(t);
+  const b = restAt(t);
   const { tx, ty, zoom } = view.value;
   const [x, y] = [b.x * zoom + tx, b.y * zoom + ty];
   const out =
@@ -194,7 +298,6 @@ const path = shallowRef<string[]>([]);
 const told = shallowRef(new Set<string>());
 let ended = true;
 const sheet = useTemplateRef<InstanceType<typeof OpenThing>[]>("sheet");
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 function steer() {
   riding = false;
@@ -217,10 +320,7 @@ function play(id: string, to: View | null) {
   openId.value = id;
   riding = !!trip;
   filled.value = !!id && riding;
-  const ms = calm.matches ? 0 : (trip?.ms ?? 480);
-  const began = performance.now();
-  const step = (now: number) => {
-    const t = ms ? clamp((now - began) / ms, 0, 1) : 1;
+  const draw = (t: number) => {
     if (trip && riding) view.value = trip.at(t);
     if (start.size)
       acts.value = [...start].flatMap(([one, was]) => {
@@ -232,9 +332,8 @@ function play(id: string, to: View | null) {
             : [0, ease(clamp(t / 0.85, 0, 1))];
         return [opening(el, was + (goal - was) * e)];
       });
-    playing = t < 1 ? requestAnimationFrame(step) : 0;
   };
-  step(began);
+  animate(trip?.ms ?? 480, draw, (frame) => (playing = frame));
 }
 onBeforeUnmount(() => {
   cancelAnimationFrame(playing);
@@ -272,13 +371,20 @@ function expand(t: Thing, { back = false } = {}) {
     ended = false;
   }
   if (!back && was !== t.id) {
-    const way = here.value.arrows.find(
-      (a) =>
-        (a.from === was && a.to === t.id) || (a.to === was && a.from === t.id),
-    );
+    // Into a group, the way is that of an arrow from before it.
+    const into = upFrom(inside.value, t.id).includes(was);
+    const ways = here.value.arrows.filter((a) => {
+      const [f, to] = [seenAs(a.from), seenAs(a.to)];
+      return (
+        (f === was && to === t.id) ||
+        (to === was && f === t.id) ||
+        (into && a.to === t.id && told.value.has(a.from))
+      );
+    });
     path.value = [...path.value, t.id];
-    told.value = new Set([...told.value, t.id, ...(way ? [way.id] : [])]);
+    told.value = new Set([...told.value, t.id, ...ways.map((a) => a.id)]);
   }
+  unfold(t.id);
   choose([t.id]);
   if (t.type === "group") {
     play("", fit(boxOf(t), size.w, size.h, 1.6));
@@ -289,6 +395,22 @@ function expand(t: Thing, { back = false } = {}) {
   play(t.id, viewFor(t));
   void nextTick(() => opened()?.focus());
 }
+function fold(t: GroupEl) {
+  if (editing.value) finish();
+  settle();
+  rest();
+  const open = openId.value || framed.value;
+  if (open === t.id || upFrom(inside.value, open).includes(t.id)) collapse();
+  foldTo(new Set([...folds.value, t.id]));
+}
+/** Folds a group, or unfolds it and shows it whole. */
+function toggle(t: GroupEl) {
+  if (folds.value.has(t.id)) return expand(t);
+  fold(t);
+  choose([t.id]);
+  focusOn(t.id);
+}
+const act = (t: Thing) => (t.type === "group" ? toggle(t) : expand(t));
 const opened = () => sheet.value?.find((s) => s.id() === openId.value);
 /** Back to its place, and the view to where it was. */
 function collapse() {
@@ -306,7 +428,7 @@ function pullBack() {
   play("", fit(unionOf(things.value.map(boxOf)), size.w, size.h));
 }
 const endOf = (arrow: ArrowEl, end: "from" | "to"): Way[] => {
-  const t = byId.value.get(arrow[end]);
+  const t = byId.value.get(seenAs(arrow[end]));
   if (!t) return [];
   return [
     {
@@ -319,9 +441,12 @@ const endOf = (arrow: ArrowEl, end: "from" | "to"): Way[] => {
   ];
 };
 function waysOf(id: string) {
-  const place = new Map(drawn.value.map((t, i) => [t.id, i]));
+  const place = new Map(ordered.value.map((t, i) => [t.id, i]));
+  // Several to what a folded group holds are one, to it.
   const sorted = (ways: Way[]) =>
-    ways.sort((a, b) => place.get(a.to)! - place.get(b.to)!);
+    [...new Map(ways.map((way) => [way.to, way])).values()].sort(
+      (a, b) => place.get(a.to)! - place.get(b.to)!,
+    );
   const { arrows } = here.value;
   return {
     before: sorted(
@@ -332,13 +457,15 @@ function waysOf(id: string) {
     ),
   };
 }
-/** Along an arrow: first where the story has not been. */
 function onward() {
-  const ways = waysOf(openId.value || framed.value).after.filter(
-    (w) => !w.locked,
-  );
-  const way = ways.find((w) => !told.value.has(w.to)) ?? ways[0];
-  if (way) expand(byId.value.get(way.to)!);
+  const next = nextOf(openId.value || framed.value, {
+    order: ordered.value.filter((t) => !shut(t)).map((t) => t.id),
+    inside: inside.value,
+    arrows: here.value.arrows,
+    told: told.value,
+    seenAs,
+  });
+  if (next) expand(byId.value.get(next)!);
 }
 /** The way one came. */
 function backward() {
@@ -352,8 +479,8 @@ const joined = computed(() => {
   if (!openId.value) return null;
   const all = new Set([openId.value]);
   for (const a of here.value.arrows) {
-    if (a.from === openId.value) all.add(a.to);
-    if (a.to === openId.value) all.add(a.from);
+    if (a.from === openId.value) all.add(seenAs(a.to));
+    if (a.to === openId.value) all.add(seenAs(a.from));
   }
   return all;
 });
@@ -418,6 +545,7 @@ watch(
     const t = byId.value.get(id);
     if (!t) return;
     choose([id], false);
+    if (begun) unfold(...upFrom(inside.value, id));
     if (looked) show(t);
   },
   { immediate: true },
@@ -722,8 +850,8 @@ function down(e: PointerEvent) {
       is: "thing",
       id,
       ids,
-      from: boxOf(byId.value.get(id)!),
-      others: things.value.filter((t) => !ids.has(t.id)).map(boxOf),
+      from: restAt(byId.value.get(id)!),
+      others: drawn.value.filter((t) => !ids.has(t.id)).map(restAt),
       moving: false,
     },
     p,
@@ -869,8 +997,8 @@ async function up(e: PointerEvent) {
     frame.value = null;
     if (box)
       choose(
-        things.value
-          .filter((t) => holds(box, middle(boxOf(t))))
+        drawn.value
+          .filter((t) => holds(box, middle(restAt(t))))
           .map((t) => t.id),
       );
     return;
@@ -1170,28 +1298,57 @@ const shifts = computed(() => {
   return by;
 });
 const STILL = { dx: 0, dy: 0 };
-const boxes = computed(
-  () =>
-    new Map(
-      things.value.map((t): [string, Box] => {
-        const b = boxOf(t);
-        const { dx, dy } = shifts.value.get(t.id) ?? STILL;
-        const s = stretch.value?.id === t.id ? stretch.value : { dw: 0, dh: 0 };
-        const box = {
-          x: b.x + dx,
-          y: b.y + dy,
-          w: b.w + s.dw,
-          h: b.h + s.dh,
-        };
-        return [
-          t.id,
-          acts.value.length
-            ? roomFor(box, acts.value, { id: t.id, group: t.type === "group" })
-            : box,
-        ];
-      }),
-    ),
-);
+const boxes = computed(() => {
+  const placed = new Map(
+    things.value.map((t): [string, Box] => {
+      const b = boxOf(t);
+      const { dx, dy } = shifts.value.get(t.id) ?? STILL;
+      const s = stretch.value?.id === t.id ? stretch.value : { dw: 0, dh: 0 };
+      return [t.id, { x: b.x + dx, y: b.y + dy, w: b.w + s.dw, h: b.h + s.dh }];
+    }),
+  );
+  const small = new Map(
+    [...tuck.value.keys()].flatMap((id): [string, Box][] => {
+      const b = placed.get(id);
+      return b ? [[id, roomFor(foldedBox(b), acts.value)]] : [];
+    }),
+  );
+  for (const t of things.value) {
+    const { id } = t;
+    let b = roomFor(placed.get(id)!, acts.value, {
+      id,
+      group: t.type === "group",
+    });
+    if (small.size)
+      for (const g of [id, ...upFrom(inside.value, id)]) {
+        const to = small.get(g);
+        if (to) b = between(b, to, tuck.value.get(g)!);
+      }
+    placed.set(id, b);
+  }
+  return placed;
+});
+/** How much is still seen of what is in all of these groups. */
+const left = (groups: string[]) =>
+  groups.reduce((n, g) => n * (1 - (tuck.value.get(g) ?? 0)), 1);
+/** A thing keeps its shape on its way into a group: it only gets smaller. */
+function drawnAt(t: Thing) {
+  const b = nowAt(t);
+  const opacity = tuck.value.size ? left(upFrom(inside.value, t.id)) : 1;
+  if (opacity === 1)
+    return { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1, opacity };
+  const own = t.type === "group" && tuck.value.has(t.id) ? b : boxOf(t);
+  const scale = 0.3 + 0.7 * opacity;
+  const m = middle(b);
+  return {
+    x: m.x - (own.w * scale) / 2,
+    y: m.y - (own.h * scale) / 2,
+    width: own.w,
+    height: own.h,
+    scale,
+    opacity,
+  };
+}
 const nowAt = (t: Thing): Box => boxes.value.get(t.id) ?? boxOf(t);
 const pointers = computed(() =>
   props.others.flatMap((p) => {
@@ -1213,14 +1370,38 @@ const pointers = computed(() =>
 
 // ---- Arrows
 
+/** What is drawn for them: several to or from what a folded group holds are
+ * one, and those inside it are none. */
+const joins = computed(() => {
+  const by = new Map<
+    string,
+    { a: ArrowEl; from: Thing; to: Thing; many: number }
+  >();
+  for (const a of here.value.arrows) {
+    const from = byId.value.get(seenAs(a.from));
+    const to = byId.value.get(seenAs(a.to));
+    if (!from || !to || from === to) continue;
+    const key = hidden.value.size ? `${from.id}>${to.id}` : a.id;
+    const twin = by.get(key);
+    if (twin) twin.many++;
+    else by.set(key, { a, from, to, many: 1 });
+  }
+  return [...by.values()];
+});
 const arrows = computed(() =>
-  here.value.arrows.flatMap((a) => {
-    const [f, t] = [byId.value.get(a.from), byId.value.get(a.to)];
-    if (!f || !t) return [];
-    const way = wayOf(nowAt(f), nowAt(t));
+  joins.value.flatMap(({ a, from, to, many }) => {
+    const both = tuck.value.size ? upFrom(inside.value, to.id) : [];
+    const opacity = both.length
+      ? left(upFrom(inside.value, from.id).filter((g) => both.includes(g)))
+      : 1;
+    // Hundreds that fade would make the move stutter.
+    if (opacity < 1 && things.value.length > 100) return [];
+    const way = wayOf(nowAt(from), nowAt(to));
     return [
       {
         a,
+        many,
+        opacity,
         points: way.points,
         d: pathOf(way.points),
         x: way.label[0],
@@ -1233,14 +1414,18 @@ const arrows = computed(() =>
 const said = computed(
   () =>
     new Map(
-      here.value.arrows.map((a) => [
-        a.id,
-        props.w.arrowSaid(
-          props.facts.nameOf(byId.value.get(a.from)),
-          props.facts.nameOf(byId.value.get(a.to)),
-          a.label,
-        ),
-      ]),
+      joins.value.map(({ a, from, to, many }) => {
+        const names = [
+          props.facts.nameOf(from),
+          props.facts.nameOf(to),
+        ] as const;
+        return [
+          a.id,
+          many > 1
+            ? props.w.arrowsSaid(many, ...names)
+            : props.w.arrowSaid(...names, a.label),
+        ];
+      }),
     ),
 );
 /** As for things, only those on the screen are drawn. */
@@ -1442,7 +1627,7 @@ function key(e: KeyboardEvent) {
     if (from.value) return void join(from.value, id, true);
     if (tool.value === "arrow") return void (from.value = id);
     if (e.key === " " || !selected.value.has(id)) return choose([id]);
-    return expand(t);
+    return act(t);
   }
   if (e.key === "Escape") return forget();
   if (!canEdit.value) return;
@@ -1458,6 +1643,7 @@ function key(e: KeyboardEvent) {
   const step = e.shiftKey ? 40 : 8;
   const [dx, dy] = [way[0] * step, way[1] * step];
   if (e.altKey) {
+    if (folds.value.has(id)) return;
     if (move.value || stretch.value?.id !== id) settle();
     const { dw, dh } = stretch.value ?? { dw: 0, dh: 0 };
     stretch.value = { id, ...stretched(id, dw + dx, dh + dy) };
@@ -1507,8 +1693,7 @@ function pressed(id: string) {
   const again = twice(id);
   const t = byId.value.get(id);
   if (!again || !t) return;
-  if (t.id === framed.value) pullBack();
-  else expand(t);
+  act(t);
 }
 
 // ---- Beside the selection
@@ -1546,7 +1731,8 @@ const barAt = computed(() => {
     );
   if (!box) return null;
   const top = box.y * zoom + ty;
-  const wide = one.value?.type === "note" ? 460 : 320;
+  const wide =
+    one.value?.type === "note" || one.value?.type === "group" ? 460 : 320;
   return {
     left: `${clamp(box.x * zoom + tx, 8, Math.max(8, size.w - wide))}px`,
     // Held by its lower edge: on two lines, it still covers nothing of it.
@@ -1565,6 +1751,15 @@ const actions = computed(() => {
       ? props.w.stays[t.type]
       : undefined;
   return [
+    ...(t?.type === "group"
+      ? [
+          {
+            id: "start",
+            label: t.folded ? props.w.startUnfolded : props.w.startFolded,
+            hint: props.w.startFoldedHint,
+          },
+        ]
+      : []),
     {
       id: "off",
       label: stays || !t ? props.w.takeOff : props.w.delete,
@@ -1572,6 +1767,13 @@ const actions = computed(() => {
     },
   ];
 });
+function more(what: string) {
+  const t = one.value;
+  if (what === "off") return emit("takeOff", [...selected.value]);
+  if (t?.type !== "group") return;
+  void patch(t.id, { folded: !t.folded });
+  if (!t.folded && !folds.value.has(t.id)) fold(t);
+}
 const staged = computed(() => acts.value.map((a) => a.id).join("\n"));
 /** Their arrows, which stay the same on the way. */
 const ways = computed(
@@ -1652,10 +1854,9 @@ defineExpose({
         :open="openId === t.id"
         :told="path.length > 1 && told.has(t.id)"
         :dim="false"
-        :x="nowAt(t).x"
-        :y="nowAt(t).y"
-        :width="nowAt(t).w"
-        :height="nowAt(t).h"
+        v-bind="drawnAt(t)"
+        :folded="(tuck.get(t.id) ?? 0) > 0.5"
+        :count="counts.get(t.id)"
         :w="w"
         :locale="app.context.locale"
       />
@@ -1675,7 +1876,7 @@ defineExpose({
           </marker>
         </defs>
         <g
-          v-for="{ a, d } in visibleArrows"
+          v-for="{ a, d, many, opacity } in visibleArrows"
           :key="a.id"
           class="arrow"
           :class="{
@@ -1684,9 +1885,10 @@ defineExpose({
             told: told.has(a.id),
             dim: !!openId && a.from !== openId && a.to !== openId,
           }"
-          :data-arrow="a.id"
-          role="button"
-          tabindex="0"
+          :style="opacity < 1 ? { opacity } : undefined"
+          :data-arrow="many > 1 ? undefined : a.id"
+          :role="many > 1 ? 'img' : 'button'"
+          :tabindex="many > 1 ? undefined : 0"
           :aria-label="said.get(a.id)"
         >
           <path class="wide" :d="d" />
@@ -1708,13 +1910,17 @@ defineExpose({
           :stroke-width="1.5 / view.zoom"
         />
       </svg>
-      <template v-for="{ a, x, y } in visibleArrows" :key="`l-${a.id}`">
+      <template
+        v-for="{ a, x, y, many, opacity } in visibleArrows"
+        :key="`l-${a.id}`"
+      >
         <span
-          v-if="a.label"
+          v-if="a.label && many === 1"
           class="label"
           :data-arrow="a.id"
           :style="{
             transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`,
+            opacity: opacity < 1 ? opacity : undefined,
           }"
           dir="auto"
           >{{ a.label }}</span
@@ -1739,10 +1945,7 @@ defineExpose({
         :open="openId === t.id"
         :told="path.length > 1 && told.has(t.id)"
         :dim="!!joined && !joined.has(t.id)"
-        :x="nowAt(t).x"
-        :y="nowAt(t).y"
-        :width="nowAt(t).w"
-        :height="nowAt(t).h"
+        v-bind="drawnAt(t)"
         :w="w"
         :locale="app.context.locale"
         @take-off="emit('takeOff', [t.id])"
@@ -1945,13 +2148,22 @@ defineExpose({
       </template>
       <template v-else>
         <template v-if="one && !locked">
+          <button v-if="!editing" type="button" class="text" @click="act(one)">
+            {{
+              one.type !== "group"
+                ? w.open
+                : folds.has(one.id)
+                  ? w.unfold
+                  : w.fold
+            }}
+          </button>
           <button
-            v-if="one.type !== 'group' && !editing"
+            v-if="one.type === 'group' && !editing && !folds.has(one.id)"
             type="button"
             class="text"
             @click="expand(one)"
           >
-            {{ w.open }}
+            {{ w.showWhole }}
           </button>
           <button
             v-if="
@@ -2010,7 +2222,7 @@ defineExpose({
             class="square"
             :label="w.more"
             :choices="actions"
-            @pick="emit('takeOff', [...selected])"
+            @pick="more"
           />
         </template>
       </template>

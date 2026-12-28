@@ -59,8 +59,8 @@ async function show(last = false) {
   sought.value = "";
   document.addEventListener("pointerdown", outside, true);
   await nextTick();
-  if (props.find && menu.value) {
-    // On a phone its button may be near the edge.
+  if (menu.value && !props.end) {
+    // Its button may be near the edge.
     const out = menu.value.getBoundingClientRect().right + 8 - innerWidth;
     if (out > 0) menu.value.style.left = `${-out}px`;
   }

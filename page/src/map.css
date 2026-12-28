@@ -477,6 +477,22 @@ button:disabled {
   white-space: nowrap;
   cursor: pointer;
 }
+/* Edges of what is under it: there is more to see. */
+.thing.group.folded {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  box-shadow:
+    0 5px 0 -1px hsl(var(--card)),
+    0 5px 0 0 hsl(var(--border)),
+    0 10px 0 -1px hsl(var(--card)),
+    0 10px 0 0 hsl(var(--border));
+  cursor: pointer;
+}
+.inside {
+  padding: 0 18px;
+  color: hsl(var(--muted-foreground));
+}
 .grip {
   position: absolute;
   right: 0;

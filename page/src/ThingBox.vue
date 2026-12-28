@@ -26,6 +26,12 @@ const props = defineProps<{
   told: boolean;
   /** Beside the open thing, and not joined to it. */
   dim: boolean;
+  folded?: boolean;
+  /** How many things are in a group. */
+  count?: number;
+  /** Going into a group that folds, or out of it. */
+  scale: number;
+  opacity: number;
   x: number;
   y: number;
   width: number;
@@ -46,7 +52,10 @@ const locked = computed(
     (props.thing.type === "card" && props.card === null),
 );
 const style = computed(() => ({
-  transform: `translate(${props.x}px, ${props.y}px)`,
+  transform:
+    `translate(${props.x}px, ${props.y}px)` +
+    (props.scale < 1 ? ` scale(${props.scale})` : ""),
+  opacity: props.opacity < 1 ? props.opacity : undefined,
   width: `${props.width}px`,
   height: `${props.height}px`,
 }));
@@ -88,14 +97,17 @@ watch(
     :class="[
       thing.type,
       thing.type === 'note' && `c-${thing.color}`,
-      { selected, target, locked, editing, open, told, dim },
+      { selected, target, locked, editing, open, told, dim, folded },
     ]"
     :style="style"
     :data-id="thing.id"
+    :data-head="folded || undefined"
     :inert="open"
     role="group"
     tabindex="0"
-    :aria-label="`${kind}: ${name}`"
+    :aria-label="
+      `${kind}: ${name}` + (folded ? `, ${w.foldedSaid(count ?? 0)}` : '')
+    "
     :aria-current="selected || undefined"
   >
     <template v-if="locked">
@@ -151,11 +163,16 @@ watch(
         <p v-if="cut" class="cut" aria-hidden="true">…</p>
       </template>
     </template>
-    <p v-else class="head" data-head dir="auto">
-      {{ editing || thing.type !== "group" ? "" : thing.title }}
-    </p>
+    <template v-else>
+      <p class="head" data-head dir="auto">
+        {{
+          editing ? "" : folded || thing.type !== "group" ? name : thing.title
+        }}
+      </p>
+      <p v-if="folded" class="inside">{{ w.inside(count ?? 0) }}</p>
+    </template>
     <span
-      v-if="selected && canEdit && !open"
+      v-if="selected && canEdit && !open && !folded"
       class="grip"
       data-grip
       :title="w.resize"
