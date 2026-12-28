@@ -87,11 +87,11 @@ test("a first map: a new page, two existing things, an arrow, and a page opened;
       ),
     )
     .toEqual([
-      { title: "", markdown: "", notebooks: "own" },
+      { title: "", markdown: "", notebooks: "shared" },
       {
         title: "",
         markdown: "",
-        notebooks: "own",
+        notebooks: "shared",
         notebookId: "nb-1",
         parentId: "pg-1",
       },

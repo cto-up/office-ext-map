@@ -317,7 +317,7 @@ async function create(title: string) {
     }>("pages.create", {
       title,
       markdown: "",
-      notebooks: "own",
+      notebooks: "shared",
       ...(at.notebook && { notebookId: at.notebook }),
       ...(at.parent && { parentId: at.parent }),
     });

@@ -13,7 +13,7 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 ## Add pages and cards
 
 1. Select **Add**, then:
-   - **New page**: write its title, and choose the notebook and the page it goes under. The next one starts at the same place.
+   - **New page**: write its title, and choose the notebook, your team's or one the whole organization reads, and the page it goes under. No page for it yet? **Add a parent page**. The next one starts at the same place.
    - **Existing page or card**: type a part of the title, or paste a link. Tick what you want, then **Add**.
 2. Check: they are on the map, selected.
 
