@@ -5,7 +5,7 @@ SHELL := /bin/bash
 # The address of your Office. Once for all: git config office.address https://acme.office.example
 OFFICE ?= $(shell git config office.address)
 ifneq ($(strip $(OFFICE)),)
-export OFFICE_URL := $(strip $(OFFICE))
+export OFFICE_URL := $(if $(findstring ://,$(OFFICE)),,https://)$(strip $(OFFICE))
 endif
 
 help: ## What you can run
