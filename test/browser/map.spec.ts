@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { openOffice, uuid } from "./office";
 import { cards, docs, elements } from "./sample";
@@ -217,6 +218,109 @@ test("a page renamed says its new name; one that was closed stays at its place, 
       () => window.office.calls.filter((c) => c.method === "action").length,
     ),
   ).toBe(0);
+});
+
+test("a large note hides no link, page or card, even one made before it", async ({
+  page,
+}) => {
+  const more = elements() as Record<string, any>;
+  more.under = {
+    type: "note",
+    map: "m1",
+    text: "Ground",
+    color: "blue",
+    x: -400,
+    y: -400,
+    w: 1200,
+    h: 1200,
+  };
+  const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+    docs: docs(),
+    cards: cards(),
+    elements: more,
+  });
+  await expect(ana!.locator('[data-id="under"]')).toBeVisible();
+  const hidden = await ana!.locator(".layer").evaluate((layer) => {
+    const top = (x: number, y: number) =>
+      (document.elementFromPoint(x, y)?.closest("[data-id]") as HTMLElement)
+        ?.dataset.id;
+    const seen = [...layer.querySelectorAll<SVGPathElement>(".arrow .wide")];
+    const under: string[] = [];
+    for (const path of seen) {
+      const m = path.getScreenCTM()!;
+      const p = path.getPointAtLength(path.getTotalLength() / 2);
+      if (top(p.x * m.a + m.e, p.y * m.d + m.f) === "under")
+        under.push(path.parentElement!.dataset.arrow!);
+    }
+    for (const t of layer.querySelectorAll<HTMLElement>(".page, .card")) {
+      const b = t.getBoundingClientRect();
+      if (top(b.x + b.width / 2, b.y + b.height / 2) === "under")
+        under.push(t.dataset.id!);
+    }
+    return { arrows: seen.length, under };
+  });
+  expect(hidden.arrows).toBeGreaterThan(2);
+  expect(hidden.under).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath("ground.png") });
+});
+
+test("a note changes colour while it is written, selected and open", async ({
+  page,
+}) => {
+  const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+    docs: docs(),
+    cards: cards(),
+    elements: elements(),
+  });
+  const f = ana!;
+  const pick = (name: string) =>
+    f.getByRole("group", { name: "Colour" }).getByRole("button", { name });
+  const saved = () =>
+    page.evaluate(() => (window.office.elements.n2 as any).color);
+  const note = f.locator('[data-id="n2"]');
+  await note.click();
+  await pick("Blue").click();
+  await expect.poll(saved).toBe("blue");
+  await expect(pick("Blue")).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: test.info().outputPath("selected.png") });
+
+  await f.getByRole("button", { name: "Write", exact: true }).click();
+  const field = f.getByRole("textbox", { name: "Note" });
+  await field.fill("Still writing");
+  await pick("Pink").click();
+  await expect.poll(saved).toBe("pink");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Still writing");
+  await page.screenshot({ path: test.info().outputPath("writing.png") });
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    document.getElementById("ana")!.style.width = "390px";
+  });
+  await f.getByRole("button", { name: "Map", exact: true }).click();
+  await note.click();
+  await expect(pick("Green")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath("phone.png") });
+  await page.evaluate(() => {
+    document.getElementById("ana")!.style.width = "";
+  });
+
+  await note.dblclick();
+  const sheet = f.getByRole("region", { name: "Note: Still writing" });
+  await sheet.getByRole("button", { name: "Green" }).click();
+  await expect.poll(saved).toBe("green");
+  await expect(sheet).toHaveClass(/c-green/);
+  await sheet.getByRole("button", { name: "Write" }).click();
+  await pick("Purple").last().click();
+  await expect.poll(saved).toBe("purple");
+  await expect(field).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath("writing-open.png") });
+  expect(
+    (
+      await new AxeBuilder({ page: page as never })
+        .include(["#ana", ".bar"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
 });
 
 test("a note of 2,001 characters stays open with all of it; 2,000 are kept", async ({

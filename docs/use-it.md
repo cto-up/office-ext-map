@@ -30,6 +30,8 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 | Reverse or delete a link   | Point at it, and select the button. On a phone, touch it first                       |
 | Lead a link elsewhere      | Select it, and drag one of its ends to another thing                                 |
 | Write a note               | Select the note, then a place. Escape ends it. Later: select it, then **Write**      |
+| Change a note's colour     | Select the note, open it or write it, then select a colour                           |
+| Put a note behind things   | Make it larger, by its corner: links, pages and cards stay above it                  |
 | Draw a group               | Select things with Shift, then **Add a group**. What is in a group moves with it     |
 | Select several             | Shift and drag around them, or Shift and select each                                 |
 | See elsewhere              | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                           |

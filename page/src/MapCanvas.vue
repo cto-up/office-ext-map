@@ -11,6 +11,7 @@ import {
   useTemplateRef,
   watch,
 } from "vue";
+import Colors from "./Colors.vue";
 import DropDown, { type Choice } from "./DropDown.vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
@@ -20,7 +21,6 @@ import {
   boxOf,
   chars,
   clamp,
-  COLORS,
   facing,
   fit,
   freeSpot,
@@ -43,7 +43,6 @@ import {
   zoomAt,
   type ArrowEl,
   type Box,
-  type Color,
   type GroupEl,
   type MapEl,
   type NoteEl,
@@ -1441,6 +1440,15 @@ function pressed(id: string) {
 const barAt = computed(() => {
   const { tx, ty, zoom } = view.value;
   let box: Box | null = null;
+  const writing = edited.value?.type === "note" ? edited.value : null;
+  if (writing && writing.id === openId.value) {
+    // In the empty band above its words.
+    const b = nowAt(writing);
+    return {
+      right: `${size.w - (b.x + b.w) * zoom - tx + 12}px`,
+      top: `${b.y * zoom + ty + 8}px`,
+    };
+  }
   if (pickedArrow.value) {
     // Clear of its ends, which may be pulled.
     const ys = pickedArrow.value.points.map(([, y]) => y);
@@ -1449,7 +1457,7 @@ const barAt = computed(() => {
   } else if (
     selected.value.size &&
     !move.value &&
-    !editing.value &&
+    (!editing.value || writing) &&
     !pulling.value &&
     !adding.value &&
     !(openId.value && selected.value.has(openId.value))
@@ -1461,10 +1469,16 @@ const barAt = computed(() => {
       }),
     );
   if (!box) return null;
-  const top = box.y * zoom + ty - 66;
+  const top = box.y * zoom + ty;
+  const wide = one.value?.type === "note" ? 460 : 320;
   return {
-    left: `${clamp(box.x * zoom + tx, 8, Math.max(8, size.w - 320))}px`,
-    top: `${clamp(top < 8 ? (box.y + box.h) * zoom + ty + 20 : top, 8, Math.max(8, size.h - 130))}px`,
+    left: `${clamp(box.x * zoom + tx, 8, Math.max(8, size.w - wide))}px`,
+    // Held by its lower edge: on two lines, it still covers nothing of it.
+    ...(top < 74
+      ? {
+          top: `${clamp((box.y + box.h) * zoom + ty + 20, 8, Math.max(8, size.h - 130))}px`,
+        }
+      : { bottom: `${Math.max(82, size.h - top + 18)}px` }),
   };
 });
 const locked = computed(() => !!one.value && shut(one.value));
@@ -1493,7 +1507,6 @@ const shown = computed(() =>
     return t ? [{ t, a }] : [];
   }),
 );
-const recolor = (c: string) => void patch(one.value!.id, { color: c as Color });
 
 defineExpose({
   centre,
@@ -1673,6 +1686,7 @@ defineExpose({
         @close="collapse"
         @office="emit('open', t)"
         @write="edit(t.id)"
+        @color="(c) => patch(t.id, { color: c })"
         @go="(way) => expand(byId.get(way.to)!)"
         @page="follow"
         @link="(url) => emit('link', url)"
@@ -1840,7 +1854,7 @@ defineExpose({
       <template v-else>
         <template v-if="one && !locked">
           <button
-            v-if="one.type !== 'group'"
+            v-if="one.type !== 'group' && !editing"
             type="button"
             class="text"
             @click="expand(one)"
@@ -1848,7 +1862,11 @@ defineExpose({
             {{ w.open }}
           </button>
           <button
-            v-if="canEdit && (one.type === 'note' || one.type === 'group')"
+            v-if="
+              canEdit &&
+              !editing &&
+              (one.type === 'note' || one.type === 'group')
+            "
             type="button"
             class="text"
             @click="edit(one.id)"
@@ -1863,22 +1881,14 @@ defineExpose({
           >
             {{ w.links }}
           </button>
-          <DropDown
+          <Colors
             v-if="one.type === 'note' && canEdit"
-            class="square"
-            :label="w.color"
-            :choices="
-              COLORS.map((c) => ({
-                id: c,
-                label: w.colors[c],
-                on: c === (one as NoteEl).color,
-              }))
-            "
-            @pick="recolor"
-            ><span class="swatch" :class="`c-${one.color}`"
-          /></DropDown>
+            :color="one.color"
+            :w="w"
+            @pick="(c) => patch(one!.id, { color: c })"
+          />
         </template>
-        <template v-if="canEdit">
+        <template v-if="canEdit && !editing">
           <button
             v-if="one"
             type="button"

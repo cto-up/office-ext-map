@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { AppCard, AppPageText } from "office-ext-sdk";
 import { computed, useTemplateRef } from "vue";
+import Colors from "./Colors.vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
-import type { Box, Thing } from "./model";
+import type { Box, Color, Thing } from "./model";
 import PageText from "./PageText.vue";
 import { dayOf, type Page } from "./useFacts";
 
@@ -40,6 +41,7 @@ const emit = defineEmits<{
   close: [];
   office: [];
   write: [];
+  color: [color: Color];
   go: [way: Way];
   page: [id: string];
   link: [url: string];
@@ -109,14 +111,17 @@ defineExpose({
       >
         {{ w.openOffice }}
       </button>
-      <button
-        v-else-if="canEdit"
-        type="button"
-        class="text"
-        @click="emit('write')"
-      >
-        {{ w.write }}
-      </button>
+      <template v-else-if="canEdit">
+        <Colors
+          v-if="thing.type === 'note'"
+          :color="thing.color"
+          :w="w"
+          @pick="(c) => emit('color', c)"
+        />
+        <button type="button" class="text" @click="emit('write')">
+          {{ w.write }}
+        </button>
+      </template>
       <button
         type="button"
         class="square"

@@ -495,6 +495,12 @@ button:disabled {
   border: solid var(--mark);
   border-width: 0 2.5px 2.5px 0;
 }
+/* A note may be the ground of other things: it hides no link, page or card. */
+.arrows,
+.label,
+.thing:is(.page, .card) {
+  z-index: 1;
+}
 .arrows {
   position: absolute;
   overflow: visible;
@@ -737,6 +743,8 @@ button:disabled {
 }
 .bar {
   z-index: 7;
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px);
 }
 .bar input {
   width: 200px;
@@ -755,6 +763,25 @@ button:disabled {
   height: 20px;
   border: 1px solid hsl(var(--input));
   border-radius: 5px;
+}
+.colors {
+  display: flex;
+}
+.colors button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  border-radius: calc(var(--r) - 2px);
+}
+.colors .swatch {
+  border-color: rgb(0 0 0 / 0.3);
+  border-radius: 50%;
+}
+.colors [aria-pressed="true"] .swatch {
+  box-shadow:
+    0 0 0 2px hsl(var(--card)),
+    0 0 0 4px var(--mark);
 }
 .empty {
   position: absolute;
@@ -1205,6 +1232,10 @@ dialog .seg [aria-pressed="true"] {
   }
   .square {
     width: 44px;
+  }
+  .colors button {
+    width: 25px;
+    height: 44px;
   }
   .zoom .percent {
     display: none;
