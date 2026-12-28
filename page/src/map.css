@@ -829,8 +829,8 @@ button:disabled {
 }
 .menu.grid {
   min-width: 0;
+  grid-template-rows: auto minmax(0, 1fr);
   width: 256px;
-  max-height: none;
 }
 .menu.grid input {
   width: 100%;
@@ -842,8 +842,21 @@ button:disabled {
   background: hsl(var(--background));
 }
 .menu.grid [role="menu"] {
+  max-height: 340px;
+  overflow-y: auto;
+  scroll-padding-bottom: 44px;
+  overscroll-behavior: contain;
+}
+.part {
+  display: contents;
+}
+.menu.grid .part {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
+}
+.menu.grid .part > p {
+  grid-column: 1 / -1;
+  padding: 10px 8px 4px;
 }
 .menu.grid [role="menuitemradio"] {
   place-content: center;
@@ -863,6 +876,10 @@ button:disabled {
   content: none;
 }
 .menu.grid .none {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  background: hsl(var(--popover, var(--card)));
   grid-column: 1 / -1;
 }
 .colors button {

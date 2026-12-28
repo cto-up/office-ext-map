@@ -1,6 +1,6 @@
 {
   "name": "office-ext-map",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "d3-force": "^3.0.0",
+    "lucide": "^1.96.0",
     "office-ext-sdk": "^0.4.0",
     "vue": "^3.5.13"
   },

@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => ({
       ? []
       : [viteSingleFile({ removeViteModuleLoader: true })]),
   ],
+  // One notice for all of Lucide is in page/index.html, not one per icon.
+  esbuild: { legalComments: "none" },
   build: {
     outDir: at("apps/ctoup_map_canvas"),
     emptyOutDir: false,

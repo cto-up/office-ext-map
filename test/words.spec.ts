@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { wordsFor } from "../page/src/i18n";
-import type { Thing } from "../page/src/model";
+import { NOTE_ICONS, type Thing } from "../page/src/model";
+import { NOTE_DRAWINGS } from "../page/src/noteIcons";
 import { kindOf } from "../page/src/useFacts";
 
 /** A map of one person would only change the words that say who sees it. */
@@ -13,6 +14,16 @@ it("says the same things in English and in French, each in its language", () => 
     );
   expect(all(wordsFor("fr-FR"))).toEqual(all(wordsFor("en-GB")));
   expect(wordsFor("de")).toBe(wordsFor("en"));
+});
+
+it("gives each icon a name of its own and a drawing", () => {
+  for (const l of ["en", "fr"]) {
+    const names = NOTE_ICONS.map((id) => wordsFor(l).icons[id].toLowerCase());
+    expect(new Set(names).size).toBe(NOTE_ICONS.length);
+  }
+  expect(Object.keys(NOTE_DRAWINGS)).toEqual(NOTE_ICONS);
+  for (const id of NOTE_ICONS)
+    expect(NOTE_DRAWINGS[id].length).toBeGreaterThan(0);
 });
 
 it("names a note by its icon and its first words, in each language", () => {

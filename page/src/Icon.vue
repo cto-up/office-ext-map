@@ -1,41 +1,9 @@
 <script lang="ts">
 import type { NoteIcon } from "./model";
+import { NOTE_DRAWINGS } from "./noteIcons";
 
-const NOTE_PATHS: Record<NoteIcon, string> = {
-  idea: "M8.500 14.500a6 6 0 1 1 7 0c-.7.6-1 1.200-1 2v.5h-5v-.5c0-.8-.3-1.400-1-2zM10 20.500h4",
-  question:
-    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.7.4-1.100.9-1.100 1.800M12 16.800h.01",
-  risk: "M12 4L2.500 20h19zM12 10v4.500M12 17.300h.01",
-  decision: "M12 21v-7M12 14L5 7M12 14l7-7M5 12V7h5M19 12V7h-5",
-  goal: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM12 12h.01",
-  done: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.300l2.800 2.800L16 9.500",
-  blocked: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.700 5.700l12.600 12.600",
-  person:
-    "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.500 20.500c0-3.500 3.300-5.500 7.500-5.500s7.500 2 7.500 5.500",
-  team: "M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 19.500c0-3 2.800-4.700 6.500-4.700s6.500 1.700 6.500 4.700M15.500 5.200a3.500 3.500 0 0 1 0 6.600M18 15.200c2.200.6 3.500 2 3.500 4.300",
-  date: "M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4",
-  time: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2",
-  money:
-    "M12 4c4.400 0 8 1.300 8 3s-3.600 3-8 3-8-1.300-8-3 3.600-3 8-3zM4 7v5c0 1.700 3.600 3 8 3s8-1.300 8-3V7M4 12v5c0 1.700 3.600 3 8 3s8-1.300 8-3v-5",
-  launch:
-    "M12 3c3.500 2.500 5 6 5 10l-2 4H9l-2-4c0-4 1.500-7.500 5-10zM12 9.500h.01M7 13l-3 3v4l4-2M17 13l3 3v4l-4-2",
-  star: "M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z",
-  heart:
-    "M12 20.500C5 15.500 3 12.500 3 9a4.700 4.700 0 0 1 9-2 4.700 4.700 0 0 1 9 2c0 3.500-2 6.500-9 11.500z",
-  flag: "M5 21V4M5 4.500h13l-3 4.200 3 4.300H5",
-  talk: "M4 5h16v11h-8l-4.500 4v-4H4z",
-  chart: "M4 4v16h16M8.500 16v-4M13 16V8M17.500 16v-6",
-  test: "M9.500 3h5M10.500 3v6L5 18.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L13.500 9V3M7.500 15h9",
-  build:
-    "M4 5h16v14H4zM4 9.700h16M4 14.300h16M12 5v4.700M8 9.700v4.600M16 9.700v4.600M12 14.300V19",
-  place:
-    "M12 21c-4.500-5-7-8.300-7-11.500a7 7 0 0 1 14 0C19 12.700 16.500 16 12 21zM12 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z",
-  book: "M12 6.500C10 5 7 4.500 3.500 4.500v14c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-14c-3.500 0-6.500.5-8.500 2zM12 6.500v14",
-  mail: "M3.500 5.500h17v13h-17zM3.500 7l8.500 6.500L20.500 7",
-  key: "M8 11a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM11.200 12.300L20 3.500M16 7.500l3 3M8 15.500h.01",
-};
-export const PATHS = {
-  ...NOTE_PATHS,
+/** Map's own buttons and things. */
+const PATHS = {
   page: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4",
   card: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 12l2.5 2.5 4.5-5",
   note: "M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 20v-6h6",
@@ -65,7 +33,11 @@ export const PATHS = {
   link: "M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1",
   icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.500h.01M15 9.500h.01M8.500 14c1 1.300 2.200 2 3.500 2s2.500-.7 3.500-2",
 } as const;
-export type IconName = keyof typeof PATHS;
+export type IconName = keyof typeof PATHS | NoteIcon;
+const drawingOf = (name: IconName) =>
+  name in PATHS
+    ? ([["path", { d: PATHS[name as keyof typeof PATHS] }]] as const)
+    : NOTE_DRAWINGS[name as NoteIcon];
 </script>
 
 <script setup lang="ts">
@@ -79,6 +51,11 @@ defineProps<{ name: IconName }>();
     class="icon-svg"
     :class="{ dots: name === 'more' || name === 'outline' }"
   >
-    <path :d="PATHS[name]" />
+    <component
+      :is="tag"
+      v-for="([tag, attrs], i) in drawingOf(name)"
+      :key="i"
+      v-bind="attrs"
+    />
   </svg>
 </template>

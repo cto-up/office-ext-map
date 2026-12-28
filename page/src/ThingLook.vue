@@ -4,7 +4,13 @@ import Colors from "./Colors.vue";
 import DropDown from "./DropDown.vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
-import { NOTE_ICONS, type GroupEl, type Look, type NoteEl } from "./model";
+import {
+  ICON_THEMES,
+  type GroupEl,
+  type IconTheme,
+  type Look,
+  type NoteEl,
+} from "./model";
 
 /** How a note or a group looks: its icon and its colour. */
 const props = defineProps<{ thing: NoteEl | GroupEl; w: Words }>();
@@ -12,12 +18,15 @@ const emit = defineEmits<{
   look: [fields: Look];
 }>();
 const icons = computed(() =>
-  NOTE_ICONS.map((id) => ({
-    id,
-    label: props.w.icons[id],
-    icon: id,
-    on: id === props.thing.icon,
-  })),
+  (Object.keys(ICON_THEMES) as IconTheme[]).flatMap((theme) =>
+    ICON_THEMES[theme].map((id) => ({
+      id,
+      label: props.w.icons[id],
+      icon: id,
+      on: id === props.thing.icon,
+      theme: props.w.themes[theme],
+    })),
+  ),
 );
 </script>
 

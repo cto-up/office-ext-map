@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { NOTE_ICONS } from "../../page/src/model";
 import { openOffice, uuid } from "./office";
 import { cards, docs, elements } from "./sample";
 
@@ -23,9 +24,9 @@ const note = (text: string, x: number, more: object = {}) => ({
   color: "yellow",
   ...more,
 });
-async function open(page: Page, more: object, options = {}) {
+async function open(page: Page, more: object, options = {}, locale = "en-GB") {
   await page.setViewportSize({ width: 1400, height: 1000 });
-  const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+  const { ana } = await openOffice(page, [{ id: "ana", path: "m1", locale }], {
     docs: docs(),
     cards: cards(),
     elements: { ...elements(), ...more } as any,
@@ -156,7 +157,13 @@ test("a note has an icon, found by its name, seen from afar, and said", async ({
   await box.click();
   const pick = f.getByRole("button", { name: "Icon", exact: true });
   await pick.click();
-  await expect(f.getByRole("menuitemradio")).toHaveCount(24);
+  await expect(f.getByRole("menuitemradio")).toHaveCount(NOTE_ICONS.length);
+  await expect(
+    f
+      .getByRole("group", { name: "Nature" })
+      .getByRole("menuitemradio", { name: "Cat" }),
+  ).toBeAttached();
+  await expect(f.getByRole("menuitem", { name: "No icon" })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath("icons.png") });
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowRight");
@@ -167,6 +174,7 @@ test("a note has an icon, found by its name, seen from afar, and said", async ({
   await expect(f.getByRole("menuitemradio")).toHaveCount(1);
   await find.press("Enter");
   await expect.poll(() => saved(page, "n9", "icon")).toBe("risk");
+  await expect(find).toHaveCount(0);
   await expect(box).toHaveAttribute(
     "aria-label",
     "Note, risk: Supplier is late",
@@ -191,6 +199,71 @@ test("a note has an icon, found by its name, seen from afar, and said", async ({
   await f.getByRole("menuitem", { name: "No icon" }).click();
   await expect.poll(() => saved(page, "n9", "icon")).toBe("");
   await expect(box.locator(".mark")).toHaveCount(0);
+});
+
+test("the icons are found by row, by name and by theme, on a phone too", async ({
+  page,
+}) => {
+  const f = await open(page, { n9: note("Trip", 0) });
+  await f.locator('[data-id="n9"]').click();
+  await f.getByRole("button", { name: "Icon", exact: true }).click();
+  const find = f.getByRole("searchbox", { name: "Find an icon" });
+  const icon = (name: string) =>
+    f.getByRole("menuitemradio", { name, exact: true });
+  // From the last row of a theme to the first of the next, in the same column.
+  await icon("Quote").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(icon("Blocked")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(icon("Quote")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(f.getByRole("menuitem", { name: "No icon" })).toBeFocused();
+  await icon("Idea").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(find).toBeFocused();
+  // Its own name comes before its theme's.
+  await find.fill("time");
+  await expect(f.getByRole("menuitemradio").first()).toHaveAccessibleName(
+    "Time",
+  );
+  await expect(icon("Waiting")).toBeVisible();
+  await expect(icon("Train")).toHaveCount(0);
+  await find.fill("zzz");
+  await expect(f.getByRole("menuitemradio")).toHaveCount(0);
+  await find.fill("");
+  const list = f.getByRole("menu", { name: "Icon" });
+  expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => {
+    const { style } = document.getElementById("ana")!;
+    Object.assign(style, { width: "360px", height: "640px" });
+  });
+  await f.getByRole("button", { name: "Map", exact: true }).click();
+  await f.getByRole("button", { name: "Show the whole map" }).click();
+  await f.locator('[data-id="n9"]').click();
+  await f.getByRole("button", { name: "Icon", exact: true }).click();
+  const box = (await list.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: test.info().outputPath("phone.png") });
+  expect((await find.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  const canvas = (await f.locator(".canvas").boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height);
+  expect(box.height).toBeGreaterThan(150);
+  await find.fill("train");
+  await find.press("Enter");
+  await expect.poll(() => saved(page, "n9", "icon")).toBe("train");
+});
+
+test("in French, an icon is found without its accents", async ({ page }) => {
+  const f = await open(page, { n9: note("Visite", 0) }, {}, "fr");
+  await f.locator('[data-id="n9"]').click();
+  await f.getByRole("button", { name: "Icône", exact: true }).click();
+  await page.keyboard.type("medecin");
+  await expect(f.getByRole("menuitemradio")).toHaveAccessibleName("Médecin");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => saved(page, "n9", "icon")).toBe("doctor");
 });
 
 test("with an icon, a note is the icon and its first line until it is opened", async ({

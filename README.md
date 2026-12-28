@@ -10,6 +10,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | `page/src/useFacts.ts` | What Office says of pages and cards, read when looked at |
 | `page/src/graph.ts` | Where the pages go when drawn by their links |
 | `page/src/canvasFile.ts` | Maps as [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) files |
+| `page/src/noteIcons.ts` | The drawing of each icon, from [Lucide](https://lucide.dev) (ISC); their names by theme are in `model.ts` |
 | `page/src/i18n.ts` | Every word, in English and French; who sees a map is said in one place |
 | `page/src/*.vue` | The page, in Vue, on [`office-ext-sdk`](https://www.npmjs.com/package/office-ext-sdk) |
 | `apps/ctoup_map_canvas/index.html` | The page as Office takes it, which `npm run build` writes |
