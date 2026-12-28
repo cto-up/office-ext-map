@@ -253,4 +253,8 @@ it("a note's colours and icons are those that Office lets in", () => {
   expect(color.enum).toEqual([...COLORS]);
   expect(icon.enum).toEqual(["", ...NOTE_ICONS]);
   expect(extension.apps[0]!.elements.note.required).not.toContain("icon");
+  const group = extension.apps[0]!.elements.group;
+  expect(group.properties.color.enum).toEqual(["", ...COLORS]);
+  expect(group.properties.icon.enum).toEqual(["", ...NOTE_ICONS]);
+  expect(group.required).toEqual(["type", "map", "x", "y", "w", "h", "title"]);
 });

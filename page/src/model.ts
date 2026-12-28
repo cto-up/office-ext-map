@@ -70,7 +70,12 @@ export interface NoteEl extends Placed {
   /** Left out, or empty: none. */
   icon?: NoteIcon | "";
 }
-export interface GroupEl extends Placed {
+/** How a note or a group looks; empty: none. */
+export interface Look {
+  color?: Color | "";
+  icon?: NoteIcon | "";
+}
+export interface GroupEl extends Placed, Look {
   type: "group";
   h: number;
   title: string;

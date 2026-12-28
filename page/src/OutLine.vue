@@ -74,7 +74,7 @@ function under(t: Thing) {
     : "";
 }
 const icon = (t: Thing): IconName =>
-  locked(t) ? "lock" : (t.type === "note" && t.icon) || t.type;
+  locked(t) ? "lock" : ("icon" in t && t.icon) || t.type;
 
 function choices(t: Thing): Choice[] {
   const isRef = t.type === "page" || t.type === "card";
@@ -117,7 +117,13 @@ function main(t: Thing) {
     <slot v-if="!parts.length" name="empty" />
     <section v-for="p in parts" :key="p.group?.id ?? ''">
       <header v-if="p.name">
-        <h2 dir="auto">{{ p.name }}</h2>
+        <h2 dir="auto">
+          <Icon
+            v-if="p.group && icon(p.group) !== 'group'"
+            :name="icon(p.group)"
+          />
+          {{ p.name }}
+        </h2>
         <DropDown
           v-if="p.group"
           class="square"

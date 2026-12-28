@@ -434,22 +434,25 @@ button:disabled {
   margin: 8px 0 0 -10px;
 }
 .c-yellow {
-  background: #fce8a6;
+  --c: #fce8a6;
 }
 .c-orange {
-  background: #fbd3b0;
+  --c: #fbd3b0;
 }
 .c-pink {
-  background: #f8cfd8;
+  --c: #f8cfd8;
 }
 .c-purple {
-  background: #e2d5f5;
+  --c: #e2d5f5;
 }
 .c-blue {
-  background: #cbe2f6;
+  --c: #cbe2f6;
 }
 .c-green {
-  background: #cfe9cd;
+  --c: #cfe9cd;
+}
+:is(.c-yellow, .c-orange, .c-pink, .c-purple, .c-blue, .c-green) {
+  background: var(--c);
 }
 .thing.note {
   padding: 14px;
@@ -477,6 +480,27 @@ button:disabled {
   white-space: nowrap;
   cursor: pointer;
 }
+/* Light enough for notes of the same colour to be seen on it. */
+.thing.group[class*="c-"] {
+  background: color-mix(in srgb, var(--c) 30%, hsl(var(--background)));
+}
+.dark .thing.group:not(.folded)[class*="c-"] {
+  background: color-mix(in srgb, var(--c) 17%, hsl(var(--background)));
+}
+.thing.group:has(> .mark) {
+  display: flex;
+  align-items: flex-start;
+}
+.thing.group > .mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 12px 0 0 16px;
+  cursor: pointer;
+}
+.thing.group > .mark + .head {
+  padding-inline-start: 10px;
+}
 /* Edges of what is under it: there is more to see. */
 .thing.group.folded {
   overflow: hidden;
@@ -488,6 +512,25 @@ button:disabled {
     0 10px 0 -1px hsl(var(--card)),
     0 10px 0 0 hsl(var(--border));
   cursor: pointer;
+}
+.thing.group.folded[class*="c-"] {
+  border-color: rgb(0 0 0 / 0.15);
+  background: var(--c);
+  color: #1d1b14;
+  box-shadow:
+    0 5px 0 -1px var(--c),
+    0 5px 0 0 rgb(0 0 0 / 0.25),
+    0 10px 0 -1px var(--c),
+    0 10px 0 0 rgb(0 0 0 / 0.25);
+}
+.thing.group.folded[class*="c-"] .inside {
+  color: #5d5743;
+}
+.thing.group.folded > .mark ~ .inside {
+  position: absolute;
+  top: 48px;
+  left: 50px;
+  padding: 0;
 }
 .inside {
   padding: 0 18px;
@@ -832,6 +875,16 @@ button:disabled {
 .colors .swatch {
   border-color: rgb(0 0 0 / 0.3);
   border-radius: 50%;
+}
+/* Struck through. */
+.colors .swatch.none {
+  border-color: hsl(var(--input));
+  background: linear-gradient(
+    to top right,
+    transparent 46%,
+    var(--wrong) 46% 54%,
+    transparent 54%
+  );
 }
 .colors [aria-pressed="true"] .swatch {
   box-shadow:
@@ -1611,10 +1664,10 @@ dialog .seg [aria-pressed="true"] {
   margin-bottom: 14px;
 }
 /* From afar words cannot be read: the icon says it, as large as the note. */
-.far .thing.note:has(> .mark) > :not(.mark, .grip) {
+.far .thing:is(.note, .folded):has(> .mark) > :not(.mark, .grip) {
   opacity: 0;
 }
-.far .thing.note > .mark {
+.far .thing:is(.note, .folded) > .mark {
   position: absolute;
   inset: 10%;
   width: 80%;
@@ -1685,4 +1738,8 @@ dialog .seg [aria-pressed="true"] {
 }
 .passage p {
   padding: 4px 8px;
+}
+.rows h2 .icon-svg {
+  margin-inline-end: 6px;
+  vertical-align: -3px;
 }

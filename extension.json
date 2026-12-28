@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -312,6 +312,48 @@
             "folded": {
               "description": "Whether it is one small box when the map is opened, with what is in it out of sight. Left out: no.",
               "type": "boolean"
+            },
+            "color": {
+              "description": "Its colour; empty or left out: none.",
+              "enum": [
+                "",
+                "yellow",
+                "orange",
+                "pink",
+                "purple",
+                "blue",
+                "green"
+              ]
+            },
+            "icon": {
+              "description": "Its icon, seen from afar once folded; empty or left out: none.",
+              "enum": [
+                "",
+                "idea",
+                "question",
+                "risk",
+                "decision",
+                "goal",
+                "done",
+                "blocked",
+                "person",
+                "team",
+                "date",
+                "time",
+                "money",
+                "launch",
+                "star",
+                "heart",
+                "flag",
+                "talk",
+                "chart",
+                "test",
+                "build",
+                "place",
+                "book",
+                "mail",
+                "key"
+              ]
             }
           }
         },

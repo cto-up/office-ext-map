@@ -159,6 +159,7 @@ export function readCanvas(text: string, size: number): Read {
         w: clamp(num(n.width, 480), 120, 20_000),
         h: clamp(num(n.height, 320), 100, 20_000),
         title: short(isText(n.label) ? n.label : "", LIMIT.name),
+        ...(isText(n.color) && { color: colorOf(n.color) }),
       });
     } else if (n.type === "text" && isText(n.text)) {
       const link = written(n.text);
@@ -231,7 +232,13 @@ export function writeCanvas(
   const nodes = back.map((t) => {
     const b = boxOf(t);
     const at = { id: t.id, x: b.x, y: b.y, width: b.w, height: b.h };
-    if (t.type === "group") return { ...at, type: "group", label: t.title };
+    if (t.type === "group")
+      return {
+        ...at,
+        type: "group",
+        label: t.title,
+        ...(t.color && { color: PRESET_OF[t.color] }),
+      };
     if (t.type === "note")
       return { ...at, type: "text", text: t.text, color: PRESET_OF[t.color] };
     const title = titleOf(t);

@@ -21,24 +21,25 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 
 ## Connect and arrange
 
-| To                         | Do this                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| Move                       | Drag it. On a phone, touch it first, then drag                                           |
-| Link two things            | Point at one, and drag from one of its dots to the other. On a phone, touch it first     |
-| Add something linked       | Drag from a dot to an empty place, or select the dot, and choose what to add             |
-| Name a link                | Select it twice, and write                                                               |
-| Reverse or delete a link   | Point at it, and select the button. On a phone, touch it first                           |
-| Lead a link elsewhere      | Select it, and drag one of its ends to another thing                                     |
-| Write a note               | Select the note, then a place. Escape ends it. Later: select it, then **Write**          |
-| Change a note's colour     | Select the note, open it or write it, then select a colour                               |
-| Put a note behind things   | Make it larger, by its corner: links, pages and cards stay above it                      |
-| Draw a group               | Select things with Shift, then **Add a group**. What is in a group moves with it         |
-| Fold a group into one box  | Double-click it, or select it, then **Fold**. The same again unfolds it. Only you see it |
-| Select several             | Shift and drag around them, or Shift and select each                                     |
-| See elsewhere              | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                               |
-| Take back your last change | **Undo**. It never takes back somebody else's                                            |
-| Rename a group             | Select it, then **Rename**                                                               |
-| Take a page off            | **More**, then **Take off the map**. The page is not deleted                             |
+| To                               | Do this                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| Move                             | Drag it. On a phone, touch it first, then drag                                              |
+| Link two things                  | Point at one, and drag from one of its dots to the other. On a phone, touch it first        |
+| Add something linked             | Drag from a dot to an empty place, or select the dot, and choose what to add                |
+| Name a link                      | Select it twice, and write                                                                  |
+| Reverse or delete a link         | Point at it, and select the button. On a phone, touch it first                              |
+| Lead a link elsewhere            | Select it, and drag one of its ends to another thing                                        |
+| Write a note                     | Select the note, then a place. Escape ends it. Later: select it, then **Write**             |
+| Change a note's colour           | Select the note, open it or write it, then select a colour                                  |
+| Give a group an icon or a colour | Select it, then choose. Folded, its box has the full colour, and its icon is seen from afar |
+| Put a note behind things         | Make it larger, by its corner: links, pages and cards stay above it                         |
+| Draw a group                     | Select things with Shift, then **Add a group**. What is in a group moves with it            |
+| Fold a group into one box        | Double-click it, or select it, then **Fold**. The same again unfolds it. Only you see it    |
+| Select several                   | Shift and drag around them, or Shift and select each                                        |
+| See elsewhere                    | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                                  |
+| Take back your last change       | **Undo**. It never takes back somebody else's                                               |
+| Rename a group                   | Select it, then **Rename**                                                                  |
+| Take a page off                  | **More**, then **Take off the map**. The page is not deleted                                |
 
 By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it in the middle (a group folds or unfolds), Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
 

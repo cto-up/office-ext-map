@@ -96,7 +96,7 @@ watch(
     class="thing"
     :class="[
       thing.type,
-      thing.type === 'note' && `c-${thing.color}`,
+      'color' in thing && thing.color && `c-${thing.color}`,
       { selected, target, locked, editing, open, told, dim, folded },
     ]"
     :style="style"
@@ -164,6 +164,12 @@ watch(
       </template>
     </template>
     <template v-else>
+      <Icon
+        v-if="thing.type === 'group' && thing.icon"
+        class="mark"
+        data-head
+        :name="thing.icon"
+      />
       <p class="head" data-head dir="auto">
         {{
           editing ? "" : folded || thing.type !== "group" ? name : thing.title

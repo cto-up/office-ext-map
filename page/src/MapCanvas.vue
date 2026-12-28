@@ -15,7 +15,7 @@ import { tickText, type TextFormat } from "office-ext-sdk/text";
 import DropDown, { type Choice } from "./DropDown.vue";
 import Formats from "./Formats.vue";
 import Icon from "./Icon.vue";
-import NoteLook from "./NoteLook.vue";
+import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
 import {
   around,
@@ -50,6 +50,7 @@ import {
   type ArrowEl,
   type Box,
   type GroupEl,
+  type Look,
   type MapEl,
   type NoteEl,
   type Side,
@@ -1519,8 +1520,8 @@ function finish(back = false) {
 function blurred(e: FocusEvent) {
   if (!(e.relatedTarget as Element | null)?.closest(".bar")) finish();
 }
-function look(id: string, fields: Partial<NoteEl>) {
-  void patch(id, fields);
+function look(id: string, fields: Look) {
+  void patch(id, { ...fields });
   if (editing.value) void nextTick(() => editor.value?.focus());
 }
 const formatNote = (what: TextFormat) =>
@@ -1731,8 +1732,9 @@ const barAt = computed(() => {
     );
   if (!box) return null;
   const top = box.y * zoom + ty;
-  const wide =
-    one.value?.type === "note" || one.value?.type === "group" ? 460 : 320;
+  const wide = { note: 460, group: 660, page: 320, card: 320 }[
+    one.value?.type ?? "page"
+  ];
   return {
     left: `${clamp(box.x * zoom + tx, 8, Math.max(8, size.w - wide))}px`,
     // Held by its lower edge: on two lines, it still covers nothing of it.
@@ -1979,7 +1981,7 @@ defineExpose({
         @office="emit('open', t)"
         @write="write(t)"
         @pull="pull"
-        @look="(fields) => patch(t.id, fields)"
+        @look="(fields) => look(t.id, fields)"
         @tick="(n, done) => tick(t as NoteEl, n, done)"
         @go="(way) => expand(byId.get(way.to)!)"
         @page="follow"
@@ -2190,9 +2192,12 @@ defineExpose({
             :w="w"
             @pick="formatNote"
           />
-          <NoteLook
-            v-if="one.type === 'note' && canEdit"
-            :note="one"
+          <ThingLook
+            v-if="
+              (one.type === 'note' || (one.type === 'group' && !editing)) &&
+              canEdit
+            "
+            :thing="one"
             :w="w"
             @look="(fields) => look(one!.id, fields)"
           />

@@ -2,9 +2,9 @@
 import type { AppCard, AppPageText } from "office-ext-sdk";
 import { computed, useTemplateRef } from "vue";
 import Icon from "./Icon.vue";
-import NoteLook from "./NoteLook.vue";
+import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
-import type { Box, NoteEl, Thing } from "./model";
+import type { Box, Look, Thing } from "./model";
 import PassageBar from "./PassageBar.vue";
 import TextView from "./TextView.vue";
 import { dayOf, kindOf, type Page } from "./useFacts";
@@ -42,7 +42,7 @@ const emit = defineEmits<{
   close: [];
   office: [];
   write: [];
-  look: [fields: Partial<NoteEl>];
+  look: [fields: Look];
   tick: [n: number, done: boolean];
   go: [way: Way];
   page: [id: string];
@@ -122,9 +122,9 @@ defineExpose({
       >
         {{ w.openOffice }}
       </button>
-      <NoteLook
+      <ThingLook
         v-else-if="thing.type === 'note' && canEdit"
-        :note="thing"
+        :thing="thing"
         :w="w"
         @look="(fields) => emit('look', fields)"
       />

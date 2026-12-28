@@ -23,10 +23,10 @@ export const dayOf = (card: AppCard, locale: string) =>
       }).format(new Date(`${card.dueOn}T00:00:00Z`))
     : "";
 
-/** What a thing is, with the icon of a note: "Note, risk". */
+/** What a thing is, with its icon: "Note, risk". */
 export const kindOf = (t: Thing, w: Words) =>
-  t.type === "note" && t.icon
-    ? `${w.note}, ${w.icons[t.icon].toLowerCase()}`
+  "icon" in t && t.icon
+    ? `${w.kinds[t.type]}, ${w.icons[t.icon].toLowerCase()}`
     : w.kinds[t.type];
 
 /** How many texts are kept, so that going back shows one at once. */

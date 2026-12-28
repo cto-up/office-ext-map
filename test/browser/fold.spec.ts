@@ -268,3 +268,92 @@ test("in French, in the dark, and on a narrow screen", async ({ page }) => {
   await expect(f.getByRole("button", { name: "Déplier" })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath("phone.png") });
 });
+
+test("a group has an icon and a colour, light around its things and full once folded", async ({
+  page,
+}) => {
+  const f = await open(page);
+  const g = f.locator('[data-id="g2"]');
+  const back = () => g.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const plain = await back();
+  await g.locator(".head").click();
+  await f.getByRole("button", { name: "Pink" }).click();
+  await f.getByRole("button", { name: "Icon", exact: true }).click();
+  await f.getByRole("searchbox", { name: "Find an icon" }).fill("goal");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await stored(page, "g2"))!.icon).toBe("goal");
+  expect((await stored(page, "g2"))!.color).toBe("pink");
+  await expect(g).toHaveAttribute("aria-label", "Group, goal: What we decided");
+  const light = await back();
+  expect(light).not.toBe(plain);
+  await page.screenshot({ path: test.info().outputPath("tint.png") });
+  await g.locator(".mark").dblclick();
+  await still(f);
+  expect(await back()).toBe("rgb(248, 207, 216)");
+  await page.screenshot({ path: test.info().outputPath("full.png") });
+  for (let i = 0; i < 6; i++)
+    await f.getByRole("button", { name: "Zoom out" }).click();
+  const [mark, all] = [
+    (await g.locator(".mark").boundingBox())!,
+    (await g.boundingBox())!,
+  ];
+  expect(mark.height / all.height).toBeGreaterThan(0.75);
+  await page.screenshot({ path: test.info().outputPath("afar.png") });
+  await f.getByRole("button", { name: "Show the whole map" }).click();
+  await g.locator(".mark").click();
+  await f.getByRole("button", { name: "No colour" }).click();
+  await f.getByRole("button", { name: "Icon", exact: true }).click();
+  await f.getByRole("menuitem", { name: "No icon" }).click();
+  await expect(g.locator(".mark")).toHaveCount(0);
+  expect((await stored(page, "g2"))!.color).toBe("");
+});
+
+for (const dark of [false, true])
+  test(`on each colour a group reads well, ${dark ? "dark" : "light"}`, async ({
+    page,
+  }) => {
+    const colors = ["", "yellow", "orange", "pink", "purple", "blue", "green"];
+    const all: Record<string, any> = { m1: elements().m1 };
+    colors.forEach((color, i) => {
+      for (const folded of [false, true])
+        all[`${color}${folded}`] = {
+          type: "group",
+          map: "m1",
+          title: `Group ${color}`,
+          icon: "risk",
+          color,
+          folded,
+          x: (i % 4) * 330,
+          y: Math.floor(i / 4) * 420 + (folded ? 210 : 0),
+          w: 300,
+          h: 190,
+        };
+      all[`n${i}`] = {
+        ...elements().n1!,
+        x: (i % 4) * 330 + 40,
+        y: Math.floor(i / 4) * 420 + 800,
+        w: 200,
+        h: 100,
+        ...(color && { color }),
+      };
+      // One that the team cannot open: grey words, on the group itself.
+      all[`p${i}`] = {
+        ...elements().shut!,
+        x: (i % 4) * 330 + 40,
+        y: Math.floor(i / 4) * 420 + 60,
+        w: 200,
+      };
+    });
+    const f = await open(page, { dark, elements: all });
+    await expect(f.locator(".folded")).toHaveCount(7);
+    await page.screenshot({ path: test.info().outputPath("colours.png") });
+    expect(
+      (
+        await new AxeBuilder({ page: page as never })
+          .include(["#ana", ".layer"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await f.getByRole("button", { name: "Outline" }).click();
+    await expect(f.locator(".rows h2 svg")).toHaveCount(14);
+  });

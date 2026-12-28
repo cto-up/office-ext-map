@@ -186,6 +186,7 @@ const en = {
     link: "Link",
   },
   color: "Colour",
+  noColor: "No colour",
   colors: {
     yellow: "Yellow",
     orange: "Orange",
@@ -476,6 +477,7 @@ const fr: Words = {
     link: "Lien",
   },
   color: "Couleur",
+  noColor: "Sans couleur",
   colors: {
     yellow: "Jaune",
     orange: "Orange",
