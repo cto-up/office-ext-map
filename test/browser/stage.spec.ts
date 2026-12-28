@@ -345,3 +345,22 @@ test("all of a full map folds into one box and out of it smoothly on a slow comp
   await smooth(page, "Enter", ".group", `${browserName} unfolding`);
   await expect(f.locator('[data-id="p150"]')).toBeVisible();
 });
+
+test("half of a full map folds, and the other half comes closer, smoothly on a slow computer", async ({
+  page,
+  browserName,
+}) => {
+  await slow(page, browserName);
+  const all = full();
+  delete all.p299;
+  all.g = {
+    ...{ type: "group", map: "m1", title: "Half" },
+    ...{ x: -15, y: -60, w: 2690, h: 2800 },
+  };
+  const f = await open(page, { elements: all });
+  await f.locator('[data-id="g"]').focus();
+  await page.keyboard.press("Enter");
+  await smooth(page, "Enter", ".group", `${browserName} closing`);
+  await expect(f.locator('[data-id="p0"]')).toHaveCount(0);
+  await smooth(page, "Enter", ".group", `${browserName} opening up`);
+});

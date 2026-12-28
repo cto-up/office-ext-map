@@ -206,6 +206,7 @@ const en = {
   startFoldedHint: "For everyone, when the map is opened",
   inside: (n: number) => (n ? `${n} thing${s(n)}` : "Nothing in it"),
   foldedSaid: (n: number) => `folded, ${n} thing${s(n)} in it`,
+  arrowsN: (n: number) => `${n} arrow${s(n)}`,
   arrowsSaid: (n: number, from: string, to: string) =>
     `${n} arrows from ${from} to ${to}`,
   noGroup: "In no group",
@@ -497,6 +498,7 @@ const fr: Words = {
   startFoldedHint: "Pour tout le monde, à l'ouverture de la carte",
   inside: (n) => (n ? `${n} élément${x(n)}` : "Rien dedans"),
   foldedSaid: (n) => `replié, ${n} élément${x(n)} dedans`,
+  arrowsN: (n) => `${n} flèche${x(n)}`,
   arrowsSaid: (n, from, to) => `${n} flèches de ${from} à ${to}`,
   noGroup: "Dans aucun groupe",
   to: (label, title) => `${label || "vers"} : ${title}`,

@@ -12,6 +12,7 @@ import {
   watch,
 } from "vue";
 import { tickText, type TextFormat } from "office-ext-sdk/text";
+import { closeUp } from "./closeUp";
 import DropDown, { type Choice } from "./DropDown.vue";
 import Formats from "./Formats.vue";
 import Icon from "./Icon.vue";
@@ -213,9 +214,104 @@ watch(
   },
   { immediate: true },
 );
-/** Where a thing is once nothing moves, with nothing open. */
-const restAt = (t: Thing) =>
-  folds.value.has(t.id) ? foldedBox(boxOf(t)) : boxOf(t);
+// ---- The space that folded groups leave closes up, on this screen only
+
+const STILL = { dx: 0, dy: 0 };
+type Shift = typeof STILL;
+/** What is in a folded group, as soon as it starts to fold. */
+const gone = computed(() => hiddenIn(inside.value, folds.value));
+const seen = computed(() => things.value.filter((t) => !gone.value.has(t.id)));
+const close = computed(() => closeUp(seen.value, folds.value));
+/** How far from its saved place each thing is seen. */
+const offs = computed(() => {
+  const by = new Map<string, Shift>();
+  if (!folds.value.size) return by;
+  for (const t of things.value) {
+    const m = middle(boxOf(byId.value.get(gone.value.get(t.id) ?? t.id)!));
+    const at = close.value.to(m);
+    by.set(t.id, { dx: at.x - m.x, dy: at.y - m.y });
+  }
+  return by;
+});
+/** On the way there, from where things were seen. */
+const slide = shallowRef<{ from: Map<string, Shift>; p: number } | null>(null);
+function offOf(id: string): Shift {
+  const to = offs.value.get(id) ?? STILL;
+  const from = slide.value?.from.get(id);
+  if (!from) return to;
+  const { p } = slide.value!;
+  return {
+    dx: from.dx + (to.dx - from.dx) * p,
+    dy: from.dy + (to.dy - from.dy) * p,
+  };
+}
+/** What stays where it is on the screen while the rest moves around it. */
+let pinned = "";
+let anchor = "";
+let sliding = 0;
+/** Where things were last seen. */
+let lastLaid: ReadonlyMap<string, Box> = new Map();
+watch(close, (_, before) => {
+  const from = new Map<string, Shift>();
+  let moves = false;
+  for (const t of things.value) {
+    const was = lastLaid.get(t.id);
+    const b = boxOf(t);
+    const m = middle(b);
+    const at = before.to(m);
+    const { dx, dy } = shifts.value.get(t.id) ?? STILL;
+    from.set(
+      t.id,
+      was
+        ? { dx: was.x - b.x - dx, dy: was.y - b.y - dy }
+        : { dx: at.x - m.x, dy: at.y - m.y },
+    );
+    const to = offs.value.get(t.id) ?? STILL;
+    const now = from.get(t.id)!;
+    moves ||= Math.hypot(now.dx - to.dx, now.dy - to.dy) > 0.5;
+  }
+  const added = things.value.find((t) => !lastLaid.has(t.id))?.id;
+  // Office's answer comes while things still move: the same one stays.
+  const pin = pinned || added || (sliding ? anchor : "");
+  pinned = "";
+  if (!moves || !lastLaid.size) return;
+  anchor = pin;
+  cancelAnimationFrame(sliding);
+  const steady = !!pin && !(playing && riding);
+  let was = from.get(pin);
+  animate(
+    480,
+    (t) => {
+      slide.value = t < 1 ? { from, p: ease(t) } : null;
+      const now = offOf(pin);
+      if (steady && was) {
+        const { zoom, tx, ty } = view.value;
+        view.value = {
+          zoom,
+          tx: tx - (now.dx - was.dx) * zoom,
+          ty: ty - (now.dy - was.dy) * zoom,
+        };
+      }
+      was = now;
+    },
+    (frame) => (sliding = frame),
+  );
+});
+onBeforeUnmount(() => cancelAnimationFrame(sliding));
+/** Where a thing is seen once nothing moves, with nothing open. */
+function restAt(t: Thing): Box {
+  const b = folds.value.has(t.id) ? foldedBox(boxOf(t)) : boxOf(t);
+  const { dx, dy } = offs.value.get(t.id) ?? STILL;
+  return { ...b, x: b.x + dx, y: b.y + dy };
+}
+/** A move on the screen, as it is saved. */
+function savedMove({ lead, dx, dy }: Move): Shift {
+  const t = byId.value.get(lead);
+  if (!t || !folds.value.size) return { dx, dy };
+  const [m, at] = [middle(boxOf(t)), middle(restAt(t))];
+  const to = close.value.from({ x: at.x + dx, y: at.y + dy });
+  return { dx: to.x - m.x, dy: to.y - m.y };
+}
 
 // ---- What is seen
 
@@ -247,8 +343,9 @@ onMounted(() => {
 onBeforeUnmount(() => watcher.disconnect());
 watch(things, () => !looked && things.value.length && first());
 
+const wholeView = () => fit(unionOf(seen.value.map(restAt)), size.w, size.h);
 function fitAll() {
-  view.value = fit(unionOf(things.value.map(boxOf)), size.w, size.h);
+  view.value = wholeView();
 }
 function lookAt(t: Thing) {
   view.value = viewOn(restAt(t), Math.max(view.value.zoom, 0.6), size);
@@ -285,7 +382,7 @@ const acts = shallowRef<Opening[]>([]);
 /** The group the view is on. */
 const framed = ref("");
 /** Where the view was before anything was open. */
-let home: View | null = null;
+let home: { view: View; folds: ReadonlySet<string> } | null = null;
 /** The person moved the view: it is not moved back. */
 let steered = false;
 /** The view goes with what plays. */
@@ -306,9 +403,9 @@ function steer() {
   filled.value = false;
   framed.value = "";
 }
-const viewFor = (t: Thing) => viewOn(boxOf(t), stageZoom(size), size);
+const viewFor = (t: Thing) => viewOn(restAt(t), stageZoom(size), size);
 function opening(t: Thing, p: number): Opening {
-  const box = boxOf(t);
+  const box = restAt(t);
   const { w, h } = t.type === "group" ? box : openSize(size);
   return { id: t.id, p, box, w: Math.max(w, box.w), h: Math.max(h, box.h) };
 }
@@ -363,7 +460,7 @@ function expand(t: Thing, { back = false } = {}) {
   rest();
   const was = openId.value || framed.value;
   if (!was) {
-    home = view.value;
+    home = { view: view.value, folds: folds.value };
     steered = false;
     if (ended) {
       path.value = [];
@@ -388,7 +485,7 @@ function expand(t: Thing, { back = false } = {}) {
   unfold(t.id);
   choose([t.id]);
   if (t.type === "group") {
-    play("", fit(boxOf(t), size.w, size.h, 1.6));
+    play("", fit(restAt(t), size.w, size.h, 1.6));
     framed.value = t.id;
     return focusOn(t.id);
   }
@@ -401,8 +498,10 @@ function fold(t: GroupEl) {
   settle();
   rest();
   const open = openId.value || framed.value;
-  if (open === t.id || upFrom(inside.value, open).includes(t.id)) collapse();
+  const back = open === t.id || upFrom(inside.value, open).includes(t.id);
+  pinned = t.id;
   foldTo(new Set([...folds.value, t.id]));
+  if (back) collapse();
 }
 /** Folds a group, or unfolds it and shows it whole. */
 function toggle(t: GroupEl) {
@@ -413,12 +512,22 @@ function toggle(t: GroupEl) {
 }
 const act = (t: Thing) => (t.type === "group" ? toggle(t) : expand(t));
 const opened = () => sheet.value?.find((s) => s.id() === openId.value);
+/** Where the view was. With other groups folded since, that place is
+ * elsewhere: the thing one comes from is in the middle. */
+function homeFrom(id: string): View | null {
+  if (!home) return null;
+  const same =
+    home.folds.size === folds.value.size &&
+    [...home.folds].every((g) => folds.value.has(g));
+  const t = byId.value.get(gone.value.get(id) ?? id);
+  return same || !t ? home.view : viewOn(restAt(t), home.view.zoom, size);
+}
 /** Back to its place, and the view to where it was. */
 function collapse() {
   const id = openId.value || framed.value;
   if (!id) return;
   framed.value = "";
-  play("", steered ? null : home);
+  play("", steered ? null : homeFrom(id));
   focusOn(id);
 }
 /** The whole map, with the way of the story on it. */
@@ -426,7 +535,7 @@ function pullBack() {
   framed.value = "";
   steered = false;
   ended = true;
-  play("", fit(unionOf(things.value.map(boxOf)), size.w, size.h));
+  play("", wholeView());
 }
 const endOf = (arrow: ArrowEl, end: "from" | "to"): Way[] => {
   const t = byId.value.get(seenAs(arrow[end]));
@@ -487,14 +596,9 @@ const joined = computed(() => {
 });
 watch(things, () => {
   if (openId.value && !byId.value.has(openId.value)) play("", null);
-  else if (acts.value.length && !playing)
-    acts.value = acts.value.flatMap((a) => {
-      const t = byId.value.get(a.id);
-      return t ? [opening(t, a.p)] : [];
-    });
 });
-watch(size, () => {
-  if (!playing)
+watch([things, size, offs], () => {
+  if (!playing && acts.value.length)
     acts.value = acts.value.flatMap((a) => {
       const t = byId.value.get(a.id);
       return t ? [opening(t, a.p)] : [];
@@ -517,7 +621,7 @@ const visible = computed(() => {
   const box = sight.value;
   if (things.value.length <= 100) return drawn.value;
   return drawn.value.filter((t) => {
-    const b = boxOf(t);
+    const b = restAt(t);
     return (
       selected.value.has(t.id) ||
       (b.x < box.x + box.w &&
@@ -642,7 +746,8 @@ function addGroup(at?: { x: number; y: number }) {
   };
   begin(el);
 }
-const centre = () => toMap(view.value, size.w / 2, size.h / 2);
+const centre = () =>
+  close.value.from(toMap(view.value, size.w / 2, size.h / 2));
 /** By keyboard, a tool acts at once, where there is room. */
 function useTool(t: Tool, byKey: boolean) {
   if (t === "group" && (byKey || selected.value.size)) return void addGroup();
@@ -703,6 +808,8 @@ function pickArrow(id: string) {
 // ---- Moving
 
 interface Move {
+  /** The one that is held; the others follow it. */
+  lead: string;
   ids: Set<string>;
   dx: number;
   dy: number;
@@ -914,6 +1021,7 @@ function moved(e: PointerEvent) {
         zoom,
       );
       move.value = {
+        lead: held.id,
         ids: held.ids,
         dx: Math.round(dx + near.dx),
         dy: Math.round(dy + near.dy),
@@ -967,7 +1075,9 @@ async function up(e: PointerEvent) {
   dragged = h.moved;
   const at = toMap(view.value, spot(e).x, spot(e).y);
   if (h.is === "tool")
-    return void (tool.value === "note" ? addNote(at) : addGroup(at));
+    return void (tool.value === "note" ? addNote : addGroup)(
+      close.value.from(at),
+    );
   if (h.is === "words") return void toWords();
   if (h.is === "link") {
     const to = h.moved ? reached(at) : "";
@@ -1026,10 +1136,11 @@ async function up(e: PointerEvent) {
   }
   pending = on = "";
   if (h.is === "thing" && move.value) {
-    const { ids, dx, dy } = move.value;
+    const { dx, dy } = savedMove(move.value);
+    pinned = h.id;
     emit("select", h.id);
     // What was moved is at its place at once: nothing is left to shift.
-    void shift(ids, dx, dy);
+    void shift(move.value.ids, dx, dy);
     move.value = null;
     tell(at);
   }
@@ -1138,7 +1249,7 @@ const addAt = computed(() => {
   const t = adding.value && byId.value.get(adding.value.from);
   if (!adding.value || !t) return null;
   const { side, end } = adding.value;
-  return end ?? beyond(boxOf(t), side, { w: 0, h: 0 });
+  return end ?? beyond(nowAt(t), side, { w: 0, h: 0 });
 });
 const menuAt = computed(() => {
   if (!addAt.value) return {};
@@ -1146,7 +1257,7 @@ const menuAt = computed(() => {
   const [x, y] = [addAt.value.x * zoom + tx, addAt.value.y * zoom + ty];
   const [right, low] = [Math.max(8, size.w - 300), Math.max(8, size.h - 260)];
   // Moved up for want of room, it goes beside what the arrow leaves.
-  const b = boxOf(byId.value.get(adding.value!.from)!);
+  const b = nowAt(byId.value.get(adding.value!.from)!);
   const beside = (b.x + b.w) * zoom + tx + 12;
   return {
     left: `${clamp(y > low && beside <= right ? Math.max(x, beside) : x, 8, right)}px`,
@@ -1163,8 +1274,9 @@ function grow(what: string) {
   const a = adding.value;
   const t = a && byId.value.get(a.from);
   if (!a || !t) return;
-  if (what !== "note") return emit("grow", what, a.from, a.side, a.end);
-  const el = noteBeside(t, a.side, a.end);
+  const end = a.end && close.value.from(a.end);
+  if (what !== "note") return emit("grow", what, a.from, a.side, end);
+  const el = noteBeside(t, a.side, end);
   begin(el, [put(arrowTo(t.id, el.id))]);
 }
 const noteBeside = (t: Thing, side: Side, end?: Point, text = ""): NoteEl => ({
@@ -1179,10 +1291,11 @@ const noteBeside = (t: Thing, side: Side, end?: Point, text = ""): NoteEl => ({
 
 // ---- Words out of an open page
 
-async function pull(what: "note" | "page", words: string, end?: Point) {
+async function pull(what: "note" | "page", words: string, at?: Point) {
   const t = byId.value.get(openId.value);
   if (!t || !canEdit.value) return;
-  const side = end && end.x < boxOf(t).x + boxOf(t).w / 2 ? "left" : "right";
+  const side = at && at.x < middle(nowAt(t)).x ? "left" : "right";
+  const end = at && close.value.from(at);
   if (what === "page") return emit("grow", what, t.id, side, end, words);
   const el = noteBeside(t, side, end, words);
   if (await props.maps.change([put(el), put(arrowTo(t.id, el.id))]))
@@ -1198,7 +1311,7 @@ function dragStart(e: DragEvent) {
     const t = byId.value.get(openId.value);
     if (!t) return;
     nearer = view.value;
-    play(t.id, viewOn(boxOf(t), view.value.zoom * 0.6, size));
+    play(t.id, viewOn(restAt(t), view.value.zoom * 0.6, size));
   });
 }
 function dragEnd() {
@@ -1274,11 +1387,12 @@ function tell(at = shownAt) {
   if (acts.value.length) return;
   shownAt = at;
   const m = move.value;
+  const place = close.value.from(at);
   props.app.sendPresence({
     map: props.map.id,
-    x: Math.round(at.x),
-    y: Math.round(at.y),
-    ...(m && { move: { ids: [...m.ids].slice(0, 40), dx: m.dx, dy: m.dy } }),
+    x: Math.round(place.x),
+    y: Math.round(place.y),
+    ...(m && { move: { ids: [...m.ids].slice(0, 40), ...savedMove(m) } }),
   });
 }
 interface Seen {
@@ -1286,28 +1400,41 @@ interface Seen {
   y: number;
   move?: { ids: string[]; dx: number; dy: number };
 }
-const seen = (p: AppPresence) => p.data as Partial<Seen>;
+const tells = (p: AppPresence) => p.data as Partial<Seen>;
 /** How far each thing is from its place: my own move first, then theirs. */
 const shifts = computed(() => {
   const by = new Map<string, { dx: number; dy: number }>();
   for (const p of props.others) {
-    const m = seen(p).move;
+    const m = tells(p).move;
     if (m && Array.isArray(m.ids))
       for (const id of m.ids) by.set(id, { dx: +m.dx || 0, dy: +m.dy || 0 });
   }
   if (move.value) for (const id of move.value.ids) by.set(id, move.value);
   return by;
 });
-const STILL = { dx: 0, dy: 0 };
+const laid = computed(
+  () =>
+    new Map(
+      things.value.map((t): [string, Box] => {
+        const b = boxOf(t);
+        const off = offOf(t.id);
+        const { dx, dy } = shifts.value.get(t.id) ?? STILL;
+        const s = stretch.value?.id === t.id ? stretch.value : { dw: 0, dh: 0 };
+        return [
+          t.id,
+          {
+            x: b.x + dx + off.dx,
+            y: b.y + dy + off.dy,
+            w: b.w + s.dw,
+            h: b.h + s.dh,
+          },
+        ];
+      }),
+    ),
+);
+watch(laid, (now) => (lastLaid = now), { flush: "post", immediate: true });
 const boxes = computed(() => {
-  const placed = new Map(
-    things.value.map((t): [string, Box] => {
-      const b = boxOf(t);
-      const { dx, dy } = shifts.value.get(t.id) ?? STILL;
-      const s = stretch.value?.id === t.id ? stretch.value : { dw: 0, dh: 0 };
-      return [t.id, { x: b.x + dx, y: b.y + dy, w: b.w + s.dw, h: b.h + s.dh }];
-    }),
-  );
+  const placed = new Map(laid.value);
   const small = new Map(
     [...tuck.value.keys()].flatMap((id): [string, Box][] => {
       const b = placed.get(id);
@@ -1353,10 +1480,10 @@ function drawnAt(t: Thing) {
 const nowAt = (t: Thing): Box => boxes.value.get(t.id) ?? boxOf(t);
 const pointers = computed(() =>
   props.others.flatMap((p) => {
-    const { x, y } = seen(p);
+    const { x, y } = tells(p);
     if (typeof x !== "number" || typeof y !== "number") return [];
     const { tx, ty, zoom } = view.value;
-    const at = roomFor({ x, y, w: 0, h: 0 }, acts.value);
+    const at = roomFor({ ...close.value.to({ x, y }), w: 0, h: 0 }, acts.value);
     return [
       {
         id: p.connId,
@@ -1376,7 +1503,13 @@ const pointers = computed(() =>
 const joins = computed(() => {
   const by = new Map<
     string,
-    { a: ArrowEl; from: Thing; to: Thing; many: number }
+    {
+      a: ArrowEl;
+      from: Thing;
+      to: Thing;
+      many: number;
+      says: Set<string>;
+    }
   >();
   for (const a of here.value.arrows) {
     const from = byId.value.get(seenAs(a.from));
@@ -1384,24 +1517,35 @@ const joins = computed(() => {
     if (!from || !to || from === to) continue;
     const key = hidden.value.size ? `${from.id}>${to.id}` : a.id;
     const twin = by.get(key);
-    if (twin) twin.many++;
-    else by.set(key, { a, from, to, many: 1 });
+    const join = twin ?? { a, from, to, many: 0, says: new Set() };
+    join.many++;
+    if (a.label) join.says.add(a.label);
+    if (!twin) by.set(key, join);
   }
-  return [...by.values()];
+  return [...by.values()].map(({ says, ...join }) => ({
+    ...join,
+    words:
+      says.size === 1
+        ? [...says][0]!
+        : join.many > 1
+          ? props.w.arrowsN(join.many)
+          : "",
+  }));
 });
 const arrows = computed(() =>
-  joins.value.flatMap(({ a, from, to, many }) => {
-    const both = tuck.value.size ? upFrom(inside.value, to.id) : [];
-    const opacity = both.length
-      ? left(upFrom(inside.value, from.id).filter((g) => both.includes(g)))
-      : 1;
-    // Hundreds that fade would make the move stutter.
-    if (opacity < 1 && things.value.length > 100) return [];
+  joins.value.flatMap(({ a, from, to, many, words }) => {
+    const [into, out] = tuck.value.size
+      ? [upFrom(inside.value, to.id), upFrom(inside.value, from.id)]
+      : [[], []];
+    // Hundreds that change at each step would make the move stutter.
+    if (things.value.length > 100 && left([...into, ...out]) < 1) return [];
+    const opacity = left(out.filter((g) => into.includes(g)));
     const way = wayOf(nowAt(from), nowAt(to));
     return [
       {
         a,
         many,
+        words,
         opacity,
         points: way.points,
         d: pathOf(way.points),
@@ -1653,6 +1797,7 @@ function key(e: KeyboardEvent) {
     nudged = id;
     const was = move.value ?? {
       ids: withInside(ids, things.value),
+      lead: id,
       dx: 0,
       dy: 0,
     };
@@ -1670,7 +1815,11 @@ function settle() {
   clearTimeout(later);
   later = undefined;
   const [m, s] = [move.value, stretch.value];
-  if (m) void shift(m.ids, m.dx, m.dy);
+  if (m) {
+    const { dx, dy } = savedMove(m);
+    pinned = m.lead;
+    void shift(m.ids, dx, dy);
+  }
   if (s) void resize(s.id, s.dw, s.dh);
   move.value = stretch.value = null;
   nudged = "";
@@ -1913,19 +2062,19 @@ defineExpose({
         />
       </svg>
       <template
-        v-for="{ a, x, y, many, opacity } in visibleArrows"
+        v-for="{ a, x, y, many, words: says, opacity } in visibleArrows"
         :key="`l-${a.id}`"
       >
         <span
-          v-if="a.label && many === 1"
+          v-if="says"
           class="label"
-          :data-arrow="a.id"
+          :data-arrow="many > 1 ? undefined : a.id"
           :style="{
             transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`,
             opacity: opacity < 1 ? opacity : undefined,
           }"
           dir="auto"
-          >{{ a.label }}</span
+          >{{ says }}</span
         >
       </template>
       <ThingBox

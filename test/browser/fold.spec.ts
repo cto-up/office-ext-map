@@ -357,3 +357,170 @@ for (const dark of [false, true])
     await f.getByRole("button", { name: "Outline" }).click();
     await expect(f.locator(".rows h2 svg")).toHaveCount(14);
   });
+
+test.describe("three groups side by side", () => {
+  const IDS = ["ga", "gb", "gc"];
+  const row = (folded: boolean) => {
+    const all: Record<string, any> = { m1: elements().m1 };
+    IDS.forEach((id, i) => {
+      const x = i * 659;
+      all[id] = {
+        ...{ type: "group", map: "m1", x, y: 0, w: 607, h: 843, folded },
+        title: ["What is lost", "A day", "And you?"][i],
+      };
+      for (let n = 0; n < 6; n++)
+        all[`${id}${n}`] = {
+          ...{ type: "note", map: "m1", w: 180, h: 145, text: `${id} ${n}` },
+          x: x + 21 + (n % 3) * 192,
+          y: 50 + Math.floor(n / 3) * 157,
+          color: (["pink", "blue", "green"] as const)[i],
+        };
+    });
+    const arrow = (from: string, to: string, label = "") => ({
+      ...{ type: "arrow", map: "m1", from, to, label },
+    });
+    all.x1 = arrow("ga2", "gb0", "What if");
+    all.x2 = arrow("gb1", "gc0");
+    all.x3 = arrow("gb2", "gc1");
+    return all;
+  };
+  const at = async (f: FrameLocator, id: string) =>
+    (await f.locator(`[data-id="${id}"]`).boundingBox())!;
+  const right = (b: { x: number; width: number }) => b.x + b.width;
+
+  test("all folded, they are close together with their links and words; one unfolds between the others", async ({
+    page,
+  }) => {
+    const f = await open(page, { elements: row(true) });
+    await expect(f.locator(".thing")).toHaveCount(3);
+    let [a, b, c] = await Promise.all(IDS.map((id) => at(f, id)));
+    const start = a!.x;
+    // Nothing is made smaller to show them all.
+    expect(a!.width).toBeCloseTo(240, 0);
+    expect(b!.x - right(a!)).toBeCloseTo(160, 0);
+    expect(c!.x - right(b!)).toBeCloseTo(160, 0);
+    await expect(f.locator(".arrow")).toHaveCount(2);
+    const words = f.locator(".label");
+    await expect(words).toHaveText(["What if", "2 arrows"]);
+    const says = (await words.first().boundingBox())!;
+    expect(says.x).toBeGreaterThan(right(a!));
+    expect(right(says)).toBeLessThan(b!.x);
+    await page.screenshot({ path: test.info().outputPath("row.png") });
+
+    await press(f, "gb");
+    await still(f);
+    [a, b, c] = await Promise.all(IDS.map((id) => at(f, id)));
+    expect(b!.width / a!.width).toBeCloseTo(607 / 240, 1);
+    expect(b!.x).toBeGreaterThan(right(a!));
+    expect(c!.x).toBeGreaterThan(right(b!));
+    await page.screenshot({ path: test.info().outputPath("middle.png") });
+    await press(f, "gb");
+    await still(f);
+    expect((await at(f, "ga")).x).toBeCloseTo(start, 0);
+    expect((await at(f, "gb")).width).toBeCloseTo(240, 0);
+    expect(await stored(page, "gc")).toMatchObject({ x: 1318, y: 0 });
+  });
+
+  test("the group that folds stays under the pointer", async ({ page }) => {
+    const f = await open(page, { elements: row(false) });
+    const centre = async (id: string) => {
+      const b = await at(f, id);
+      return b.x + b.width / 2;
+    };
+    await press(f, "ga");
+    await still(f);
+    const was = await centre("gc");
+    await press(f, "gc");
+    await still(f);
+    expect(await centre("gc")).toBeCloseTo(was, 0);
+    await press(f, "gb");
+    await still(f);
+    const [b, c] = [await at(f, "gb"), await at(f, "gc")];
+    expect(c.x - right(b)).toBeLessThan(170);
+  });
+
+  test("a note dropped between two folded groups stays there, and is in none", async ({
+    page,
+  }) => {
+    const f = await open(page, { elements: row(true) });
+    const [a, b] = [await at(f, "ga"), await at(f, "gb")];
+    const x = (right(a) + b.x) / 2;
+    const y = a.y + 300;
+    await f.getByRole("button", { name: "Add a note" }).click();
+    await page.mouse.click(x, y);
+    await page.keyboard.type("Between");
+    await page.keyboard.press("Escape");
+    await still(f);
+    const note = (await thing(f, "Note: Between").boundingBox())!;
+    expect(note.x + note.width / 2).toBeCloseTo(x, 0);
+    await expect(f.locator(".folded")).toHaveCount(3);
+    expect(right(await at(f, "ga"))).toBeLessThan(note.x);
+    expect((await at(f, "gb")).x).toBeGreaterThan(right(note));
+    const saved = await page.evaluate(
+      () =>
+        Object.values(window.office.elements).find(
+          (e) => e.text === "Between",
+        ) as any,
+    );
+    expect(saved.x + saved.w / 2).toBeGreaterThan(607);
+    expect(saved.x + saved.w / 2).toBeLessThan(659);
+    await page.screenshot({ path: test.info().outputPath("between.png") });
+
+    // Dragged, it stays where it is let go.
+    const to = { x: note.x + 60, y: note.y + 20 };
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 20, to.y + 60, { steps: 4 });
+    await page.mouse.up();
+    await still(f);
+    const now = (await thing(f, "Note: Between").boundingBox())!;
+    expect(now.x).toBeCloseTo(note.x + 20, -1);
+    expect(now.y).toBeCloseTo(note.y + 60, -1);
+    await expect(f.locator(".folded")).toHaveCount(3);
+  });
+
+  test("what another person moves is seen at its place, whatever each has folded", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1400, height: 1600 });
+    const all = row(false);
+    const { ana, bob } = await openOffice(
+      page,
+      [
+        { id: "ana", path: "m1", locale: "en-GB" },
+        { id: "bob", path: "m1", locale: "en-GB" },
+      ],
+      { elements: all },
+    );
+    await expect(ana!.locator(".thing").first()).toBeVisible();
+    await expect(bob!.locator(".thing").first()).toBeVisible();
+    await press(ana!, "ga");
+    await press(ana!, "gb");
+    await still(ana!);
+    const inGroup = async (f: FrameLocator) => {
+      const [g, n] = [await at(f, "gc"), await at(f, "gc4")];
+      return [(n.x - g.x) / g.width, (n.y - g.y) / g.height];
+    };
+    const b = await at(ana!, "gc4");
+    await page.mouse.move(b.x + 20, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 30, b.y + b.height / 2 + 60, { steps: 5 });
+    await expect(bob!.locator(".pointer")).toHaveCount(1);
+    const near = async () => {
+      const [mine, theirs] = [await inGroup(ana!), await inGroup(bob!)];
+      return Math.max(
+        Math.abs(mine[0]! - theirs[0]!),
+        Math.abs(mine[1]! - theirs[1]!),
+      );
+    };
+    await expect.poll(near).toBeLessThan(0.02);
+    const [tip, note] = [
+      (await bob!.locator(".pointer svg").boundingBox())!,
+      await at(bob!, "gc4"),
+    ];
+    expect(tip.x + 4).toBeGreaterThan(note.x);
+    expect(tip.x).toBeLessThan(right(note));
+    await page.mouse.up();
+    await expect.poll(near).toBeLessThan(0.02);
+  });
+});
