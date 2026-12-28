@@ -11,6 +11,16 @@ import { cut } from "./model";
 
 export type Page = Extract<AppPageRef, { title: string }>;
 
+/** The day a card is due, in few letters. */
+export const dayOf = (card: AppCard, locale: string) =>
+  card.dueOn
+    ? new Intl.DateTimeFormat(locale, {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(`${card.dueOn}T00:00:00Z`))
+    : "";
+
 /** What one call of app.pages takes. */
 const MAX_PAGES_ASKED = 200;
 

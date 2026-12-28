@@ -671,6 +671,7 @@ button:disabled {
   top: 0;
   left: 0;
   z-index: 5;
+  padding: 0;
   transform-origin: 0 0;
 }
 .writing textarea {
@@ -1281,5 +1282,184 @@ dialog .seg [aria-pressed="true"] {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* The stage: what is open in the middle of the map */
+.sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(var(--r) + 6px);
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px hsl(var(--border)),
+    0 2px 6px rgb(0 0 0 / 0.08),
+    0 24px 60px rgb(0 0 0 / 0.22);
+  transform-origin: 0 0;
+  contain: layout style;
+  cursor: default;
+}
+.sheet header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 12px 0 32px;
+}
+.sheet .from {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.sheet .body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 32px 24px;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sheet .body:focus-visible {
+  outline-offset: -3px;
+}
+.sheet h2 {
+  margin-bottom: 14px;
+  font-size: 2rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.sheet .facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 1rem;
+}
+.sheet .words {
+  font-size: 1.375rem;
+  line-height: 1.45;
+}
+.sheet.note {
+  color: #1d1b14;
+}
+.sheet.note :is(.from, .muted) {
+  color: #4a4534;
+}
+.sheet nav {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 12px 16px;
+  border-top: 1px solid hsl(var(--border));
+}
+.sheet.note nav {
+  border-color: rgb(0 0 0 / 0.14);
+}
+.sheet nav ul {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sheet nav ul:last-child {
+  align-items: flex-end;
+}
+.sheet nav li {
+  max-width: 100%;
+}
+.sheet nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r);
+}
+.sheet nav button:not(:disabled):hover {
+  background: hsl(var(--foreground) / 0.07);
+}
+.sheet.note nav button:hover {
+  background: rgb(0 0 0 / 0.07);
+}
+.sheet nav button:disabled {
+  opacity: 0.6;
+}
+.sheet .said-by {
+  flex: none;
+  max-width: 45%;
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet.note .said-by {
+  color: #4a4534;
+}
+.sheet .named {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet.small nav {
+  flex-direction: column;
+  gap: 4px;
+}
+.sheet.small nav ul {
+  flex: none;
+}
+.sheet.small :is(header, .body) {
+  padding-inline: 20px 12px;
+}
+.thing.open {
+  border-radius: calc(var(--r) + 6px);
+  outline: none;
+}
+.thing,
+.arrow,
+.label {
+  transition: opacity 0.4s;
+}
+:is(.thing, .arrow).dim {
+  opacity: 0.4;
+}
+.thing.told:not(.group) {
+  box-shadow:
+    0 0 0 2px hsl(var(--link, var(--ring)) / 0.55),
+    var(--lift);
+}
+.arrow.told .line {
+  stroke: var(--mark);
+  stroke-width: 2.5;
+}
+.writing.large textarea {
+  padding: 60px 32px 24px;
+  font-size: 1.375rem;
+  line-height: 1.45;
+}
+/* Each would be a picture of its own while it fades. */
+.canvas.many :is(.thing, .arrow, .label) {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thing,
+  .arrow,
+  .label {
+    transition: none;
   }
 }

@@ -1,0 +1,335 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type FrameLocator, type Page } from "@playwright/test";
+import { openOffice } from "./office";
+import { cards, docs, elements } from "./sample";
+
+const all = () => ({ docs: docs(), cards: cards(), elements: elements() });
+const thing = (f: FrameLocator, name: string) => f.getByRole("group", { name });
+const sheet = (f: FrameLocator, name: string) =>
+  f.getByRole("region", { name });
+const ACME = "Page: Interview notes: Acme";
+const PLANS = "Page: Decision: three plans";
+const LEGAL = "Card: Check the terms with Legal";
+const changes = (page: Page) =>
+  page.evaluate(
+    () => window.office.calls.filter((c) => c.method === "apply").length,
+  );
+
+async function open(page: Page, more = {}, path = "m1", locale = "en-GB") {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const { ana } = await openOffice(page, [{ id: "ana", path, locale }], {
+    ...all(),
+    ...more,
+  });
+  await expect(ana!.locator(".thing").first()).toBeVisible();
+  return ana!;
+}
+/** Until nothing moves any more. */
+const still = (f: FrameLocator) =>
+  expect
+    .poll(async () => {
+      const at = () =>
+        f
+          .locator(".layer")
+          .evaluate(
+            (l) =>
+              l.getAttribute("style")! +
+              [...l.querySelectorAll(".thing, .sheet")]
+                .map((x) => x.getAttribute("style"))
+                .join(),
+          );
+      const before = await at();
+      await f
+        .locator(".layer")
+        .evaluate(
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(r)),
+            ),
+        );
+      return before === (await at());
+    })
+    .toBe(true);
+const box = async (f: FrameLocator, name: string) =>
+  (await thing(f, name).boundingBox())!;
+
+test("a double press opens a page in the middle, the others make room, and another closes it", async ({
+  page,
+}) => {
+  const f = await open(page);
+  const [was, near] = [await box(f, PLANS), await box(f, LEGAL)];
+  await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
+  const plans = sheet(f, PLANS);
+  await expect(plans).toBeVisible();
+  await still(f);
+  const b = (await plans.boundingBox())!;
+  expect(Math.abs(b.x + b.width / 2 - 700)).toBeLessThan(2);
+  expect(b.width).toBeGreaterThan(600);
+  await expect(
+    plans.getByRole("heading", { name: "Decision: three plans" }),
+  ).toBeVisible();
+  const beside = await box(f, LEGAL);
+  expect(beside.x).toBeGreaterThan(b.x + b.width);
+  expect(beside.x).toBeLessThan(1400);
+  await page.screenshot({ path: test.info().outputPath("open.png") });
+  expect(
+    (
+      await new AxeBuilder({ page: page as never })
+        .include(["#ana", ".sheet"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+
+  await plans.getByText("Starter, Team and Company").dblclick();
+  await expect(plans).toHaveCount(0);
+  await still(f);
+  expect(await box(f, PLANS)).toEqual(was);
+  expect(await box(f, LEGAL)).toEqual(near);
+  expect(await changes(page)).toBe(0);
+  expect(
+    await page.evaluate(() =>
+      window.office.calls.some((c) => c.method === "openPage"),
+    ),
+  ).toBe(false);
+});
+
+test("a double press on another goes there: one closes while the next opens", async ({
+  page,
+}) => {
+  const f = await open(page);
+  await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
+  await still(f);
+  const at = await box(f, LEGAL);
+  await page.mouse.dblclick(at.x + 40, at.y + 40);
+  await expect(f.locator(".sheet")).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath("between.png") });
+  await still(f);
+  await expect(f.locator(".sheet")).toHaveCount(1);
+  const legal = sheet(f, LEGAL);
+  const b = (await legal.boundingBox())!;
+  expect(Math.abs(b.x + b.width / 2 - 700)).toBeLessThan(2);
+  await expect(legal).toContainText("Tom Hart");
+  await legal.getByRole("button", { name: "Open in Office" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.office.calls.some((c) => c.method === "openCard"),
+      ),
+    )
+    .toBe(true);
+  // The arrow followed is marked, on the whole map too.
+  await expect(f.locator('.arrow.told[data-arrow="a4"]')).toHaveCount(1);
+  await f.getByRole("button", { name: "Show the whole map" }).click();
+  await expect(f.locator(".sheet")).toHaveCount(0);
+  await still(f);
+  await expect(f.locator(".thing.told")).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath("told.png") });
+});
+
+test("a story is told along the arrows, by keys, by a presenter's remote and by the names below", async ({
+  page,
+}) => {
+  const f = await open(page);
+  await thing(f, ACME).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(sheet(f, ACME)).toBeVisible();
+  const note = sheet(f, "Note: A yearly price");
+  await page.keyboard.press("ArrowRight");
+  await expect(note).toBeVisible();
+  await page.keyboard.press("PageDown");
+  const plans = sheet(f, PLANS);
+  await expect(plans).toBeVisible();
+  // First where the story has not been, from the top.
+  await page.keyboard.press("ArrowRight");
+  await expect(sheet(f, "Card: Write the pricing page")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(plans).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(sheet(f, LEGAL)).toBeVisible();
+  await page.keyboard.press("PageUp");
+  await expect(plans).toBeVisible();
+  await plans.getByRole("button", { name: /leaves open/ }).click();
+  await expect(sheet(f, "Note: Open question")).toBeVisible();
+  // At the end of the arrows, it stays.
+  await page.keyboard.press("ArrowRight");
+  await still(f);
+  await expect(sheet(f, "Note: Open question")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(f.locator(".sheet")).toHaveCount(0);
+  await expect(thing(f, "Note: Open question")).toBeFocused();
+  expect(await changes(page)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(f.locator(".told")).toHaveCount(0);
+});
+
+test("a group is a chapter, and an empty place shows the whole map", async ({
+  page,
+}) => {
+  const f = await open(page);
+  const whole = await box(f, "Group: What we decided");
+  await f.getByText("What we decided", { exact: true }).dblclick();
+  await still(f);
+  const g = await box(f, "Group: What we decided");
+  expect(g.width).toBeGreaterThan(whole.width * 1.2);
+  expect(Math.abs(g.x + g.width / 2 - 700)).toBeLessThan(2);
+  await page.mouse.dblclick(700, g.y + g.height + 24);
+  await still(f);
+  expect((await box(f, "Group: What we decided")).width).toBeCloseTo(
+    whole.width,
+    0,
+  );
+  expect(await changes(page)).toBe(0);
+});
+
+test("a note opens to be read, and Write changes it there", async ({
+  page,
+}) => {
+  const f = await open(page);
+  await thing(f, "Note: Open question").dblclick();
+  const note = sheet(f, "Note: Open question");
+  await note.getByRole("button", { name: "Write" }).click();
+  const field = f.getByRole("textbox", { name: "Note" });
+  await expect(field).toBeFocused();
+  await still(f);
+  const [a, b] = [(await field.boundingBox())!, (await note.boundingBox())!];
+  expect(a.width).toBeCloseTo(b.width, 0);
+  await field.fill("They keep their price.");
+  await page.screenshot({ path: test.info().outputPath("write.png") });
+  await page.keyboard.press("Escape");
+  await expect(sheet(f, "Note: They keep their price.")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.office.elements.n2!.text))
+    .toBe("They keep their price.");
+});
+
+test("a page the team cannot open stays closed, and one taken off closes", async ({
+  page,
+}) => {
+  const f = await open(page);
+  await f.locator('[data-id="shut"]').dblclick({ position: { x: 90, y: 20 } });
+  await expect(f.locator(".sheet")).toHaveCount(0);
+  await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
+  await expect(sheet(f, PLANS)).toBeVisible();
+  await page.evaluate(() =>
+    window.office.apply([{ op: "del", id: "plans" }], "bob"),
+  );
+  await expect(f.locator(".sheet")).toHaveCount(0);
+});
+
+test("the view moved by hand while it opens is left where it is put", async ({
+  page,
+}) => {
+  const f = await open(page);
+  await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
+  await still(f);
+  await page.mouse.move(80, 860);
+  await page.mouse.wheel(200, 0);
+  const at = await box(f, ACME);
+  await page.keyboard.press("Escape");
+  await still(f);
+  const shift = (await box(f, ACME)).x - at.x;
+  expect(shift).toBeGreaterThan(150);
+  expect(shift).toBeLessThan(260);
+});
+
+test.describe("with less motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  test("it is there at once", async ({ page }) => {
+    const f = await open(page);
+    await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
+    const b = (await sheet(f, PLANS).boundingBox())!;
+    expect(Math.abs(b.x + b.width / 2 - 700)).toBeLessThan(2);
+  });
+});
+
+test("in French, in the dark, and on a phone", async ({ page }) => {
+  const f = await open(page, { dark: true }, "m1/plans", "fr");
+  await f.locator('[data-id="plans"]').dblclick({ position: { x: 60, y: 40 } });
+  await still(f);
+  await expect(
+    f.getByRole("button", { name: "Ouvrir dans Office" }),
+  ).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("dark.png") });
+  expect(
+    (
+      await new AxeBuilder({ page: page as never })
+        .include(["#ana", ".sheet"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await page.evaluate(() => {
+    const frame = document.getElementById("ana")!;
+    frame.style.width = "390px";
+    frame.style.height = "780px";
+  });
+  await expect
+    .poll(async () => (await f.locator(".sheet").boundingBox())!.width)
+    .toBeLessThan(380);
+  await page.screenshot({ path: test.info().outputPath("phone.png") });
+});
+
+test("on a full map, it opens and travels smoothly on a slow computer", async ({
+  page,
+  browserName,
+}) => {
+  if (browserName === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  }
+  const full: Record<string, any> = {
+    m1: { type: "map", name: "Full", order: 1 },
+  };
+  for (let i = 0; i < 300; i++)
+    full[`p${i}`] = {
+      type: "note",
+      map: "m1",
+      text: `Note ${i}`,
+      color: "blue",
+      x: (i % 20) * 270,
+      y: Math.floor(i / 20) * 180,
+      w: 240,
+      h: 120,
+    };
+  for (let i = 0; i < 500; i++)
+    full[`a${i}`] = {
+      type: "arrow",
+      map: "m1",
+      from: `p${i % 300}`,
+      to: `p${(i * 7 + 1) % 300}`,
+      label: "",
+    };
+  const f = await open(page, { elements: full });
+  const frame = page.frames()[1]!;
+  for (const [name, key] of [
+    ["opening", "Enter"],
+    ["travelling", "ArrowRight"],
+  ] as const) {
+    if (key === "Enter") {
+      await f.locator('[data-id="p150"]').focus();
+      await page.keyboard.press("Enter");
+    }
+    const times = frame.evaluate(async () => {
+      const out: number[] = [];
+      const layer = document.querySelector(".layer")!;
+      const was = layer.getAttribute("style");
+      while (layer.getAttribute("style") === was)
+        await new Promise((go) => requestAnimationFrame(go));
+      let last = performance.now();
+      for (let same = 0, at = ""; same < 3;) {
+        await new Promise((go) => requestAnimationFrame(go));
+        out.push(performance.now() - last);
+        last = performance.now();
+        const now = layer.getAttribute("style")!;
+        same = now === at ? same + 1 : 0;
+        at = now;
+      }
+      return out.sort((a, b) => a - b);
+    });
+    await page.keyboard.press(key);
+    const all = await times;
+    const middle = all[Math.floor(all.length / 2)]!;
+    console.log(browserName, name, "ms a frame", middle, "worst", all.at(-1));
+    expect(middle).toBeLessThan(50);
+  }
+});

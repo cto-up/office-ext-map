@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "name": {
     "en": "Map",
     "fr": "Carte"

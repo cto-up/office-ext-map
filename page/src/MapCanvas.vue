@@ -51,6 +51,16 @@ import {
   type Thing,
   type View,
 } from "./model";
+import OpenThing, { type Way } from "./OpenThing.vue";
+import {
+  ease,
+  openSize,
+  roomFor,
+  stageZoom,
+  travel,
+  viewOn,
+  type Opening,
+} from "./stage";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { put, type Maps } from "./useMaps";
@@ -103,6 +113,9 @@ function measure() {
   if (!r.width) return;
   size.w = r.width;
   size.h = r.height;
+  // Made larger to present, what is open stays in the middle.
+  const t = byId.value.get(openId.value);
+  if (t && !steered && !playing) view.value = viewFor(t);
   if (!looked && things.value.length) first();
 }
 function first() {
@@ -129,6 +142,7 @@ function lookAt(t: Thing) {
 }
 /** Moves the view only when the thing is out of it. */
 function show(t: Thing) {
+  if (playing || openId.value) return;
   const b = boxOf(t);
   const { tx, ty, zoom } = view.value;
   const [x, y] = [b.x * zoom + tx, b.y * zoom + ty];
@@ -136,26 +150,216 @@ function show(t: Thing) {
     x < 0 || y < 60 || x + b.w * zoom > size.w || y + b.h * zoom > size.h - 60;
   if (out) lookAt(t);
 }
-const zoomBy = (by: number) =>
+const zoomBy = (by: number) => (
+  steer(),
   (view.value = zoomAt(
     view.value,
     size.w / 2,
     size.h / 2,
     view.value.zoom * by,
-  ));
-const zoomTo = (z: number) =>
-  (view.value = zoomAt(view.value, size.w / 2, size.h / 2, z));
+  ))
+);
+const zoomTo = (z: number) => (
+  steer(),
+  (view.value = zoomAt(view.value, size.w / 2, size.h / 2, z))
+);
 
-/** Only what is on the screen is drawn, and what is held. */
-const visible = computed(() => {
+// ---- The stage: a thing open in the middle, and the way to the next
+
+const openId = ref("");
+/** What is opening, open or closing: two at most, on the way between them. */
+const acts = shallowRef<Opening[]>([]);
+/** The group the view is on. */
+const framed = ref("");
+/** Where the view was before anything was open. */
+let home: View | null = null;
+/** The person moved the view: it is not moved back. */
+let steered = false;
+/** The view goes with what plays. */
+let riding = false;
+let playing = 0;
+/** The things of the story so far, in order, and the arrows followed. */
+const path = shallowRef<string[]>([]);
+const told = shallowRef(new Set<string>());
+let ended = true;
+const sheet = useTemplateRef<InstanceType<typeof OpenThing>[]>("sheet");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+function steer() {
+  riding = false;
+  steered = true;
+  framed.value = "";
+}
+const viewFor = (t: Thing) => viewOn(boxOf(t), stageZoom(size), size);
+function opening(t: Thing, p: number): Opening {
+  const box = boxOf(t);
+  const { w, h } = t.type === "group" ? box : openSize(t, size);
+  return { id: t.id, p, box, w: Math.max(w, box.w), h: Math.max(h, box.h) };
+}
+/** Opens this one, closes the one before, and goes there, all in one move. */
+function play(id: string, to: View | null) {
+  cancelAnimationFrame(playing);
+  const trip = to && travel(view.value, to, size);
+  const start = new Map(acts.value.map((a) => [a.id, a.p]));
+  if (id && !start.has(id)) start.set(id, 0);
+  openId.value = id;
+  riding = !!trip;
+  const ms = calm.matches ? 0 : (trip?.ms ?? 480);
+  const began = performance.now();
+  const step = (now: number) => {
+    const t = ms ? clamp((now - began) / ms, 0, 1) : 1;
+    if (trip && riding) view.value = trip.at(t);
+    if (start.size)
+      acts.value = [...start].flatMap(([one, was]) => {
+        const el = byId.value.get(one);
+        if (!el || (t === 1 && one !== id)) return [];
+        const [goal, e] =
+          one === id
+            ? [1, ease(clamp((t - 0.12) / 0.88, 0, 1))]
+            : [0, ease(clamp(t / 0.85, 0, 1))];
+        return [opening(el, was + (goal - was) * e)];
+      });
+    playing = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  step(began);
+}
+onBeforeUnmount(() => cancelAnimationFrame(playing));
+
+const shut = (t: Thing) =>
+  (t.type === "page" || t.type === "card") && props.facts.titleOf(t) === null;
+/** Opens a thing in the middle; a group is shown whole. `back` is a step
+ * back on the way: it is not told twice. */
+function expand(t: Thing, { back = false } = {}) {
+  if (shut(t)) return;
+  if (editing.value) finish();
+  settle();
+  rest();
+  const was = openId.value || framed.value;
+  if (!was) {
+    home = view.value;
+    steered = false;
+    if (ended) {
+      path.value = [];
+      told.value = new Set();
+    }
+    ended = false;
+  }
+  if (!back && was !== t.id) {
+    const way = here.value.arrows.find(
+      (a) =>
+        (a.from === was && a.to === t.id) || (a.to === was && a.from === t.id),
+    );
+    path.value = [...path.value, t.id];
+    told.value = new Set([...told.value, t.id, ...(way ? [way.id] : [])]);
+  }
+  choose([t.id]);
+  if (t.type === "group") {
+    play("", fit(boxOf(t), size.w, size.h, 1.6));
+    framed.value = t.id;
+    return focusOn(t.id);
+  }
+  framed.value = "";
+  play(t.id, viewFor(t));
+  void nextTick(() => opened()?.focus());
+}
+const opened = () => sheet.value?.find((s) => s.id() === openId.value);
+/** Back to its place, and the view to where it was. */
+function collapse() {
+  const id = openId.value || framed.value;
+  if (!id) return;
+  framed.value = "";
+  play("", steered ? null : home);
+  focusOn(id);
+}
+/** The whole map, with the way of the story on it. */
+function pullBack() {
+  framed.value = "";
+  steered = false;
+  ended = true;
+  play("", fit(unionOf(things.value.map(boxOf)), size.w, size.h));
+}
+const endOf = (arrow: ArrowEl, end: "from" | "to"): Way[] => {
+  const t = byId.value.get(arrow[end]);
+  if (!t) return [];
+  return [
+    {
+      arrow: arrow.id,
+      to: t.id,
+      label: arrow.label,
+      name: props.facts.nameOf(t),
+      locked: shut(t),
+    },
+  ];
+};
+function waysOf(id: string) {
+  const place = new Map(drawn.value.map((t, i) => [t.id, i]));
+  const sorted = (ways: Way[]) =>
+    ways.sort((a, b) => place.get(a.to)! - place.get(b.to)!);
+  const { arrows } = here.value;
+  return {
+    before: sorted(
+      arrows.filter((a) => a.to === id).flatMap((a) => endOf(a, "from")),
+    ),
+    after: sorted(
+      arrows.filter((a) => a.from === id).flatMap((a) => endOf(a, "to")),
+    ),
+  };
+}
+/** Along an arrow: first where the story has not been. */
+function onward() {
+  const ways = waysOf(openId.value || framed.value).after.filter(
+    (w) => !w.locked,
+  );
+  const way = ways.find((w) => !told.value.has(w.to)) ?? ways[0];
+  if (way) expand(byId.value.get(way.to)!);
+}
+/** The way one came. */
+function backward() {
+  const been = path.value.filter((id) => byId.value.has(id));
+  if (been.length < 2) return;
+  path.value = been.slice(0, -1);
+  expand(byId.value.get(been.at(-2)!)!, { back: true });
+}
+/** What an arrow joins to the open thing, which stays bright. */
+const joined = computed(() => {
+  if (!openId.value) return null;
+  const all = new Set([openId.value]);
+  for (const a of here.value.arrows) {
+    if (a.from === openId.value) all.add(a.to);
+    if (a.to === openId.value) all.add(a.from);
+  }
+  return all;
+});
+watch(things, () => {
+  if (openId.value && !byId.value.has(openId.value)) play("", null);
+  else if (acts.value.length && !playing)
+    acts.value = acts.value.flatMap((a) => {
+      const t = byId.value.get(a.id);
+      return t ? [opening(t, a.p)] : [];
+    });
+});
+watch(size, () => {
+  if (!playing)
+    acts.value = acts.value.flatMap((a) => {
+      const t = byId.value.get(a.id);
+      return t ? [opening(t, a.p)] : [];
+    });
+});
+
+/** The part of the map on the screen, and a little around it. */
+const sight = computed((): Box => {
   const { tx, ty, zoom } = view.value;
   const room = 300;
-  const box = {
+  return {
     x: (-tx - room) / zoom,
     y: (-ty - room) / zoom,
     w: (size.w + 2 * room) / zoom,
     h: (size.h + 2 * room) / zoom,
   };
+});
+/** Only what is on the screen is drawn, and what is held. */
+const visible = computed(() => {
+  const box = sight.value;
   if (things.value.length <= 100) return drawn.value;
   return drawn.value.filter((t) => {
     const b = boxOf(t);
@@ -176,6 +380,7 @@ const arrowPicked = ref("");
 const choose = (ids: Iterable<string>, tell = true) => {
   selected.value = new Set(ids);
   arrowPicked.value = "";
+  framed.value = "";
   if (tell)
     emit("select", selected.value.size === 1 ? [...selected.value][0]! : "");
 };
@@ -377,7 +582,7 @@ const spot = (e: { clientX: number; clientY: number }) => {
 const thingAt = (e: Event) =>
   (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id ?? "";
 const underPoint = (p: { x: number; y: number }) =>
-  [...drawn.value].reverse().find((t) => holds(boxOf(t), p))?.id ?? "";
+  [...drawn.value].reverse().find((t) => holds(nowAt(t), p))?.id ?? "";
 /** What an arrow would reach there. The group that the other end is in is one
  * only by its name: the rest of it is empty space. */
 function reached(p: Point) {
@@ -387,7 +592,7 @@ function reached(p: Point) {
   return (
     [...drawn.value]
       .reverse()
-      .find((t) => holds(mine.has(t.id) ? { ...boxOf(t), h: 48 } : boxOf(t), p))
+      .find((t) => holds(mine.has(t.id) ? { ...nowAt(t), h: 48 } : nowAt(t), p))
       ?.id ?? ""
   );
 }
@@ -395,7 +600,7 @@ function reached(p: Point) {
 function down(e: PointerEvent) {
   settle();
   const el = e.target as Element;
-  if (el.closest("button, input, textarea")) return;
+  if (el.closest("button, input, textarea, .sheet")) return;
   near.value = null;
   if (editing.value) finish();
   const p = spot(e);
@@ -470,7 +675,7 @@ function down(e: PointerEvent) {
     byId.value.get(id)?.type === "group" && !el.closest("[data-head]");
   const moves = canEdit.value && (was || (e.pointerType !== "touch" && !area));
   if (!was) pending = id;
-  on = area ? "" : id;
+  on = id;
   if (!moves) return hold({ is: "pan", view: view.value }, p);
   const ids = withInside(was ? selected.value : [id], things.value);
   hold(
@@ -487,7 +692,7 @@ function down(e: PointerEvent) {
 }
 /** What a press selects when it turns out to be no pan. */
 let pending = "";
-/** What it was on; a group only by its name. */
+/** What it was on. */
 let on = "";
 function hold(what: Held, { x, y }: { x: number; y: number }) {
   held = { ...what, px: x, py: y, moved: false };
@@ -506,6 +711,7 @@ function moved(e: PointerEvent) {
       pinch.y,
       (pinch.view.zoom * far) / pinch.far,
     );
+    steer();
     view.value = {
       ...v,
       tx: v.tx + (a.x + b.x) / 2 - pinch.x,
@@ -524,13 +730,14 @@ function moved(e: PointerEvent) {
     held.moved = true;
     const { zoom } = view.value;
     const [dx, dy] = [sx / zoom, sy / zoom];
-    if (held.is === "pan")
+    if (held.is === "pan") {
+      steer();
       view.value = {
         ...held.view,
         tx: held.view.tx + sx,
         ty: held.view.ty + sy,
       };
-    else if (held.is === "thing") {
+    } else if (held.is === "thing") {
       if (!selected.value.has(held.id)) choose([held.id], false);
       const near = snap(
         { ...held.from, x: held.from.x + dx, y: held.from.y + dy },
@@ -637,7 +844,11 @@ async function up(e: PointerEvent) {
     if (pending) {
       choose([pending]);
       focusOn(pending);
-    } else if (h.is === "pan" && !thingAt(e) && !underPoint(at)) choose([]);
+    } else if (h.is === "pan" && !thingAt(e) && !underPoint(at)) {
+      choose([]);
+      if (twice("*")) pullBack();
+      return;
+    }
     pending = "";
     pressed(on);
     on = "";
@@ -669,7 +880,7 @@ const near = shallowRef<{ id: string; x: number; y: number } | null>(null);
 function hover(e: PointerEvent, p: Point) {
   if (e.pointerType === "touch") return;
   const el = e.target as Element;
-  if (el.closest("[data-dot], .floating, .menu")) return;
+  if (el.closest("[data-dot], .floating, .menu, .sheet")) return;
   const id = thingAt(e);
   const area =
     byId.value.get(id)?.type === "group" && !el.closest("[data-head]");
@@ -699,6 +910,7 @@ const dots = computed(() => {
   if (
     !t ||
     !canEdit.value ||
+    acts.value.some((a) => a.id === t.id) ||
     tool.value !== "select" ||
     pulling.value ||
     adding.value ||
@@ -800,8 +1012,11 @@ function grow(what: string) {
 }
 
 function wheel(e: WheelEvent) {
-  if ((e.target as Element).closest("textarea")) return;
+  const el = e.target as Element;
+  if (el.closest("textarea")) return;
+  if (el.closest(".sheet .body") && !e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
+  steer();
   const p = spot(e);
   if (e.ctrlKey || e.metaKey)
     view.value = zoomAt(
@@ -846,6 +1061,8 @@ function resize(id: string, dw: number, dh: number) {
 
 let shownAt = { x: 0, y: 0 };
 function tell(at = shownAt) {
+  // With a thing open, places here are not those of the others.
+  if (acts.value.length) return;
   shownAt = at;
   const m = move.value;
   props.app.sendPresence({
@@ -873,24 +1090,42 @@ const shifts = computed(() => {
   return by;
 });
 const STILL = { dx: 0, dy: 0 };
-const nowAt = (t: Thing): Box => {
-  const b = boxOf(t);
-  const { dx, dy } = shifts.value.get(t.id) ?? STILL;
-  const s = stretch.value?.id === t.id ? stretch.value : { dw: 0, dh: 0 };
-  return { x: b.x + dx, y: b.y + dy, w: b.w + s.dw, h: b.h + s.dh };
-};
+const boxes = computed(
+  () =>
+    new Map(
+      things.value.map((t): [string, Box] => {
+        const b = boxOf(t);
+        const { dx, dy } = shifts.value.get(t.id) ?? STILL;
+        const s = stretch.value?.id === t.id ? stretch.value : { dw: 0, dh: 0 };
+        const box = {
+          x: b.x + dx,
+          y: b.y + dy,
+          w: b.w + s.dw,
+          h: b.h + s.dh,
+        };
+        return [
+          t.id,
+          acts.value.length
+            ? roomFor(box, acts.value, { id: t.id, group: t.type === "group" })
+            : box,
+        ];
+      }),
+    ),
+);
+const nowAt = (t: Thing): Box => boxes.value.get(t.id) ?? boxOf(t);
 const pointers = computed(() =>
   props.others.flatMap((p) => {
     const { x, y } = seen(p);
     if (typeof x !== "number" || typeof y !== "number") return [];
     const { tx, ty, zoom } = view.value;
+    const at = roomFor({ x, y, w: 0, h: 0 }, acts.value);
     return [
       {
         id: p.connId,
         name: p.name,
         color: p.color,
-        x: x * zoom + tx,
-        y: y * zoom + ty,
+        x: at.x * zoom + tx,
+        y: at.y * zoom + ty,
       },
     ];
   }),
@@ -910,15 +1145,40 @@ const arrows = computed(() =>
         d: pathOf(way.points),
         x: way.label[0],
         y: way.label[1],
-        said: props.w.arrowSaid(
-          props.facts.nameOf(f),
-          props.facts.nameOf(t),
-          a.label,
-        ),
       },
     ];
   }),
 );
+/** What each says, which does not change while things move. */
+const said = computed(
+  () =>
+    new Map(
+      here.value.arrows.map((a) => [
+        a.id,
+        props.w.arrowSaid(
+          props.facts.nameOf(byId.value.get(a.from)),
+          props.facts.nameOf(byId.value.get(a.to)),
+          a.label,
+        ),
+      ]),
+    ),
+);
+/** As for things, only those on the screen are drawn. */
+const visibleArrows = computed(() => {
+  if (arrows.value.length <= 100) return arrows.value;
+  const { x, y, w, h } = sight.value;
+  return arrows.value.filter(({ a, points }) => {
+    if (a.id === arrowPicked.value) return true;
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    return (
+      Math.min(...xs) < x + w &&
+      Math.max(...xs) > x &&
+      Math.min(...ys) < y + h &&
+      Math.max(...ys) > y
+    );
+  });
+});
 const draft = computed(() => {
   const f = byId.value.get(adding.value?.from ?? from.value);
   const at = addAt.value ?? loose.value;
@@ -994,7 +1254,7 @@ onBeforeUnmount(() => editing.value && finish());
 const editBox = computed(() => {
   const t = edited.value;
   if (!t) return {};
-  const b = boxOf(t);
+  const b = nowAt(t);
   const { tx, ty, zoom } = view.value;
   return {
     transform: `translate(${b.x * zoom + tx}px, ${b.y * zoom + ty}px) scale(${zoom})`,
@@ -1022,10 +1282,30 @@ const WAYS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
+/** With a thing open, or a group in view, keys tell the story: a presenter's
+ * remote sends Page Down, which reads to the end first. */
+function onStage(e: KeyboardEvent): boolean {
+  if (!openId.value && !framed.value) return false;
+  if (e.key === "Escape") collapse();
+  else if (e.key === "ArrowRight") onward();
+  else if (e.key === "ArrowLeft") backward();
+  else if (e.key === "PageDown" || e.key === "PageUp") {
+    const down = e.key === "PageDown";
+    if (opened()?.reads(down)) opened()!.scroll(down);
+    else if (down) onward();
+    else backward();
+  } else
+    return (
+      /^Arrow/.test(e.key) && !(e.target as Element).closest(".sheet .body")
+    );
+  return true;
+}
 function key(e: KeyboardEvent) {
   const el = e.target as HTMLElement;
   if (el.closest("input, textarea")) return;
   const cmd = e.metaKey || e.ctrlKey;
+  if (!cmd && !e.altKey && onStage(e)) return e.preventDefault();
+  if (el.closest(".sheet") && !cmd) return;
   if (cmd && e.key.toLowerCase() === "z") {
     e.preventDefault();
     settle();
@@ -1049,7 +1329,7 @@ function key(e: KeyboardEvent) {
   const id = thingAt(e);
   const t = byId.value.get(id);
   if (!t) {
-    if (e.key === "Escape") choose([]);
+    if (e.key === "Escape") forget();
     const way = WAYS[e.key];
     if (way) {
       e.preventDefault();
@@ -1066,9 +1346,9 @@ function key(e: KeyboardEvent) {
     if (from.value) return void join(from.value, id, true);
     if (tool.value === "arrow") return void (from.value = id);
     if (e.key === " " || !selected.value.has(id)) return choose([id]);
-    return openIt(t);
+    return expand(t);
   }
-  if (e.key === "Escape") return choose([]);
+  if (e.key === "Escape") return forget();
   if (!canEdit.value) return;
   const ids = selected.value.has(id) ? selected.value : new Set([id]);
   if (e.key === "Delete" || e.key === "Backspace") {
@@ -1114,9 +1394,10 @@ function settle() {
   if (m) tell();
 }
 onBeforeUnmount(settle);
-function openIt(t: Thing) {
-  if (t.type === "note" || t.type === "group") void edit(t.id);
-  else emit("open", t);
+function forget() {
+  choose([]);
+  path.value = [];
+  told.value = new Set();
 }
 /** A second press on the same thing opens it. The browser's own event names
  * the canvas, which holds the pointer. */
@@ -1129,7 +1410,9 @@ function twice(id: string) {
 function pressed(id: string) {
   const again = twice(id);
   const t = byId.value.get(id);
-  if (again && t) openIt(t);
+  if (!again || !t) return;
+  if (t.id === framed.value) pullBack();
+  else expand(t);
 }
 
 // ---- Beside the selection
@@ -1147,7 +1430,8 @@ const barAt = computed(() => {
     !move.value &&
     !editing.value &&
     !pulling.value &&
-    !adding.value
+    !adding.value &&
+    !(openId.value && selected.value.has(openId.value))
   )
     box = unionOf(
       [...selected.value].flatMap((id) => {
@@ -1162,12 +1446,7 @@ const barAt = computed(() => {
     top: `${clamp(top < 8 ? (box.y + box.h) * zoom + ty + 20 : top, 8, Math.max(8, size.h - 130))}px`,
   };
 });
-const locked = computed(
-  () =>
-    !!one.value &&
-    (one.value.type === "page" || one.value.type === "card") &&
-    props.facts.titleOf(one.value) === null,
-);
+const locked = computed(() => !!one.value && shut(one.value));
 const actions = computed(() => {
   const t = one.value;
   const stays =
@@ -1182,6 +1461,17 @@ const actions = computed(() => {
     },
   ];
 });
+const staged = computed(() => acts.value.map((a) => a.id).join("\n"));
+/** Their arrows, which stay the same on the way. */
+const ways = computed(
+  () => new Map(staged.value.split("\n").map((id) => [id, waysOf(id)])),
+);
+const shown = computed(() =>
+  acts.value.flatMap((a) => {
+    const t = byId.value.get(a.id);
+    return t ? [{ t, a }] : [];
+  }),
+);
 const recolor = (c: string) => void patch(one.value!.id, { color: c as Color });
 
 defineExpose({
@@ -1207,7 +1497,10 @@ defineExpose({
   <div
     ref="root"
     class="canvas"
-    :class="[`tool-${tool}`, { moving: move, pulling }]"
+    :class="[
+      `tool-${tool}`,
+      { moving: move, pulling, many: things.length > 100 },
+    ]"
     role="region"
     :aria-label="map.name"
     aria-describedby="canvas-help"
@@ -1236,10 +1529,13 @@ defineExpose({
         :target="!!from && over === t.id && from !== t.id"
         :editing="editing === t.id"
         :can-edit="canEdit"
-        :dx="shifts.get(t.id)?.dx ?? 0"
-        :dy="shifts.get(t.id)?.dy ?? 0"
-        :dw="stretch?.id === t.id ? stretch.dw : 0"
-        :dh="stretch?.id === t.id ? stretch.dh : 0"
+        :open="openId === t.id"
+        :told="path.length > 1 && told.has(t.id)"
+        :dim="false"
+        :x="nowAt(t).x"
+        :y="nowAt(t).y"
+        :width="nowAt(t).w"
+        :height="nowAt(t).h"
         :w="w"
         :locale="app.context.locale"
       />
@@ -1259,17 +1555,19 @@ defineExpose({
           </marker>
         </defs>
         <g
-          v-for="{ a, d, said } in arrows"
+          v-for="{ a, d } in visibleArrows"
           :key="a.id"
           class="arrow"
           :class="{
             selected: a.id === arrowPicked,
             held: a.id === turned?.id,
+            told: told.has(a.id),
+            dim: !!openId && a.from !== openId && a.to !== openId,
           }"
           :data-arrow="a.id"
           role="button"
           tabindex="0"
-          :aria-label="said"
+          :aria-label="said.get(a.id)"
         >
           <path class="wide" :d="d" />
           <path class="line" :d="d" marker-end="url(#tip)" />
@@ -1290,7 +1588,7 @@ defineExpose({
           :stroke-width="1.5 / view.zoom"
         />
       </svg>
-      <template v-for="{ a, x, y } in arrows" :key="`l-${a.id}`">
+      <template v-for="{ a, x, y } in visibleArrows" :key="`l-${a.id}`">
         <span
           v-if="a.label"
           class="label"
@@ -1318,13 +1616,43 @@ defineExpose({
         :target="!!from && over === t.id && from !== t.id"
         :editing="editing === t.id"
         :can-edit="canEdit"
-        :dx="shifts.get(t.id)?.dx ?? 0"
-        :dy="shifts.get(t.id)?.dy ?? 0"
-        :dw="stretch?.id === t.id ? stretch.dw : 0"
-        :dh="stretch?.id === t.id ? stretch.dh : 0"
+        :open="openId === t.id"
+        :told="path.length > 1 && told.has(t.id)"
+        :dim="!!joined && !joined.has(t.id)"
+        :x="nowAt(t).x"
+        :y="nowAt(t).y"
+        :width="nowAt(t).w"
+        :height="nowAt(t).h"
         :w="w"
         :locale="app.context.locale"
         @take-off="emit('takeOff', [t.id])"
+      />
+      <OpenThing
+        v-for="{ t, a } in shown"
+        :key="`open-${t.id}`"
+        ref="sheet"
+        :thing="t"
+        :page="t.type === 'page' ? facts.pageOf(t.ref) : undefined"
+        :card="t.type === 'card' ? facts.cardOf(t.ref) : undefined"
+        :column="
+          t.type === 'card' && facts.cardOf(t.ref)
+            ? facts.columnOf(facts.cardOf(t.ref)!)
+            : ''
+        "
+        :name="facts.nameOf(t)"
+        :box="nowAt(t)"
+        :width="a.w"
+        :p="a.p"
+        v-bind="ways.get(t.id)!"
+        :inert="t.id !== openId"
+        :can-edit="canEdit"
+        :w="w"
+        :locale="app.context.locale"
+        @close="collapse"
+        @office="emit('open', t)"
+        @write="edit(t.id)"
+        @go="(way) => expand(byId.get(way.to)!)"
+        @press="twice(`open-${t.id}`) && collapse()"
       />
     </div>
 
@@ -1397,7 +1725,12 @@ defineExpose({
       />
     </div>
 
-    <div v-if="edited" class="writing" :class="edited.type" :style="editBox">
+    <div
+      v-if="edited"
+      class="writing"
+      :class="[edited.type, { large: edited.id === openId }]"
+      :style="editBox"
+    >
       <textarea
         v-if="edited.type === 'note'"
         ref="editor"
@@ -1459,7 +1792,7 @@ defineExpose({
           @change="label"
           @keydown.enter="label"
         />
-        <span v-else class="words">{{ pickedArrow.said }}</span>
+        <span v-else class="words">{{ said.get(pickedArrow.a.id) }}</span>
         <button
           v-if="canEdit"
           type="button"
@@ -1483,12 +1816,20 @@ defineExpose({
       <template v-else>
         <template v-if="one && !locked">
           <button
-            v-if="one.type === 'page' || one.type === 'card'"
+            v-if="one.type !== 'group'"
             type="button"
             class="text"
-            @click="emit('open', one)"
+            @click="expand(one)"
           >
             {{ w.open }}
+          </button>
+          <button
+            v-if="canEdit && (one.type === 'note' || one.type === 'group')"
+            type="button"
+            class="text"
+            @click="edit(one.id)"
+          >
+            {{ one.type === "note" ? w.write : w.rename }}
           </button>
           <button
             v-if="one.type === 'page'"
@@ -1622,7 +1963,7 @@ defineExpose({
         class="square"
         :aria-label="w.fit"
         :title="w.fit"
-        @click="fitAll"
+        @click="pullBack"
       >
         <Icon name="fit" />
       </button>

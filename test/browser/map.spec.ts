@@ -66,6 +66,7 @@ test("a first map: a new page, two existing things, an arrow, and a page opened;
   ).toBeVisible();
 
   await price.dblclick();
+  await ana!.getByRole("button", { name: "Open in Office" }).click();
   await expect
     .poll(() =>
       page.evaluate(
@@ -74,6 +75,7 @@ test("a first map: a new page, two existing things, an arrow, and a page opened;
       ),
     )
     .toBe(uuid(6));
+  await page.keyboard.press("Escape");
 
   // The next new page starts where this one went.
   await ana!.getByRole("button", { name: "Add", exact: true }).click();
@@ -266,6 +268,11 @@ test("all of it by keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(plans).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Enter");
+  await expect(
+    ana!.getByRole("region", { name: "Page: Decision: three plans" }),
+  ).toBeVisible();
+  await ana!.getByRole("button", { name: "Open in Office" }).focus();
+  await page.keyboard.press("Enter");
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -273,6 +280,8 @@ test("all of it by keyboard", async ({ page }) => {
       ),
     )
     .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(plans).toBeFocused();
 
   await ana!.getByRole("button", { name: "Draw an arrow" }).last().focus();
   await page.keyboard.press("Enter");

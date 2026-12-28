@@ -21,25 +21,43 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 
 ## Connect and arrange
 
-| To | Do this |
-| --- | --- |
-| Move | Drag it. On a phone, touch it first, then drag |
-| Link two things | Point at one, and drag from one of its dots to the other. On a phone, touch it first |
-| Add something linked | Drag from a dot to an empty place, or select the dot, and choose what to add |
-| Name a link | Select it twice, and write |
-| Reverse or delete a link | Point at it, and select the button. On a phone, touch it first |
-| Lead a link elsewhere | Select it, and drag one of its ends to another thing |
-| Write a note | Select the note, then a place. Escape ends it |
-| Draw a group | Select things with Shift, then **Add a group**. What is in a group moves with it |
-| Select several | Shift and drag around them, or Shift and select each |
-| See elsewhere | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms |
-| Take back your last change | **Undo**. It never takes back somebody else's |
-| Open a page or a card | Select it twice, or **Open** |
-| Take a page off | **More**, then **Take off the map**. The page is not deleted |
+| To                         | Do this                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| Move                       | Drag it. On a phone, touch it first, then drag                                       |
+| Link two things            | Point at one, and drag from one of its dots to the other. On a phone, touch it first |
+| Add something linked       | Drag from a dot to an empty place, or select the dot, and choose what to add         |
+| Name a link                | Select it twice, and write                                                           |
+| Reverse or delete a link   | Point at it, and select the button. On a phone, touch it first                       |
+| Lead a link elsewhere      | Select it, and drag one of its ends to another thing                                 |
+| Write a note               | Select the note, then a place. Escape ends it. Later: select it, then **Write**      |
+| Draw a group               | Select things with Shift, then **Add a group**. What is in a group moves with it     |
+| Select several             | Shift and drag around them, or Shift and select each                                 |
+| See elsewhere              | Drag the background, or scroll. Ctrl or ⌘ and scroll zooms                           |
+| Take back your last change | **Undo**. It never takes back somebody else's                                        |
+| Rename a group             | Select it, then **Rename**                                                           |
+| Take a page off            | **More**, then **Take off the map**. The page is not deleted                         |
 
-By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it, Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
+By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it in the middle, Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
 
 **Outline** has the same map as a list, by group. A phone starts with it.
+
+## Tell a story with the map
+
+1. Double-click a page, a card or a note.
+   Check: it opens in the middle, and the others make room for it.
+2. Double-click the next one, or select it under the open one.
+   Check: the view travels there, along the arrow.
+3. Double-click the open one, or press Escape, to make it smaller.
+4. To end, double-click an empty place: the whole map shows, with the way of your story.
+
+| To                               | Do this                                            |
+| -------------------------------- | -------------------------------------------------- |
+| Go on along the arrows, and back | Right and left arrow keys, or a presenter's remote |
+| Show a group whole               | Double-click it. Again, for the whole map          |
+| Read or change the page itself   | **Open in Office**                                 |
+| Forget the way of the story      | Escape, with nothing open                          |
+
+> Note: only you see what you open. Share your screen to present it.
 
 ## Find related pages
 
@@ -54,26 +72,26 @@ By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow key
    Check: it says what will come. Then select **Make the map**: no other map changes.
 2. To take a map away, open **More**, then **Export as a .canvas file**.
 
-| In the file | On the map |
-| --- | --- |
-| Text | A note |
-| File | The page with exactly that title, when there is only one; else a note with its name |
-| Link to a page or a card of your Office | That page or card |
-| Another link | A note with the address |
-| Group | A group. Its picture is left out |
-| Arrow and its words | An arrow. Its sides, ends and colour are left out |
+| In the file                             | On the map                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| Text                                    | A note                                                                              |
+| File                                    | The page with exactly that title, when there is only one; else a note with its name |
+| Link to a page or a card of your Office | That page or card                                                                   |
+| Another link                            | A note with the address                                                             |
+| Group                                   | A group. Its picture is left out                                                    |
+| Arrow and its words                     | An arrow. Its sides, ends and colour are left out                                   |
 
 > Note: in an exported file, a page or a card is a text with its title and its address.
 
 ## Limits
 
-| What | At most |
-| --- | --- |
-| Maps of a team | 40 |
-| All the maps of a team together | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
-| A map | 300 things and 500 arrows |
-| A note | 2,000 characters |
-| A name, a group's name, what an arrow says | 80 characters |
-| A file to import | 1 MB |
-| Links on each side of a page | The first 100 |
-| Pages of **Whole team** | The 1,000 changed last |
+| What                                       | At most                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| Maps of a team                             | 40                                                                   |
+| All the maps of a team together            | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
+| A map                                      | 300 things and 500 arrows                                            |
+| A note                                     | 2,000 characters                                                     |
+| A name, a group's name, what an arrow says | 80 characters                                                        |
+| A file to import                           | 1 MB                                                                 |
+| Links on each side of a page               | The first 100                                                        |
+| Pages of **Whole team**                    | The 1,000 changed last                                               |

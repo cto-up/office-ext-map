@@ -3,8 +3,8 @@ import type { AppCard } from "office-ext-sdk";
 import { computed } from "vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
-import { boxOf, type Thing } from "./model";
-import type { Page } from "./useFacts";
+import type { Thing } from "./model";
+import { dayOf, type Page } from "./useFacts";
 
 /** One thing of a map. What it says of a page or a card is given by Office. */
 const props = defineProps<{
@@ -18,10 +18,16 @@ const props = defineProps<{
   target: boolean;
   editing: boolean;
   canEdit: boolean;
-  dx: number;
-  dy: number;
-  dw: number;
-  dh: number;
+  /** Open, it is only the ground of what is read over it. */
+  open: boolean;
+  /** Read, or passed by, on the way of a story. */
+  told: boolean;
+  /** Beside the open thing, and not joined to it. */
+  dim: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
   w: Words;
   locale: string;
 }>();
@@ -32,23 +38,12 @@ const locked = computed(
     (props.thing.type === "page" && props.page === null) ||
     (props.thing.type === "card" && props.card === null),
 );
-const style = computed(() => {
-  const b = boxOf(props.thing);
-  return {
-    transform: `translate(${b.x + props.dx}px, ${b.y + props.dy}px)`,
-    width: `${b.w + props.dw}px`,
-    height: `${b.h + props.dh}px`,
-  };
-});
-const day = computed(() =>
-  props.card?.dueOn
-    ? new Intl.DateTimeFormat(props.locale, {
-        month: "short",
-        day: "numeric",
-        timeZone: "UTC",
-      }).format(new Date(`${props.card.dueOn}T00:00:00Z`))
-    : "",
-);
+const style = computed(() => ({
+  transform: `translate(${props.x}px, ${props.y}px)`,
+  width: `${props.width}px`,
+  height: `${props.height}px`,
+}));
+const day = computed(() => (props.card ? dayOf(props.card, props.locale) : ""));
 const initials = computed(() =>
   (props.card?.ownerName ?? "")
     .split(/\s+/)
@@ -65,10 +60,11 @@ const kind = computed(() => props.w.kinds[props.thing.type]);
     :class="[
       thing.type,
       thing.type === 'note' && `c-${thing.color}`,
-      { selected, target, locked, editing },
+      { selected, target, locked, editing, open, told, dim },
     ]"
     :style="style"
     :data-id="thing.id"
+    :inert="open"
     role="group"
     tabindex="0"
     :aria-label="`${kind}: ${name}`"
@@ -114,6 +110,11 @@ const kind = computed(() => props.w.kinds[props.thing.type]);
     <p v-else class="head" data-head dir="auto">
       {{ editing || thing.type !== "group" ? "" : thing.title }}
     </p>
-    <span v-if="selected && canEdit" class="grip" data-grip :title="w.resize" />
+    <span
+      v-if="selected && canEdit && !open"
+      class="grip"
+      data-grip
+      :title="w.resize"
+    />
   </div>
 </template>

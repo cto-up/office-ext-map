@@ -91,6 +91,11 @@ const en = {
   lockedCard: `A card ${who.yours} can't open any more`,
   waiting: "…",
   open: "Open",
+  openOffice: "Open in Office",
+  shrink: "Make it smaller",
+  ways: "Along the arrows",
+  wayFrom: "From",
+  wayTo: "To",
   takeOff: "Take off the map",
   stays: {
     page: "The page stays in its notebook",
@@ -143,7 +148,7 @@ const en = {
   } as Record<Color, string>,
   resize: "Resize",
   canvasHelp:
-    "Tab goes from thing to thing. Arrow keys move it, Alt and arrow keys resize it, Enter opens it, Delete takes it off the map.",
+    "Tab goes from thing to thing. Arrow keys move it, Alt and arrow keys resize it, Enter opens it, Delete takes it off the map. With one open, the left and right arrow keys follow the arrows, and Escape closes it.",
   noGroup: "In no group",
   to: (label: string, title: string) => `${label || "to"}: ${title}`,
   showOnMap: "Show on the map",
@@ -317,6 +322,11 @@ const fr: Words = {
   lockedCard: `Une carte du tableau que ${qui.yours} ne peut plus ouvrir`,
   waiting: "…",
   open: "Ouvrir",
+  openOffice: "Ouvrir dans Office",
+  shrink: "Réduire",
+  ways: "En suivant les flèches",
+  wayFrom: "Depuis",
+  wayTo: "Vers",
   takeOff: "Retirer de la carte",
   stays: {
     page: "La page reste dans son carnet",
@@ -369,7 +379,7 @@ const fr: Words = {
   },
   resize: "Redimensionner",
   canvasHelp:
-    "Tab va d'un élément à l'autre. Les flèches du clavier le déplacent, Alt et les flèches le redimensionnent, Entrée l'ouvre, Suppr le retire de la carte.",
+    "Tab va d'un élément à l'autre. Les flèches du clavier le déplacent, Alt et les flèches le redimensionnent, Entrée l'ouvre, Suppr le retire de la carte. Un élément ouvert, les flèches gauche et droite suivent les flèches de la carte, et Échap le referme.",
   noGroup: "Dans aucun groupe",
   to: (label, title) => `${label || "vers"} : ${title}`,
   showOnMap: "Montrer sur la carte",
