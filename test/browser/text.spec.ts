@@ -257,9 +257,9 @@ test.describe("words out of an open page", () => {
     await expect(bar).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(bar.getByRole("button", { name: "Note" })).toBeFocused();
-    expect(
-      await sheet.evaluate((el) => el.closest(".canvas")!.scrollTop),
-    ).toBe(0);
+    expect(await sheet.evaluate((el) => el.closest(".canvas")!.scrollTop)).toBe(
+      0,
+    );
     await page.keyboard.press("Enter");
     await expect
       .poll(async () => (await made(page)).to.text)

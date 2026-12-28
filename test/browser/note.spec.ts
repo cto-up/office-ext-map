@@ -209,6 +209,39 @@ for (const dark of [false, true])
       ),
       { dark },
     );
+    await expect(f.locator('[data-id="c5"] table')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("colours.png") });
+    expect(
+      (
+        await new AxeBuilder({ page: page as never })
+          .include(["#ana", ".layer"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    // Axe does not measure drawings.
+    const faint = await f.locator(".thing .mark").evaluateAll((marks) => {
+      const light = (color: string) => {
+        const [r, g, b] = color
+          .match(/[\d.]+/g)!
+          .map(Number)
+          .map((c) => c / 255)
+          .map((c) =>
+            c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+          );
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      return marks
+        .map((mark) => {
+          const on = mark.closest(".thing")!;
+          const [a, b] = [
+            light(getComputedStyle(mark).color),
+            light(getComputedStyle(on).backgroundColor),
+          ].sort((a, b) => b - a) as [number, number];
+          return (a + 0.05) / (b + 0.05);
+        })
+        .filter((ratio) => ratio < 3);
+    });
+    expect(faint).toEqual([]);
     if (dark) {
       await page.setViewportSize({ width: 390, height: 800 });
       await page.evaluate(() => {
@@ -223,13 +256,17 @@ for (const dark of [false, true])
       await page.screenshot({ path: test.info().outputPath("ask.png") });
       return;
     }
-    await expect(f.locator('[data-id="c5"] table')).toBeVisible();
-    await page.screenshot({ path: test.info().outputPath("colours.png") });
-    expect(
-      (
-        await new AxeBuilder({ page: page as never })
-          .include(["#ana", ".layer"])
-          .analyze()
-      ).violations,
-    ).toEqual([]);
   });
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true });
+  test("a box is ticked at one tap", async ({ page }) => {
+    const f = await open(page, { n9: note(LAUNCH, 0) });
+    const price = f
+      .locator('[data-id="n9"]')
+      .getByRole("checkbox", { name: "Price" });
+    await price.tap();
+    await expect(price).toBeChecked();
+    await expect.poll(() => saved(page, "n9")).toContain("- [x] Price");
+  });
+});
