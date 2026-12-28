@@ -1431,11 +1431,12 @@ dialog .seg [aria-pressed="true"] {
   outline: none;
 }
 .thing,
-.arrow,
+.arrow .line,
 .label {
   transition: opacity 0.4s;
 }
-:is(.thing, .arrow).dim {
+.thing.dim,
+.arrow.dim .line {
   opacity: 0.4;
 }
 .thing.told:not(.group) {
@@ -1453,12 +1454,12 @@ dialog .seg [aria-pressed="true"] {
   line-height: 1.45;
 }
 /* Each would be a picture of its own while it fades. */
-.canvas.many :is(.thing, .arrow, .label) {
+.canvas.many :is(.thing, .line, .label) {
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .thing,
-  .arrow,
+  .arrow .line,
   .label {
     transition: none;
   }
