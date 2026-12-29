@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -188,7 +188,7 @@
               "maximum": 1200
             },
             "layout": {
-              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns: its two headings side by side. image: its image beside its words.",
+              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns, before, ledger: its two headings side by side; ledger: gains, then costs; before: what is above them is the gain. image, cover, points: with its image beside, behind, or with numbered points, a list of '30,40: words' in percent from its top left. bars, lines, area, donut, funnel, radar: its table, names then numbers in one unit. gauge: its first line is a percentage. steps, cycle, pyramid, iceberg, people: its list, '- Name: words'. tree: a list in a list. decision: '- Case: what to do'. flow: a list of arrows, '- Request -> Review: by hand'. table: its table. dialogue: lines of 'Who: words'. callout: a warning. term: a word, then its meaning. A layout that its text does not suit is not used.",
               "enum": [
                 "",
                 "title",
@@ -196,7 +196,30 @@
                 "number",
                 "quote",
                 "columns",
-                "image"
+                "image",
+                "cover",
+                "points",
+                "bars",
+                "lines",
+                "area",
+                "donut",
+                "funnel",
+                "gauge",
+                "radar",
+                "steps",
+                "cycle",
+                "pyramid",
+                "iceberg",
+                "tree",
+                "flow",
+                "before",
+                "ledger",
+                "decision",
+                "table",
+                "people",
+                "dialogue",
+                "callout",
+                "term"
               ]
             },
             "image": {

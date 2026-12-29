@@ -13,18 +13,30 @@ import {
   NOTES,
   paintOf,
   PAPER,
+  SEEN,
   slideStyle,
   themeOf,
   THEMES,
+  toneOn,
+  tonesOf,
   type Theme,
 } from "../page/src/themes";
 
+/** These have words on more than the back. */
+const READ_MORE = new Set<string>([
+  ...["number", "title", "columns", "callout", "cover", "tree"],
+]);
 /** What is read in each layout, and what may be behind it. */
 function pairs(theme: Theme) {
   const out: [string, string, string][] = [];
+  const seen = new Set<string>();
   for (const color of COLORS)
     for (const layout of ["", ...LAYOUTS] as const) {
       const p = paintOf(theme, color, layout);
+      // Many layouts have the very same colours, and read nothing more.
+      const key = `${color} ${JSON.stringify(p)}`;
+      if (seen.has(key) && !READ_MORE.has(layout)) continue;
+      seen.add(key);
       const add = (what: string, ink: string, ...on: string[]) => {
         for (const b of on)
           out.push([`${theme.id} ${color} ${layout} ${what}`, ink, b]);
@@ -32,6 +44,15 @@ function pairs(theme: Theme) {
       add("ink", p.ink, p.back);
       add("soft", p.soft, p.back);
       add("lead", p.lead, p.back);
+      if (layout === "callout") add("callout", p.lead, p.area);
+      if (layout === "cover") add("over a dark image", p.ink, "#000000");
+      if (layout === "tree")
+        for (const back of [p.area, p.mark]) {
+          const { ink } = toneOn(back);
+          out.push(
+            ...texts(`${theme.id} ${color} on it`, columnStyle(back, ink)),
+          );
+        }
       if (layout === "number" && theme.notes !== "words")
         add("over the area", p.ink, p.area);
       if (layout === "title" && theme.notes === "slide")
@@ -91,9 +112,22 @@ const faint = (theme: Theme) =>
     .map(([what, a, b]) => ({ what, a, b, is: contrast(a, b) }))
     .filter(({ is }) => is < ENOUGH);
 
+/** What is drawn, on the ground and on the area: 6 tones of it too. */
+const unseen = (theme: Theme) =>
+  COLORS.flatMap((color) => {
+    const p = paintOf(theme, color, "bars");
+    const tones = tonesOf(p, 6).map((t) => t.back);
+    return [p.pale, p.mark, p.deep, ...tones].flatMap((mark) =>
+      [p.back, p.area].flatMap((on) => {
+        const is = contrast(mark, on);
+        return is < SEEN ? [{ theme: theme.id, color, mark, on, is }] : [];
+      }),
+    );
+  });
+
 describe("the words of a slide can be read", () => {
   it.each(THEMES)("in $name, on each colour and in each layout", (theme) =>
-    expect(faint(theme)).toEqual([]),
+    expect([...faint(theme), ...unseen(theme)]).toEqual([]),
   );
   it("on any of 200 backgrounds, wherever the colour goes", () => {
     const bad: unknown[] = [];
@@ -102,7 +136,8 @@ describe("the words of a slide can be read", () => {
     for (let i = 0; i < 200; i++) {
       const background = `#${(any() % 0xffffff).toString(16).padStart(6, "0")}`;
       const theme = { ...PAPER, id: background, background };
-      bad.push(...faint({ ...theme, notes: NOTES[i % 3]! }));
+      const it = { ...theme, notes: NOTES[i % 3]! };
+      bad.push(...faint(it), ...unseen(it));
     }
     expect(bad).toEqual([]);
   }, 20_000);

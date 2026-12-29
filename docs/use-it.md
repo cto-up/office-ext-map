@@ -62,7 +62,7 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 ### Give it a layout
 
 1. Select the note, then **Layout**. With the note open, **Layout** is above its words.
-2. Choose one of the pictures: they are drawn with the note's own words. A dashed one says what the note misses.
+2. Choose one of the pictures: they are drawn with the note's own words. Under **With other words** are the layouts that do not suit the note, each with what it needs.
    Check: open the note. It looks so for everyone; on the map it does not change. **Undo** takes the choice back.
 
 | Layout      | Write                                                                                                                                            |
@@ -76,6 +76,72 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Image       | An image in the note, and its words                                                                                                              |
 
 > Note: no word is left out. When the words no longer suit the layout, the note is shown as written; the layout is back once they do.
+> In the layouts below, the first line above the table or the list is the title, and what is under it stays under it.
+
+### Show figures
+
+1. Write a table: names in the first column, numbers in the others. One unit for the whole table.
+
+   ```
+   # Why customers leave
+
+   | Reason | Share |
+   |---|---|
+   | Slow start | 48% |
+   | Price | 25% |
+   ```
+
+2. Select **Layout**, then one of these.
+   Check: each number is on the chart as you typed it, or on its axis. On lines and areas, it is under the pointer.
+
+| Layout | For                                            | Rows    | Columns of numbers |
+| ------ | ---------------------------------------------- | ------- | ------------------ |
+| Bars   | To compare. Numbers may be under 0             | 1 to 12 | 1 to 3             |
+| Lines  | What changes with time. Numbers may be under 0 | 2 to 24 | 1 to 3             |
+| Area   | Parts that add up, with time                   | 2 to 24 | 1 to 3             |
+| Donut  | The parts of a whole                           | 2 to 6  | 1                  |
+| Funnel | How many are left at each step                 | 2 to 8  | 1                  |
+| Radar  | What each one is good at                       | 3 to 8  | 1 to 3             |
+| Gauge  | One percentage, on the first line. No table    |         |                    |
+
+> Note: `1 200`, `1,200`, `12,5 %`, `€3.2M` and `800 k€` are read as numbers. `1.200` is one and two tenths. An empty cell is allowed in Bars and Lines.
+
+### Show a list as a drawing
+
+1. Write a list. In an entry, what is before the first colon is in bold: `- Plan: Monday, half an hour`.
+2. Select **Layout**, then one of these.
+
+| Layout          | Write                                                                 | Entries              |
+| --------------- | --------------------------------------------------------------------- | -------------------- |
+| Steps           | What comes after what                                                 | 2 to 6               |
+| Cycle           | What starts again                                                     | 3 to 6               |
+| Pyramid         | The top first                                                         | 2 to 6               |
+| Iceberg         | What is seen first, then what is under the water                      | 2 to 6               |
+| Tree            | A list in a list                                                      | 2 to 16, on 3 levels |
+| Diagram         | Arrows: `- Request -> Review: by hand`. The same name is the same box | 14 boxes, 20 arrows  |
+| What to do when | `- The case: what to do`                                              | 2 to 8               |
+| People          | `- Lea Martin: project lead`                                          | 1 to 12              |
+| Conversation    | `Customer: the words`, a line each                                    | 2 to 10 lines        |
+
+### Compare, define, warn
+
+| Layout           | Write                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| Before and after | Two headings with their words. Above them, what was won: `6 h -> 5 min`, 40 characters at most |
+| Gains and costs  | Two headings with their words: the gains, then the costs                                       |
+| Table            | A table of at most 12 rows and 6 columns                                                       |
+| Callout          | What nobody must miss. Its icon is the note's, or a warning                                    |
+| Definition       | A word, then its meaning on the next line                                                      |
+
+### Show an image
+
+| Layout | Write                                                                              |
+| ------ | ---------------------------------------------------------------------------------- |
+| Cover  | An image in the note, and a title: it is over the image, which fills the screen    |
+| Points | An image in the note, and a list of 1 to 8 entries: each has a number on the image |
+
+1. Put a point where it belongs: open the note, then drag its number. Or select it with Tab and use the arrow keys; Shift moves it by 10.
+   Check: the note says `- 30,40: The menu`, in percent from the left and from the top. **Undo** takes it back.
 
 ### Write it with somebody
 
@@ -217,6 +283,7 @@ To rename or delete one: **Present**, then **Rename or delete a story**. To chan
 | All the maps of a team together            | 5,000 things and arrows, and 2 MB. The list of maps says so from 80% |
 | A map                                      | 300 things and 500 arrows                                            |
 | A note, its Markdown signs counted         | 2,000 characters                                                     |
+| A chart, a list or a table in a layout     | See each layout. Past it, **Layout** says how many there are         |
 | An image                                   | 25 MB when you give it. Its description, 200 characters              |
 | The images of all the maps of a team       | 100                                                                  |
 | Themes that a team makes                   | 10                                                                   |

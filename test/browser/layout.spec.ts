@@ -46,10 +46,18 @@ test("a layout is chosen among pictures of the note, for everyone, and taken bac
   const drawn = f.locator('[data-id="n9"] .words');
   const before = await drawn.innerHTML();
   await choose(f);
-  await expect(picker(f).getByRole("radio")).toHaveCount(7);
+  await expect(picker(f).getByRole("radio")).toHaveCount(30);
   await expect(radio(f, "Plain")).toBeChecked();
   await expect(radio(f, "Plain")).toBeFocused();
-  await expect(picker(f).locator(".small-slide .slide")).toHaveCount(4);
+  // Those that suit it come first, drawn; the others by name.
+  const named = await picker(f)
+    .getByRole("radio")
+    .evaluateAll((all) => all.map((r) => r.ariaLabel));
+  expect(named.slice(0, 7)).toEqual([
+    ...["Plain", "Title", "Statement", "Quote", "Callout", "Definition"],
+    "Number",
+  ]);
+  await expect(picker(f).locator(".small-slide .slide")).toHaveCount(6);
   await expect(radio(f, "Number")).toHaveAccessibleDescription(
     "Start the note with a number, such as 42%",
   );
@@ -75,6 +83,24 @@ test("a layout is chosen among pictures of the note, for everyone, and taken bac
   await f.getByRole("button", { name: "Undo" }).click();
   await expect(theirs).toHaveClass(/as-plain/);
   expect(await saved(page)).toBeFalsy();
+});
+
+test("a layout that is past its limit says how much there is and how much there may be", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const rows = Array.from({ length: 13 }, (_, i) => `| ${i} | 4 |`).join("\n");
+  const { ana } = await openOffice(
+    page,
+    people,
+    all(note(`| a | b |\n|---|---|\n${rows}`)),
+  );
+  await choose(ana!);
+  await expect(radio(ana!, "Bars")).toHaveAccessibleDescription(
+    "The table has 13 rows: 12 at most",
+  );
+  await expect(radio(ana!, "Bars")).toBeDisabled();
+  await expect(radio(ana!, "Lines")).toBeEnabled();
 });
 
 test("a layout is kept while the words do not suit it", async ({ page }) => {
@@ -123,14 +149,11 @@ for (const [width, height, dark] of [
     await still(f);
     await f.locator('[data-id="n9"]').dblclick();
     await still(f);
-    await f
-      .locator(".sheet")
-      .getByRole("button", { name: "Layout" })
-      .click();
+    await f.locator(".sheet").getByRole("button", { name: "Layout" }).click();
     await expect(radio(f, "Plain")).toBeFocused();
     // Past the ones that do not suit it too: each says why.
     await page.keyboard.press("ArrowLeft");
-    await expect(radio(f, "Image")).toBeFocused();
+    await expect(radio(f, "Conversation")).toBeFocused();
     await page.keyboard.press("Enter");
     expect(await saved(page)).toBeNull();
     for (const name of ["Plain", "Title", "Statement"]) {
@@ -164,7 +187,8 @@ const PNG =
 test("boxes are ticked and links followed in every layout, and axe finds nothing", async ({
   page,
 }) => {
-  const rest = "- [ ] first\n\n## Then\n- [ ] second\n- [our site](https://a.test)";
+  const rest =
+    "- [ ] first\n\n## Then\n- [ ] second\n- [our site](https://a.test)";
   const text = `## 42%\n${rest}`;
   await page.setViewportSize({ width: 1400, height: 900 });
   const { ana } = await openOffice(page, people, {
@@ -204,7 +228,8 @@ test("boxes are ticked and links followed in every layout, and axe finds nothing
     await expect
       .poll(() =>
         page.evaluate(
-          () => window.office.calls.filter((c) => c.method === "openLink").length,
+          () =>
+            window.office.calls.filter((c) => c.method === "openLink").length,
         ),
       )
       .toBe(links);
@@ -220,7 +245,9 @@ test("boxes are ticked and links followed in every layout, and axe finds nothing
   }
 });
 
-test("a colleague who cannot change the map has no Layout", async ({ page }) => {
+test("a colleague who cannot change the map has no Layout", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   const { ana } = await openOffice(page, people, {
     ...all(note(TITLE, "title")),

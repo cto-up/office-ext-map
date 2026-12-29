@@ -25,7 +25,10 @@ const choices = computed(() =>
     return {
       id,
       label: props.w.layouts[id],
-      off: parts && "needs" in parts ? props.w.needs[parts.needs] : undefined,
+      off:
+        parts && "needs" in parts
+          ? props.w.needs[parts.needs](parts.n ?? 0, parts.max ?? 0)
+          : undefined,
       note: { ...props.note, layout: id },
     };
   }),
@@ -45,6 +48,7 @@ const choices = computed(() =>
       :label="w.layout"
       :choices="choices"
       :chosen="note.layout ?? ''"
+      :others="w.otherWords"
       @pick="(id) => emit('pick', id as NoteEl['layout'])"
     >
       <SmallSlide :note="choice.note" :theme="theme" :url="url" :w="w" />

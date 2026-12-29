@@ -1607,6 +1607,13 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
   max-height: calc(var(--room) * 0.22);
   margin: 0;
 }
+/* Else it is as wide as the words, and out of shape. */
+.slide:not(.as-plain) > .words > .picture {
+  align-self: start;
+}
+.slide.as-statement:not(.in-words, .in-slide) > .words > .picture {
+  align-self: center;
+}
 .slide {
   font-family: var(--words-font);
   font-synthesis: none;

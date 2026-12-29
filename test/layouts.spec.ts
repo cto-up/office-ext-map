@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import { textWords } from "office-ext-sdk/text";
 import extension from "../extension.json" with { type: "json" };
 import {
+  hasFigure,
   LAYOUTS,
   partsOf,
   shownAs,
+  type Figure,
   type Layout,
   type Parts,
 } from "../page/src/layouts";
 import type { NoteEl } from "../page/src/model";
+import type { Item } from "../page/src/reading";
+import { SAMPLES } from "./browser/figures.sample";
 
 const note = (text: string, more: Partial<NoteEl> = {}): NoteEl => ({
   ...{ id: "n", type: "note", map: "m", x: 0, y: 0, w: 232, h: 148 },
@@ -129,18 +133,49 @@ describe("whatever the layout", () => {
     "42%\nof **those** who left\n\n| a | b |\n| - | - |\n| c | d |",
     "Before\n\n## Today\n- [ ] x\n- [x] y\n\n---\n\n## January\n- [ ] z\n\nEnd",
     "- a\n- b\n\n```\ncode\n\nmore\n```\n\n> said\n> twice\n\nwho",
+    ...Object.values(SAMPLES),
   ];
+  /** Its colons, arrows and places are drawn, and not said. */
+  const drawn = (f: Figure): string => {
+    const items = (all: Item[]): string =>
+      all
+        .map(
+          (i) =>
+            textWords(`${i.head.text}\n\n${i.rest?.text ?? ""}`) +
+            items(i.items),
+        )
+        .join(" ");
+    if ("chart" in f)
+      return [
+        ...[f.chart.title, ...f.chart.series.map((s) => s.name)],
+        ...f.chart.names.flatMap((n, i) => [
+          ...[n, ...f.chart.series.map((s) => s.said[i])],
+        ]),
+      ].join(" ");
+    if ("table" in f) return textWords(f.table.text);
+    return "flow" in f ? "" : items("items" in f ? f.items : f.points);
+  };
   it("no word is left out, nor said twice", () => {
     const words = (s: string) => textWords(s).split(/\s+/).filter(Boolean);
     for (const text of ALL)
       for (const layout of LAYOUTS) {
         const p = of(text, layout, { image: "i" }) as Parts;
         if ("needs" in p) continue;
-        const all = [p.under, p.lead, p.rest, ...(p.columns ?? [])];
-        expect(
-          all.flatMap((x) => (x ? words(x.text) : [])),
-          `${layout}: ${text}`,
-        ).toEqual(words(text));
+        if (p.figure && "flow" in p.figure) continue;
+        const above =
+          layout === "before"
+            ? p.gain
+            : hasFigure(layout)
+              ? undefined
+              : p.under;
+        const all = [above, p.lead, p.rest, ...(p.columns ?? [])]
+          .flatMap((x) => (x ? words(x.text) : []))
+          .concat(p.figure ? words(drawn(p.figure)) : [])
+          .concat(hasFigure(layout) && p.under ? words(p.under.text) : []);
+        const plain = (all: string[]) => all.join("").replace(/:|->|→|–/g, "");
+        const typed =
+          layout === "points" ? text.replace(/\d+,\d+: /g, "") : text;
+        expect(plain(all), `${layout}: ${text}`).toBe(plain(words(typed)));
       }
   });
   it("a box is ticked where it is in the whole text", () => {

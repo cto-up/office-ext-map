@@ -64,6 +64,7 @@ const emit = defineEmits<{
   files: [files: File[]];
   describe: [];
   noImage: [];
+  point: [line: number, at: [number, number]];
   /** A note that one has to scroll. */
   long: [is: boolean];
   /** Words chosen in the page, for a note or a new page. */
@@ -247,7 +248,9 @@ defineExpose({
         :width="width"
         :height="height - taken"
         :can-edit="canEdit"
+        :move="canEdit && !presenting"
         :w="w"
+        @point="(line, at) => emit('point', line, at)"
         @tick="(n, done) => emit('tick', n, done)"
         @page="(id) => emit('page', id)"
         @link="(url) => emit('link', url)"

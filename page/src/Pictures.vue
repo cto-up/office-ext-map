@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="C extends Picture">
-import { useTemplateRef } from "vue";
+import { computed, useTemplateRef } from "vue";
 import Icon from "./Icon.vue";
 
 /** Choices that are pictures, one of which is on: a group of radio buttons.
@@ -11,7 +11,19 @@ export interface Picture {
   /** Why it cannot be chosen. */
   off?: string;
 }
-const props = defineProps<{ label: string; choices: C[]; chosen: string }>();
+const props = defineProps<{
+  label: string;
+  choices: C[];
+  chosen: string;
+  /** Above those that cannot be chosen, which then come last, by name. */
+  others?: string;
+}>();
+const listed = computed(() =>
+  props.others ? props.choices.filter((c) => !c.off) : props.choices,
+);
+const rest = computed(() =>
+  props.others ? props.choices.filter((c) => c.off) : [],
+);
 const emit = defineEmits<{ pick: [id: string] }>();
 const root = useTemplateRef<HTMLElement>("root");
 const pick = (c: Picture) =>
@@ -41,7 +53,7 @@ function key(e: KeyboardEvent) {
     :aria-label="label"
     @keydown="key"
   >
-    <div v-for="c in choices" :key="c.id" class="choice">
+    <div v-for="c in listed" :key="c.id" class="choice">
       <button
         type="button"
         role="radio"
@@ -71,5 +83,25 @@ function key(e: KeyboardEvent) {
       >
       <slot name="more" :choice="c" />
     </div>
+    <template v-if="rest.length">
+      <p class="others" aria-hidden="true">{{ others }}</p>
+      <div v-for="c in rest" :key="c.id" class="choice by-name">
+        <button
+          type="button"
+          role="radio"
+          :aria-checked="c.id === chosen"
+          aria-disabled="true"
+          :aria-label="c.label"
+          :aria-describedby="`about-${c.id}`"
+          :tabindex="c.id === chosen ? 0 : -1"
+          :autofocus="c.id === chosen"
+        >
+          <span class="named" aria-hidden="true">
+            <Icon v-if="c.id === chosen" name="done" />{{ c.label }}
+          </span>
+          <span :id="`about-${c.id}`" class="small">{{ c.off }}</span>
+        </button>
+      </div>
+    </template>
   </div>
 </template>

@@ -10,6 +10,7 @@ import { OfficeText } from "office-ext-sdk/parts/text";
 import App from "./App.vue";
 import "./fonts.css";
 import "./map.css";
+import "./figures.css";
 
 defineParts(OfficeToast, OfficePeople, OfficeCursors, OfficeText);
 void connect().then((app) => {

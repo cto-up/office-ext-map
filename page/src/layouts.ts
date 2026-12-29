@@ -1,8 +1,34 @@
 /** How a note looks once open or presented: what each layout makes of its
  * Markdown. No word is ever left out. */
-import { textHtml, textWords, type TextToken } from "office-ext-sdk/text";
-import { chars, type NoteEl } from "./model";
+import { textWords } from "office-ext-sdk/text";
+import {
+  cellsOf,
+  chartOf,
+  CHARTS,
+  flowOf,
+  listOf,
+  LISTS,
+  MAX_GAIN,
+  missing,
+  pointsOf,
+  TABLE_LIMIT,
+  turnsOf,
+  type Chart,
+  type ChartData,
+  type Flow,
+  type ListLayout,
+  type Missing,
+  type Point,
+} from "./figures";
 import { MIN_WORDS } from "./fit";
+import { chars, type NoteEl } from "./model";
+import {
+  read,
+  type Block,
+  type Item,
+  type Part,
+  type Reading,
+} from "./reading";
 import type { WordSize } from "./themes";
 
 export const LAYOUTS = [
@@ -12,24 +38,50 @@ export const LAYOUTS = [
   "quote",
   "columns",
   "image",
+  "cover",
+  "points",
+  "bars",
+  "lines",
+  "area",
+  "donut",
+  "funnel",
+  "gauge",
+  "radar",
+  "steps",
+  "cycle",
+  "pyramid",
+  "iceberg",
+  "tree",
+  "flow",
+  "before",
+  "ledger",
+  "decision",
+  "table",
+  "people",
+  "dialogue",
+  "callout",
+  "term",
 ] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
-/** A piece of the Markdown, and how many boxes to tick come before it. */
-export interface Part {
-  text: string;
-  boxes: number;
-}
+export type Figure =
+  | { chart: ChartData }
+  | { items: Item[] }
+  | { points: Point[] }
+  | { flow: Flow }
+  | { table: Part };
 export interface Parts {
   lead?: Part;
   rest?: Part;
   columns?: [Part, Part];
+  figure?: Figure;
+  /** What was won, between two columns. */
+  gain?: Part;
   /** What the layout has no place for. */
   under?: Part;
   /** From 0 to 100, for a number that says so. */
   share?: number;
 }
-export type Need = "words" | "number" | "headings" | "image";
 
 /** With its sign and its unit. */
 export const MAX_NUMBER = 12;
@@ -37,13 +89,22 @@ const NUMBER =
   /^[^\p{L}\p{N}]{0,3}\p{L}{0,3}[^\p{L}\p{N}]{0,3}\p{N}[\p{N}\s.,'’:/]*[^\p{N}]{0,9}$/u;
 const SHARE = /^[~≈<>≤≥]?\s?(\d{1,3}(?:[.,]\d+)?)\s?%$/;
 
-type Sizes = Record<Layout | "", { words: number; lead: [number, number] }>;
+interface Size {
+  words: number;
+  lead: [number, number];
+}
+type Sizes = Record<Layout | "", Size>;
 /** The sizes of the words on a screen 1280 pixels wide: the largest, and of
  * the lead, which the eye goes to, the smallest and the largest. */
 const sizes = (
   words: [number, number, number, number, number, number, number],
   lead: [number, number, number, number, number, number],
+  /** Of every layout that draws a figure. */
+  figure: [number, number],
 ): Sizes => ({
+  ...(Object.fromEntries(
+    LAYOUTS.map((l) => [l, { words: figure[0], lead: [28, figure[1]] }]),
+  ) as Record<Layout, Size>),
   "": { words: words[0], lead: [MIN_WORDS, MIN_WORDS] },
   title: { words: words[1], lead: [32, lead[0]] },
   statement: { words: words[2], lead: [MIN_WORDS, lead[1]] },
@@ -51,81 +112,112 @@ const sizes = (
   quote: { words: words[4], lead: [MIN_WORDS, lead[3]] },
   columns: { words: words[5], lead: [32, lead[4]] },
   image: { words: words[6], lead: [32, lead[5]] },
+  gauge: { words: words[3], lead: [32, lead[2] / 2] },
+  before: { words: words[5], lead: [32, lead[4]] },
+  ledger: { words: words[5], lead: [32, lead[4]] },
+  cover: { words: words[1], lead: [32, lead[0]] },
+  term: { words: words[1], lead: [32, lead[0]] },
+  callout: { words: words[1], lead: [32, lead[4]] },
 });
 export const SIZES: Record<WordSize, Sizes> = {
-  normal: sizes([96, 36, 30, 44, 30, 38, 34], [88, 92, 360, 72, 84, 80]),
-  large: sizes([108, 38, 30, 46, 30, 40, 36], [104, 112, 380, 78, 88, 92]),
-  huge: sizes([132, 44, 38, 60, 38, 54, 48], [196, 164, 540, 118, 168, 136]),
+  normal: sizes(
+    [96, 36, 30, 44, 30, 38, 34],
+    [88, 92, 360, 72, 84, 80],
+    [34, 60],
+  ),
+  large: sizes(
+    [108, 38, 30, 46, 30, 40, 36],
+    [104, 112, 380, 78, 88, 92],
+    [36, 66],
+  ),
+  huge: sizes(
+    [132, 44, 38, 60, 38, 54, 48],
+    [196, 164, 540, 118, 168, 136],
+    [46, 104],
+  ),
 };
 
-/** The largest pieces of a text, by the lines they are on. */
-function blocksOf(text: string) {
-  const blocks: { kind: string; from: number; to: number; first: number }[] =
-    [];
-  /** How many lines the first one of a paragraph is, as far as it can be cut
-   * off: not in the middle of what is bold. */
-  const firstLine = ({ map, children }: TextToken) => {
-    let deep = 0;
-    for (const t of children ?? []) {
-      deep += t.nesting;
-      if (t.type === "softbreak" || t.type === "hardbreak")
-        return deep ? map![1] - map![0] : 1;
-    }
-    return map![1] - map![0];
-  };
-  textHtml(text, {
-    change(tokens) {
-      let deep = 0;
-      tokens.forEach((t, i) => {
-        if (!deep && t.nesting >= 0 && t.map) {
-          const [from, to] = t.map;
-          const line = t.type === "paragraph_open" && firstLine(tokens[i + 1]!);
-          blocks.push({
-            kind: t.type.replace(/_open$/, ""),
-            from,
-            to,
-            first: line || to - from,
-          });
-        }
-        deep += t.nesting;
-      });
-    },
+/** What a figure is made of, where it starts and where it ends. */
+type Found = { figure: Figure; from: number; to: number } | Missing;
+const isOne = <T extends string>(all: readonly T[], one: string): one is T =>
+  (all as readonly string[]).includes(one);
+
+function figureIn(r: Reading, layout: Layout): Found {
+  const at = ({ from, to }: Block, figure: Figure): Found => ({
+    ...{ figure, from, to },
   });
-  return blocks;
+  if (layout === "dialogue") {
+    const turns = turnsOf(r);
+    if ("needs" in turns) return turns;
+    return { figure: { items: turns.items }, from: turns.from, to: turns.to };
+  }
+  if (layout === "table" || isOne<Chart>(CHARTS, layout)) {
+    const table = r.blocks.find((b) => b.kind === "table");
+    if (!table) return missing(layout === "table" ? "table" : "figures");
+    const rows = cellsOf(table);
+    if (layout !== "table") {
+      const chart = chartOf(rows, layout);
+      return "needs" in chart ? chart : at(table, { chart });
+    }
+    const [n, columns] = [rows.length - 1, rows[0]!.length];
+    if (n > TABLE_LIMIT.rows) return missing("rows", n, TABLE_LIMIT.rows);
+    if (columns > TABLE_LIMIT.columns)
+      return missing("columns", columns, TABLE_LIMIT.columns);
+    return at(table, { table: r.part(table.from, table.to)! });
+  }
+  const list = r.blocks.find((b) => /_list$/.test(b.kind));
+  const items = list ? r.items(list) : [];
+  if (layout === "flow") {
+    const flow = list ? flowOf(items) : missing("arrows");
+    return "needs" in flow ? flow : at(list!, { flow });
+  }
+  const found = listOf(items, layout as ListLayout);
+  if ("needs" in found) return found;
+  return at(
+    list!,
+    layout === "points" ? { points: pointsOf(r, found.items) } : found,
+  );
 }
-const boxesIn = (text: string) =>
-  textHtml(text, { boxes: "read" }).split(" data-box=").length - 1;
+/** The first line of what is above the figure is large. */
+function withFigure(r: Reading, layout: Layout): Parts | Missing {
+  const found = figureIn(r, layout);
+  if ("needs" in found) return found;
+  const { figure, from, to } = found;
+  const first = r.blocks[0]!;
+  const cut = Math.min(from, first.from + first.first);
+  return {
+    figure,
+    lead: r.part(0, cut),
+    rest: r.part(cut, from),
+    under: r.part(to),
+  };
+}
+const FIGURES = [...CHARTS, ...LISTS, "table", "dialogue", "flow"] as const;
+/** Whether it draws a table, a list or lines of the note. */
+export const hasFigure = (layout: Layout | "") => isOne(FIGURES, layout);
+const PICTURED = ["image", "cover", "points"] as const;
 
 /** What a layout shows of a note, or what the note misses for it. */
-export function partsOf(note: NoteEl, layout: Layout): Parts | { needs: Need } {
-  if (layout === "image" && !note.image) return { needs: "image" };
+export function partsOf(note: NoteEl, layout: Layout): Parts | Missing {
+  const pictured = isOne(PICTURED, layout);
+  if (pictured && !note.image) return missing("image");
   if (!textWords(note.text).trim())
-    return layout === "image" ? {} : { needs: "words" };
-  const lines = note.text.split(/\r\n?|\n/);
-  const blocks = blocksOf(note.text);
-  // The addresses of its links, which are written apart, are for every part.
-  const apart = lines
-    .filter((l, i) => l.trim() && !blocks.some((b) => i >= b.from && i < b.to))
-    .join("\n");
-  const part = (from: number, to = lines.length): Part | undefined => {
-    const text = lines.slice(from, to).join("\n");
-    return blocks.some((b) => b.from < to && b.to > from)
-      ? {
-          text: apart ? `${text}\n\n${apart}` : text,
-          boxes: boxesIn(lines.slice(0, from).join("\n")),
-        }
-      : undefined;
-  };
+    return pictured && layout !== "points" ? {} : missing("words");
+  const r = read(note.text);
+  const { blocks, part } = r;
+  if (hasFigure(layout)) return withFigure(r, layout);
   const cut = blocks[0]!.from + blocks[0]!.first;
   const lead = part(0, cut);
   const rest = part(cut);
   if (layout === "statement") return { lead: part(0) };
-  if (layout === "number") {
+  if (layout === "term") return rest ? { lead, rest } : missing("meaning");
+  if (layout === "number" || layout === "gauge") {
     const words = textWords(lead!.text).trim();
     const said = ["heading", "paragraph"].includes(blocks[0]!.kind);
-    if (!said || chars(words) > MAX_NUMBER || !NUMBER.test(words))
-      return { needs: "number" };
+    const is = said && chars(words) <= MAX_NUMBER && NUMBER.test(words);
     const share = parseFloat(SHARE.exec(words)?.[1]?.replace(",", ".") ?? "");
+    if (layout === "gauge" && !(is && share <= 100)) return missing("percent");
+    if (!is) return missing("number");
     return { lead, rest, ...(share <= 100 && { share }) };
   }
   if (layout === "quote") {
@@ -134,17 +226,21 @@ export function partsOf(note: NoteEl, layout: Layout): Parts | { needs: Need } {
       ? { lead: part(0, last.from), rest: part(last.from) }
       : { lead: part(0) };
   }
-  if (layout === "columns") {
+  if (layout === "columns" || layout === "before" || layout === "ledger") {
     const heads = blocks.filter((b) => b.kind === "heading");
     const [a, b] = heads;
-    const says = (from: number, to?: number) =>
-      !!textWords(lines.slice(from, to).join("\n")).trim();
-    if (!a || !b || heads.length > 2 || !says(a.to, b.from) || !says(b.to))
-      return { needs: "headings" };
-    return {
-      columns: [part(a.from, b.from)!, part(b.from)!],
-      under: part(0, a.from),
-    };
+    if (!a || !b || heads.length > 2 || !r.says(a.to, b.from) || !r.says(b.to))
+      return missing("headings");
+    const columns: [Part, Part] = [part(a.from, b.from)!, part(b.from)!];
+    const above = part(0, a.from);
+    if (layout !== "before") return { columns, under: above };
+    const n = chars(textWords(above?.text ?? "").trim());
+    return n > MAX_GAIN
+      ? missing("gain", n, MAX_GAIN)
+      : {
+          columns,
+          gain: above && { ...above, text: above.text.replace(/-+>/g, "→") },
+        };
   }
   return { lead, rest };
 }

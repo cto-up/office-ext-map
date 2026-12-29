@@ -145,6 +145,8 @@ export function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 export const ENOUGH = 4.5;
+/** For what is seen, not read. */
+export const SEEN = 3;
 const reads = (color: string, on: string[]) =>
   on.every((b) => contrast(color, b) >= ENOUGH);
 /** Black or white can be read on any colour; ours, on most. */
@@ -191,6 +193,42 @@ const toneOf = (back: string, ink: string, part: number) => {
   return mix(back, lighter(ink, back) ? "#000000" : "#ffffff", part * 1.5);
 };
 
+/** What a figure is drawn with. */
+function marksOf(color: string, ink: string, on: string[]) {
+  const seen = (c: string) => on.every((b) => contrast(c, b) >= SEEN);
+  const mark = moved(color, ink, seen);
+  const deep = moved(mark, ink, (c) =>
+    on.every((b) => contrast(c, b) >= SEEN * 2),
+  );
+  const back = on[0]!;
+  let pale = mark;
+  for (let part = 0.05; part < 1; part += 0.05) {
+    const c = mix(mark, back, part);
+    if (!seen(c)) break;
+    pale = c;
+  }
+  return { pale, mark, deep };
+}
+export interface Tone {
+  back: string;
+  ink: string;
+}
+/** That many tones of one colour, each with what is read on it. */
+export const tonesOf = ({ pale, deep }: Paint, n: number): Tone[] =>
+  Array.from({ length: n }, (_, i) => {
+    const back = mix(deep, pale, n > 1 ? i / (n - 1) : 0);
+    return { back, ink: inkOn(back) };
+  });
+export const toneOn = (back: string): Tone => ({ back, ink: inkOn(back) });
+
+/** Over an image, dark enough for white on any. */
+const VEIL = 0.66;
+const COVER = {
+  veil: `rgb(0 0 0 / ${VEIL})`,
+  /** The lightest that can be behind the words. */
+  back: mix("#ffffff", "#000000", VEIL),
+};
+
 /** The colours of a slide, by what each is for. */
 export interface Paint {
   back: string;
@@ -206,6 +244,11 @@ export interface Paint {
   firstInk: string;
   second: string;
   secondInk: string;
+  /** What is drawn, from the quietest to the strongest, on the back and on
+   * the area. */
+  pale: string;
+  mark: string;
+  deep: string;
 }
 export function paintOf(
   theme: Theme,
@@ -214,20 +257,27 @@ export function paintOf(
 ): Paint {
   const { background: ground, notes } = theme;
   const [pastel, strong, near] = NOTE_COLORS[color];
-  const all = (back: string, area: string, lead?: string): Paint => {
+  const all = (
+    back: string,
+    area: string,
+    lead?: string,
+    drawn = strong,
+  ): Paint => {
     const ink = inkOn(back);
     const soft = quiet(ink, back, [back]);
     return {
       ...{ back, ink, soft, area, lead: lead ?? ink },
       ...{ first: back, firstInk: soft, second: area, secondInk: ink },
+      ...marksOf(drawn, ink, [back, area]),
     };
   };
+  if (layout === "cover") return all(COVER.back, "#000000", "#ffffff");
   if (notes === "slide") {
     const ink = inkOn(strong);
     const area = moved(near, strong, (c) => reads(ink, [c]));
     const first = ground;
     return {
-      ...all(strong, area),
+      ...all(strong, area, undefined, ink),
       ...{ first, firstInk: inkOn(first), second: strong, secondInk: ink },
     };
   }
@@ -239,10 +289,11 @@ export function paintOf(
       : all(ground, area);
   }
   const area = toneOf(ground, ink, 0.09);
-  const start = [pastel, strong].find((c) => reads(c, [ground])) ?? strong;
-  const lead = moved(start, ink, (c) => reads(c, [ground]));
+  const on = layout === "callout" ? [ground, area] : [ground];
+  const start = [pastel, strong].find((c) => reads(c, on)) ?? strong;
+  const lead = moved(start, ink, (c) => reads(c, on));
   return {
-    ...all(ground, area, lead),
+    ...all(ground, area, lead, lead),
     ...{ first: area, firstInk: quiet(ink, area, [area]) },
     ...{ second: lead, secondInk: inkOn(lead) },
   };
@@ -305,6 +356,7 @@ export function slideStyle(
       ...{ soft: p.soft, lead: p.lead, area: p.area },
       ...{ first: p.first, "first-ink": p.firstInk },
       ...{ second: p.second, "second-ink": p.secondInk },
+      ...{ drawn: p.mark, "drawn-ink": inkOn(p.mark), veil: COVER.veil },
     }),
     color: p.ink,
     background: p.back,

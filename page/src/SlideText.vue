@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Words } from "./i18n";
-import type { Part } from "./layouts";
+import type { Part } from "./reading";
 import TextView from "./TextView.vue";
 
 /** A part of a note's text. Its boxes are counted in the whole text. */

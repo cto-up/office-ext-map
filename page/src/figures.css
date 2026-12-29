@@ -1,0 +1,952 @@
+/* The figures of a note: charts, shapes, diagrams. Everything is in em, so
+   that it grows with the words; its colours come from themes.ts. Its classes
+   start with f-, for the map has many of its own. */
+.slide.drawn > .words {
+  gap: 0.9em;
+}
+.slide.drawn
+  > .words
+  > :is(
+    .f-bars,
+    .f-lines,
+    .f-area,
+    .f-donut,
+    .f-funnel,
+    .f-radar,
+    .f-cycle,
+    .f-stack
+  ) {
+  flex: 1 1 auto;
+}
+.figure {
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.25;
+}
+.figure :is(ul, ol):not(.office-text *) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.figure .office-text > :last-child {
+  margin-bottom: 0;
+}
+.figure .office-text > :is(ul, ol):has(> .text-box:only-child) {
+  padding: 0;
+}
+.figure .office-text > ul > .text-box:only-child > input {
+  margin-left: 0;
+}
+.figure .f-name {
+  font-weight: 700;
+}
+.f-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.4em;
+  margin: 0 0 0.6em;
+  color: var(--soft);
+  font-size: 0.85em;
+}
+.f-legend i {
+  display: inline-block;
+  width: 1.1em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border-radius: 0.15em;
+}
+.f-legend i.f-line {
+  height: 0;
+  border-radius: 0;
+  border-top: 0.18em solid var(--drawn);
+  background: none;
+  vertical-align: 0.25em;
+}
+.f-legend i.f-line.key-1 {
+  border-top: 0.18em dashed;
+}
+.f-legend i.f-line.key-2 {
+  border-top: 0.18em dotted;
+}
+/* The series, told apart by more than their tone. */
+.key-0 {
+  background: var(--drawn);
+}
+.key-1 {
+  background: repeating-linear-gradient(
+    135deg,
+    currentcolor 0 0.12em,
+    transparent 0.12em 0.36em
+  );
+  box-shadow: inset 0 0 0 0.08em;
+}
+.key-2 {
+  background: radial-gradient(currentcolor 0.07em, transparent 0.085em) 0 0 /
+    0.28em 0.28em;
+  box-shadow: inset 0 0 0 0.08em;
+}
+:is(.stroke-0, .stroke-1, .stroke-2) {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.stroke-0 {
+  stroke: var(--drawn);
+}
+.stroke-1 {
+  stroke-dasharray: 14 10;
+}
+.stroke-2 {
+  stroke-dasharray: 1 9;
+}
+
+/* Bars */
+.f-bars,
+.f-lines,
+.f-area {
+  display: flex;
+  flex-direction: column;
+}
+.f-rows {
+  display: grid;
+  flex: 1;
+  grid-template-columns: fit-content(36%) minmax(0, 1fr);
+  align-content: space-evenly;
+  gap: 0.35em 0.8em;
+}
+.f-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.f-rows .f-name {
+  text-align: end;
+}
+.f-tracks {
+  display: grid;
+  gap: 3px;
+  position: relative;
+  margin: 0 var(--after) 0 var(--before);
+}
+.f-tracks::before {
+  content: "";
+  position: absolute;
+  inset-block: -0.18em;
+  left: var(--zero);
+  border-left: 2px solid hsl(var(--input));
+}
+.f-track {
+  position: relative;
+  height: 1.3em;
+}
+.f-track:only-child {
+  height: 1.6em;
+}
+.f-bar {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  border-radius: 0 0.15em 0.15em 0;
+}
+.f-value {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.narrow .f-rows,
+.narrow .f-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.narrow .f-rows .f-name {
+  text-align: start;
+}
+
+/* Lines and areas */
+.f-plot {
+  position: relative;
+  flex: 1;
+  min-height: 8em;
+  margin: 0.6em 0 2.6em;
+  padding-left: var(--axis);
+}
+.f-tick {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  padding-left: var(--axis);
+  line-height: 0;
+}
+.f-tick::after {
+  content: "";
+  display: block;
+  border-top: 1px solid hsl(var(--border));
+}
+.f-tick.f-zero::after {
+  border-top: 2px solid hsl(var(--input));
+}
+.f-tick > span {
+  position: absolute;
+  left: 0;
+  width: calc(var(--axis) - 0.5em);
+  color: var(--soft);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.f-field {
+  position: absolute;
+  inset: 0 0 0 var(--axis);
+}
+.f-field > :is(svg, .f-band) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.f-band {
+  box-shadow: none;
+}
+.f-dot {
+  position: absolute;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  outline: 2px solid hsl(var(--background));
+  translate: -50% 50%;
+}
+.f-dot:is(.key-1, .key-2) {
+  background: currentcolor;
+}
+.f-under {
+  position: absolute;
+  top: calc(100% + 0.5em);
+  left: calc(var(--axis) + (100% - var(--axis)) * var(--at));
+  width: calc((100% - var(--axis)) * var(--of));
+  translate: -50%;
+  font-size: 0.85em;
+  line-height: 1.1;
+  text-align: center;
+}
+.f-guide {
+  position: absolute;
+  inset-block: 0;
+  border-left: 2px solid;
+}
+.f-tip {
+  display: grid;
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  padding: 0.4em 0.7em;
+  border-radius: 0.35em;
+  background: currentcolor;
+  font-size: 0.85em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.f-tip > * {
+  color: hsl(var(--background));
+}
+
+/* A round figure, and what it is made of beside it */
+.f-donut,
+.f-radar,
+.f-funnel {
+  display: flex;
+  flex-direction: column;
+}
+.f-split {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 0.8em 2em;
+}
+.f-round {
+  position: relative;
+  align-self: stretch;
+  min-height: 9.5em;
+}
+.f-round > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.narrow .f-split {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(9em, 1fr) auto;
+}
+.f-facts {
+  display: grid;
+  gap: 0.5em;
+}
+.f-facts > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  min-width: 0;
+}
+.f-facts > li > :is(div, .f-name) {
+  flex: 1;
+  min-width: 0;
+}
+/* The values go under a name that they leave no room for. */
+.f-radar .f-facts > li {
+  flex-wrap: wrap;
+}
+.f-radar .f-facts .f-name {
+  min-width: min-content;
+}
+.f-facts > li > b {
+  margin-left: auto;
+  text-align: end;
+}
+.f-donut .f-facts > li {
+  align-items: center;
+}
+.f-nth {
+  flex: none;
+  min-width: 1.1em;
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+}
+.f-slice {
+  fill: none;
+  stroke-width: 24;
+  transform: rotate(-90deg);
+  transform-origin: 50px 50px;
+}
+.f-which {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+}
+.f-slice.f-rest {
+  stroke: hsl(var(--border));
+}
+.f-grid {
+  fill: none;
+  stroke: hsl(var(--input));
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.f-web.stroke-0 {
+  fill: var(--drawn);
+  fill-opacity: 0.22;
+}
+.figure svg text {
+  fill: currentcolor;
+  font-size: 8px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* What is in layers: a slab a layer, its words beside */
+.f-stack {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 4px 1.6em;
+}
+.f-stack > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.f-beside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-block: 0.45em;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.f-stack > li:last-child > .f-beside,
+.f-funnel .f-beside:last-child {
+  border: 0;
+}
+.f-iceberg {
+  row-gap: 0;
+}
+/* The water goes from one side of the screen to the other. */
+.f-iceberg > li:not(:first-child) {
+  box-shadow: 0 0 0 100vmax var(--area);
+  clip-path: inset(0 -100vmax);
+}
+.f-iceberg > li + li > .f-slab {
+  margin-top: 3px;
+}
+.narrow .f-stack {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: 0.7em;
+}
+
+/* Steps and people */
+:is(.f-steps, .f-people) {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 1.3em 1.4em;
+}
+.f-disc {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: var(--drawn);
+  color: var(--drawn-ink);
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  line-height: 1;
+}
+.f-steps > li > .f-disc {
+  position: relative;
+  margin-bottom: 0.7em;
+}
+.f-steps > li {
+  position: relative;
+}
+.f-steps > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: calc(1em - 2px);
+  right: -0.9em;
+  left: 2.5em;
+  border-top: 4px solid hsl(var(--input));
+}
+.f-says {
+  min-width: 0;
+}
+.f-people > li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.6em;
+  text-align: center;
+}
+.f-people .f-disc {
+  width: 2.2em;
+  height: 2.2em;
+  font-size: 1.5em;
+}
+.narrow .f-steps {
+  gap: 0;
+}
+.narrow :is(.f-steps, .f-people) > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8em;
+  text-align: start;
+}
+.narrow .f-people > li {
+  align-items: center;
+}
+.narrow .f-people .f-disc {
+  font-size: 1em;
+}
+.narrow .f-steps > li {
+  padding-bottom: 1em;
+}
+.narrow .f-steps > li > .f-disc {
+  margin: 0;
+}
+.narrow .f-steps > li:not(:last-child)::before {
+  top: 2.3em;
+  right: auto;
+  bottom: 0.3em;
+  left: calc(1em - 2px);
+  border-top: 0;
+  border-left: 4px solid hsl(var(--input));
+}
+
+/* A cycle */
+.f-arc {
+  fill: none;
+  stroke: hsl(var(--input));
+  stroke-width: 2.4;
+}
+.f-head {
+  fill: hsl(var(--input));
+}
+.f-node {
+  fill: var(--drawn);
+}
+.figure svg .f-in-node {
+  fill: var(--drawn-ink);
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+}
+
+/* A tree, from left to right; on a phone, from top to bottom */
+.f-tree ul,
+.f-tree {
+  display: grid;
+  gap: 0.5em;
+}
+.f-tree li {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
+  align-items: center;
+  column-gap: 2em;
+}
+.f-tree > li > ul > li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.f-tree li > .f-leaf:only-child {
+  grid-column: 1;
+}
+.f-tree ul:not(:has(ul)) > li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.f-tree > li:not(:has(ul ul)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.f-tree > li:not(:has(ul ul)) > ul > li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.f-leaf {
+  padding: 0.3em 0.7em;
+  border-radius: 0.4em;
+}
+.f-leaf.f-last {
+  padding-left: 0.2em;
+}
+.f-leaf.f-last .f-name {
+  font-weight: inherit;
+}
+/* From the middle of the one before to each of its own. */
+.f-tree ul > li::before {
+  content: "";
+  position: absolute;
+  top: -0.25em;
+  bottom: -0.25em;
+  left: -1em;
+  border-left: 2px solid hsl(var(--input));
+}
+.f-tree ul > li:first-child::before {
+  top: 50%;
+}
+.f-tree ul > li:last-child::before {
+  bottom: 50%;
+}
+.f-tree ul > li:only-child::before {
+  display: none;
+}
+.f-tree ul > li::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  left: -1em;
+  width: 1em;
+  border-top: 2px solid hsl(var(--input));
+}
+.f-tree li > ul {
+  position: relative;
+}
+.f-tree li > ul::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  left: -2em;
+  width: 1em;
+  border-top: 2px solid hsl(var(--input));
+}
+.narrow .f-tree li {
+  grid-template-columns: minmax(0, 1fr) !important;
+  row-gap: 0.5em;
+}
+.narrow .f-tree li > ul {
+  margin-left: 1.6em;
+}
+.narrow .f-tree li > ul::before {
+  display: none;
+}
+.narrow .f-tree ul > li::before,
+.narrow .f-tree ul > li:only-child::before {
+  display: block;
+  top: -0.5em;
+  bottom: 0;
+}
+.narrow .f-tree ul > li:last-child::before {
+  bottom: auto;
+  height: 1.4em;
+}
+.narrow .f-tree ul > li::after {
+  top: 0.9em;
+}
+
+/* What to do when */
+.f-decision {
+  display: grid;
+  grid-template-columns: fit-content(46%) auto minmax(0, 1fr);
+  gap: 0.6em 0.9em;
+}
+.f-decision > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.f-decision .f-name {
+  height: 100%;
+  align-content: center;
+  padding: 0.45em 0.8em;
+  border-radius: 0.4em;
+}
+.f-decision .icon-svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--drawn);
+  stroke-width: 3;
+}
+.narrow .f-decision {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.narrow .f-decision .f-name {
+  grid-column: 1 / -1;
+}
+
+/* A conversation */
+.f-dialogue {
+  display: grid;
+  gap: 0.55em;
+}
+.f-dialogue > li {
+  justify-self: start;
+  max-width: 82%;
+}
+.f-dialogue > .f-other {
+  justify-self: end;
+}
+.f-dialogue > .f-other > .f-who {
+  text-align: end;
+}
+.f-who {
+  color: var(--soft);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.f-bubble {
+  padding: 0.45em 0.85em;
+  border-radius: 0.9em;
+  border-top-left-radius: 0.15em;
+}
+.f-other > .f-bubble {
+  border-radius: 0.9em;
+  border-top-right-radius: 0.15em;
+}
+
+/* A table */
+.f-table .text-table,
+.f-table table {
+  width: 100%;
+  margin: 0;
+}
+.f-table :is(th, td) {
+  padding: 0.45em 0.7em;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--input));
+  vertical-align: middle;
+}
+.f-table .office-text th {
+  border-bottom: 3px solid var(--drawn);
+  background: none;
+  font-weight: 700;
+  vertical-align: bottom;
+}
+.narrow .f-table .office-text :is(th, td) {
+  min-width: 0;
+  padding-inline: 0.3em;
+}
+.f-table td:first-child {
+  font-weight: 700;
+}
+.f-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* A diagram */
+.f-flow {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.f-rulers {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.f-rulers > * {
+  position: absolute;
+  width: max-content;
+}
+.f-drawing {
+  position: relative;
+  /* Never wider than the screen, however many its boxes. */
+  font-size: min(1em, var(--fits));
+}
+.f-drawing > * {
+  position: absolute;
+}
+.f-drawing > svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.f-drawing path {
+  fill: none;
+  stroke: hsl(var(--muted-foreground));
+  stroke-width: 0.1;
+}
+.f-drawing polygon {
+  fill: hsl(var(--muted-foreground));
+}
+.f-flow :is(.f-box, .f-label) {
+  max-width: 10em;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+.f-flow .f-box {
+  padding: 0.5em 0.8em;
+  border: 0.09em solid var(--drawn);
+  border-radius: 0.4em;
+  background: var(--area);
+  font-weight: 700;
+}
+.f-flow .f-label {
+  padding: 0.1em 0.3em;
+  background: hsl(var(--background));
+  font-size: 1em;
+}
+
+/* Points on an image */
+.as-points:not(.narrow) {
+  flex-direction: row;
+}
+.slide > .beside.f-image {
+  display: grid;
+  align-self: stretch;
+  flex: none;
+  place-items: center;
+  width: 56%;
+  background: var(--area);
+}
+.slide.as-points:not(.narrow) > .words {
+  padding-inline: calc(var(--pad) / 2);
+}
+.slide.narrow > .beside.f-image {
+  order: -1;
+  width: 100%;
+  padding-block: 24px;
+}
+.f-pointed {
+  position: relative;
+}
+.f-pointed > .picture {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  object-fit: fill;
+}
+.f-pointed > .f-disc {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid var(--drawn-ink);
+  box-shadow: 0 0 0 2px var(--drawn);
+  font-size: 22px;
+  translate: -50% -50%;
+}
+button.f-disc {
+  cursor: grab;
+  touch-action: none;
+}
+button.f-disc:active {
+  cursor: grabbing;
+}
+.f-points {
+  display: grid;
+  gap: 0.7em;
+}
+.f-points > li {
+  display: flex;
+  gap: 0.7em;
+}
+.f-points > li > div {
+  align-self: center;
+  min-width: 0;
+}
+.f-points .f-disc {
+  width: 1.7em;
+  height: 1.7em;
+}
+
+/* Two sides */
+.as-before > .columns {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.narrow.as-before > .columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gain {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.3em;
+  max-width: 11em;
+  padding: 0 0.5em;
+  text-wrap: balance;
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  line-height: 1.1;
+  text-align: center;
+}
+.narrow > .columns > .gain {
+  max-width: none;
+  padding: 0.5em;
+}
+.gain .office-text > :first-child {
+  margin: 0;
+  color: inherit;
+  font-size: 1.35em;
+}
+.gain > svg {
+  width: 3.4em;
+  fill: none;
+  stroke: var(--drawn);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.narrow .gain > svg {
+  width: 2.4em;
+  margin-block: 0.7em;
+  rotate: 90deg;
+}
+.column > .sign {
+  width: 2em;
+  height: 2em;
+  margin-bottom: 0.5em;
+  stroke-width: 3.5;
+}
+
+/* A gauge */
+.gauge {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 7em;
+  margin: 40px var(--pad) 0;
+}
+.gauge > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 13;
+}
+.gauge .track {
+  stroke: hsl(var(--border));
+}
+.gauge .done {
+  stroke: var(--drawn);
+}
+.slide.as-gauge > .words {
+  flex: none;
+  align-items: center;
+  gap: 0.2em;
+  padding-top: 0.2em;
+  text-align: center;
+}
+
+/* An image behind the words */
+.slide.as-cover > .beside {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+}
+.as-cover > .beside > .picture {
+  object-fit: cover;
+}
+.slide.as-cover > .words {
+  z-index: 1;
+  flex: none;
+  margin-top: auto;
+  padding-top: 5em;
+  background: linear-gradient(
+    to top,
+    var(--veil) calc(100% - 5em),
+    transparent
+  );
+}
+
+/* A warning, and a word with its meaning */
+.slide.as-callout > .words {
+  margin: var(--pad);
+  padding: 1.2em 1.4em;
+  border-left: 0.35em solid var(--drawn);
+  border-radius: 0.3em;
+}
+.slide.as-callout.narrow > .words {
+  margin: 20px;
+}
+.as-callout .mark {
+  width: 2.6em;
+  height: 2.6em;
+  color: var(--drawn);
+}
+.as-term .rest {
+  padding-left: 0.8em;
+  border-left: 0.16em solid var(--drawn);
+}
+
+/* What the note does not suit */
+.pictures .others {
+  grid-column: 1 / -1;
+  margin: 8px 0 -6px;
+  color: hsl(var(--muted-foreground));
+  font-weight: 600;
+}
+.choice.by-name > button {
+  height: 100%;
+  padding: 4px 0;
+  text-align: start;
+}
+.choice.by-name .small {
+  display: block;
+  line-height: 1.35;
+}
+@media (forced-colors: active) {
+  :is(.f-bar, .f-slab, .f-disc, .f-band) {
+    forced-color-adjust: none;
+  }
+}

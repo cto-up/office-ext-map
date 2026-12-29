@@ -20,6 +20,7 @@ import type { OfficeCursors } from "office-ext-sdk/parts";
 import type { OfficeText } from "office-ext-sdk/parts/text";
 import { tickText, type TextFormat } from "office-ext-sdk/text";
 import { closeUp } from "./closeUp";
+import { movePoint } from "./figures";
 import DialogBox from "./DialogBox.vue";
 import DropDown, { type Choice } from "./DropDown.vue";
 import Formats from "./Formats.vue";
@@ -1954,6 +1955,12 @@ const pickedArrow = computed(() =>
 );
 const patch = (id: string, fields: Record<string, unknown>) =>
   props.maps.change([{ op: "patch", id, fields }]);
+function movePointOf(t: NoteEl, line: number, at: [number, number]) {
+  const text = movePoint(t.text, line, at);
+  if (chars(text) > LIMIT.note)
+    return emit("say", props.w.passageLong(chars(text)));
+  void patch(t.id, { text });
+}
 const tick = (t: NoteEl, n: number, done: boolean) =>
   patch(t.id, { text: tickText(t.text, n, done) });
 /** What is typed stays, whatever comes from the others meanwhile. */
@@ -2557,6 +2564,7 @@ defineExpose({
         @pull="pull"
         @look="(fields) => look(t.id, fields)"
         @layout="laying = t.id"
+        @point="(line, at) => movePointOf(t as NoteEl, line, at)"
         @tick="(n, done) => tick(t as NoteEl, n, done)"
         @go="(way) => expand(byId.get(way.to)!)"
         @page="follow"
