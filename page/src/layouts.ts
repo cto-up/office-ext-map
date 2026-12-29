@@ -3,6 +3,7 @@
 import { textHtml, textWords, type TextToken } from "office-ext-sdk/text";
 import { chars, type NoteEl } from "./model";
 import { MIN_WORDS } from "./fit";
+import type { WordSize } from "./themes";
 
 export const LAYOUTS = [
   "title",
@@ -36,19 +37,25 @@ const NUMBER =
   /^[^\p{L}\p{N}]{0,3}\p{L}{0,3}[^\p{L}\p{N}]{0,3}\p{N}[\p{N}\s.,'’:/]*[^\p{N}]{0,9}$/u;
 const SHARE = /^[~≈<>≤≥]?\s?(\d{1,3}(?:[.,]\d+)?)\s?%$/;
 
-/** The sizes of the words on a screen 1280 pixels wide, the smallest and the
- * largest. The lead is what the eye goes to. */
-export const SIZES: Record<
-  Layout | "",
-  { words: number; lead: [number, number] }
-> = {
-  "": { words: 96, lead: [MIN_WORDS, MIN_WORDS] },
-  title: { words: 36, lead: [32, 88] },
-  statement: { words: 30, lead: [MIN_WORDS, 92] },
-  number: { words: 44, lead: [32, 360] },
-  quote: { words: 30, lead: [MIN_WORDS, 72] },
-  columns: { words: 38, lead: [32, 84] },
-  image: { words: 34, lead: [32, 80] },
+type Sizes = Record<Layout | "", { words: number; lead: [number, number] }>;
+/** The sizes of the words on a screen 1280 pixels wide: the largest, and of
+ * the lead, which the eye goes to, the smallest and the largest. */
+const sizes = (
+  words: [number, number, number, number, number, number, number],
+  lead: [number, number, number, number, number, number],
+): Sizes => ({
+  "": { words: words[0], lead: [MIN_WORDS, MIN_WORDS] },
+  title: { words: words[1], lead: [32, lead[0]] },
+  statement: { words: words[2], lead: [MIN_WORDS, lead[1]] },
+  number: { words: words[3], lead: [32, lead[2]] },
+  quote: { words: words[4], lead: [MIN_WORDS, lead[3]] },
+  columns: { words: words[5], lead: [32, lead[4]] },
+  image: { words: words[6], lead: [32, lead[5]] },
+});
+export const SIZES: Record<WordSize, Sizes> = {
+  normal: sizes([96, 36, 30, 44, 30, 38, 34], [88, 92, 360, 72, 84, 80]),
+  large: sizes([108, 38, 30, 46, 30, 40, 36], [104, 112, 380, 78, 88, 92]),
+  huge: sizes([132, 44, 38, 60, 38, 54, 48], [196, 164, 540, 118, 168, 136]),
 };
 
 /** The largest pieces of a text, by the lines they are on. */
@@ -90,10 +97,7 @@ const boxesIn = (text: string) =>
   textHtml(text, { boxes: "read" }).split(" data-box=").length - 1;
 
 /** What a layout shows of a note, or what the note misses for it. */
-export function partsOf(
-  note: NoteEl,
-  layout: Layout,
-): Parts | { needs: Need } {
+export function partsOf(note: NoteEl, layout: Layout): Parts | { needs: Need } {
   if (layout === "image" && !note.image) return { needs: "image" };
   if (!textWords(note.text).trim())
     return layout === "image" ? {} : { needs: "words" };
@@ -101,9 +105,7 @@ export function partsOf(
   const blocks = blocksOf(note.text);
   // The addresses of its links, which are written apart, are for every part.
   const apart = lines
-    .filter(
-      (l, i) => l.trim() && !blocks.some((b) => i >= b.from && i < b.to),
-    )
+    .filter((l, i) => l.trim() && !blocks.some((b) => i >= b.from && i < b.to))
     .join("\n");
   const part = (from: number, to = lines.length): Part | undefined => {
     const text = lines.slice(from, to).join("\n");

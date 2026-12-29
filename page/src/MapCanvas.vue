@@ -86,6 +86,7 @@ import { nextOf, startOf, stepFrom, type Show } from "./story";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { IMAGE_TYPES, type Images } from "./useImages";
+import { groundStyle, type Theme } from "./themes";
 import { put, type Maps } from "./useMaps";
 import LayoutPicker from "./LayoutPicker.vue";
 import { format, formatKeys } from "./writing";
@@ -93,6 +94,8 @@ import { format, formatKeys } from "./writing";
 const props = defineProps<{
   app: OfficeApp;
   map: MapEl;
+  /** Of what is opened or presented. */
+  theme: Theme;
   maps: Maps;
   facts: Facts;
   images: Images;
@@ -2378,6 +2381,7 @@ defineExpose({
         showing: props.show,
       },
     ]"
+    :style="props.show ? groundStyle(theme) : undefined"
     role="region"
     :aria-label="map.name"
     aria-describedby="canvas-help"
@@ -2522,6 +2526,7 @@ defineExpose({
         :key="`open-${t.id}`"
         ref="sheet"
         :thing="t"
+        :theme="theme"
         :page="t.type === 'page' ? facts.pageOf(t.ref) : undefined"
         :text="t.type === 'page' ? facts.texts.value.get(t.ref) : undefined"
         :card="t.type === 'card' ? facts.cardOf(t.ref) : undefined"
@@ -2651,6 +2656,7 @@ defineExpose({
     >
       <Slide
         :note="edited"
+        :theme="theme"
         :url="urlOf(edited)"
         :width="full.w"
         :height="full.h"
@@ -2836,6 +2842,7 @@ defineExpose({
     <LayoutPicker
       v-if="placed"
       :note="placed"
+      :theme="theme"
       :url="urlOf(placed)"
       :w="w"
       @pick="(layout) => patch(placed!.id, { layout })"

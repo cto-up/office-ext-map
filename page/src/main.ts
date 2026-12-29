@@ -8,6 +8,7 @@ import {
 } from "office-ext-sdk/parts";
 import { OfficeText } from "office-ext-sdk/parts/text";
 import App from "./App.vue";
+import "./fonts.css";
 import "./map.css";
 
 defineParts(OfficeToast, OfficePeople, OfficeCursors, OfficeText);

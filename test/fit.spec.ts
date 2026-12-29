@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { fitSize, MIN_WORDS } from "../page/src/fit";
 import { SIZES } from "../page/src/layouts";
 
-const MAX_WORDS = SIZES[""].words;
+const MAX_WORDS = SIZES.normal[""].words;
 
 const sized = (limit: number) => {
   const asked: number[] = [];

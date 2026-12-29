@@ -23,6 +23,8 @@ import ImportFile from "./ImportFile.vue";
 import MapCanvas from "./MapCanvas.vue";
 import {
   beyond,
+  inReadingOrder,
+  type NoteEl,
   boxOf,
   freeSpot,
   middle,
@@ -37,6 +39,8 @@ import {
 import OutLine from "./OutLine.vue";
 import PresentBar from "./PresentBar.vue";
 import StoryList from "./StoryList.vue";
+import ThemeDialog from "./ThemeDialog.vue";
+import { FONTS, themeOf, type BuiltIn, type Theme } from "./themes";
 import type { Show } from "./story";
 import { officeAddress, pathTo, placeOf, type Place } from "./place";
 import { useFacts, type Page } from "./useFacts";
@@ -177,6 +181,7 @@ type Ask =
   | "connect"
   | "keep"
   | "stories"
+  | "theme"
   | "story";
 const ask = ref<Ask | null>(null);
 const about = shallowRef<Thing | null>(null);
@@ -249,6 +254,19 @@ function made(id: string, name: string) {
 // ---- Presenting, and the stories that are kept
 
 const show = shallowRef<Show | null>(null);
+/** While one presents, the theme stays, whoever chooses another. */
+const held = shallowRef<Theme | null>(null);
+const theme = computed(() => held.value ?? themeOf(map.value?.theme));
+const themeName = (t: Theme) => w.builtIn[t.id as BuiltIn][0]!;
+// Measured before its font is there, a note would be seen to change size.
+watch(
+  () => theme.value.font,
+  (font) =>
+    void document.fonts
+      ?.load(`${FONTS[font].weight} 1em ${FONTS[font].family}`)
+      .catch(() => {}),
+  { immediate: true },
+);
 const NOWHERE = { n: 0, of: 0, name: "", whole: true };
 const told = shallowRef(NOWHERE);
 const presentChoices = computed(() => {
@@ -263,15 +281,20 @@ const presentChoices = computed(() => {
     ...(app.canEdit && stories.length
       ? [{ id: "edit", label: w.editStories }]
       : []),
+    ...(app.canEdit
+      ? [{ id: "theme", label: w.themeIs(themeName(theme.value)) }]
+      : []),
   ];
 });
 function present(id: string) {
   if (id === "edit") return open("stories");
+  if (id === "theme") return openThemes();
   const story = here.value.stories.find((s) => s.id === id);
   if (story && !story.steps.some((id) => mayShow(id))) return say(w.storyEmpty);
   const from = view.value === "map" ? place.value.at : "";
   if (view.value !== "map") look("map");
   told.value = NOWHERE;
+  held.value = theme.value;
   show.value = {
     name: story?.name ?? map.value!.name,
     ...(story ? { steps: story.steps } : { from }),
@@ -291,6 +314,7 @@ const presentButton = () =>
 function endShow() {
   if (!show.value) return;
   show.value = null;
+  held.value = null;
   if (document.fullscreenElement) void document.exitFullscreen();
   void nextTick(() => presentButton()?.focus());
 }
@@ -307,6 +331,32 @@ watch(
   () => [map.value?.id, view.value],
   () => (!map.value || view.value !== "map") && endShow(),
 );
+
+/** The note that the themes are drawn with: the first that says something. */
+const sample = computed(
+  (): NoteEl =>
+    inReadingOrder(here.value.things).find(
+      (t): t is NoteEl => t.type === "note" && !!t.text.trim(),
+    ) ?? {
+      ...{ id: "", type: "note", map: "", x: 0, y: 0, w: 0, h: 0 },
+      ...{ color: "blue", layout: "title" },
+      text: `# ${map.value?.name}\n\n${w.themeSample}`,
+    },
+);
+let themeWas = "";
+function openThemes() {
+  themeWas = theme.value.id;
+  open("theme");
+}
+const pickTheme = (theme: string) =>
+  maps.change([{ op: "patch", id: place.value.map, fields: { theme } }]);
+/** Said once the dialog no longer covers it. */
+function closeThemes() {
+  ask.value = null;
+  void nextTick(() => presentButton()?.focus());
+  if (theme.value.id !== themeWas)
+    say(w.themeSet(themeName(theme.value)), () => void maps.undo());
+}
 
 const kept = shallowRef<string[]>([]);
 const story = shallowRef<StoryEl | null>(null);
@@ -662,6 +712,7 @@ async function save() {
         :key="map.id"
         :app="app"
         :map="map"
+        :theme="theme"
         :maps="maps"
         :facts="facts"
         :images="images"
@@ -850,6 +901,16 @@ async function save() {
       :w="w"
       @close="ask = null"
       @done="renameStory"
+    />
+    <ThemeDialog
+      v-else-if="ask === 'theme' && map"
+      :map="map.name"
+      :note="sample"
+      :url="sample.image && images.urlOf(sample.image)"
+      :chosen="theme.id"
+      :w="w"
+      @close="closeThemes"
+      @pick="pickTheme"
     />
     <StoryList
       v-else-if="ask === 'stories'"

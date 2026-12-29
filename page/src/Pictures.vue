@@ -26,9 +26,7 @@ function key(e: KeyboardEvent) {
   const by = STEPS[e.key];
   if (!by) return;
   e.preventDefault();
-  const all = [
-    ...root.value!.querySelectorAll<HTMLElement>('[role="radio"]'),
-  ];
+  const all = [...root.value!.querySelectorAll<HTMLElement>('[role="radio"]')];
   const at = all.indexOf(document.activeElement as HTMLElement);
   all[(at + by + all.length) % all.length]!.focus();
 }

@@ -219,6 +219,8 @@ export interface MapEl {
   order: number;
   notebook?: string;
   parent?: string;
+  /** The id of its theme. Left out, or not known: Paper. */
+  theme?: string;
 }
 interface Placed {
   id: string;

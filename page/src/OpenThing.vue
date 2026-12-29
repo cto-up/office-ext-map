@@ -10,6 +10,7 @@ import PassageBar from "./PassageBar.vue";
 import Slide from "./Slide.vue";
 import TextView from "./TextView.vue";
 import { shownAs } from "./layouts";
+import { groundStyle, slideStyle, type Theme } from "./themes";
 import { dayOf, kindOf, type Page } from "./useFacts";
 
 /** An arrow of the open thing, and what is at its other end. */
@@ -25,6 +26,7 @@ export interface Way {
  * drawn at the size it has now, so that its text never moves on the way. */
 const props = defineProps<{
   thing: Thing;
+  theme: Theme;
   page?: Page | null;
   /** Undefined while it is read, null when it could not be. */
   text?: AppPageText | null;
@@ -77,6 +79,11 @@ const style = computed(() => {
     opacity: Math.min(1, props.p * 3),
   };
 });
+const look = computed(() =>
+  props.thing.type === "note"
+    ? slideStyle(props.theme, props.thing.color, shownAs(props.thing).layout)
+    : groundStyle(props.theme),
+);
 const press = (e: MouseEvent) =>
   (e.target as Element).closest("button, a, input") || emit("press");
 const body = useTemplateRef<HTMLElement>("body");
@@ -132,19 +139,16 @@ defineExpose({
     :class="[
       thing.type,
       thing.type === 'note' && `c-${thing.color}`,
-      { laid: thing.type === 'note' && shownAs(thing).layout },
       { small: width < 480, shown: presenting, moving: p < 1 },
     ]"
-    :style="style"
+    :style="[look, style]"
     :aria-label="`${kindOf(thing, w)}: ${name}`"
     @click="press"
   >
     <header v-if="thing.type !== 'note' || !presenting" ref="head">
       <p v-if="thing.type !== 'note'" class="from">
         <Icon :name="thing.type" /><span dir="auto">{{
-          thing.type === "page"
-            ? page?.notebook
-            : w.board
+          thing.type === "page" ? page?.notebook : w.board
         }}</span>
       </p>
       <template v-if="!presenting">
@@ -238,6 +242,7 @@ defineExpose({
       <Slide
         v-else-if="thing.type === 'note'"
         :note="thing"
+        :theme="theme"
         :url="url"
         :width="width"
         :height="height - taken"

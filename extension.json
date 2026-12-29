@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -58,6 +58,11 @@
               "description": "The page that the last new page is under; empty for the top of the notebook.",
               "type": "string",
               "maxLength": 36
+            },
+            "theme": {
+              "description": "How its things look once opened or presented: paper, night or poster. Left out, or not known: paper.",
+              "type": "string",
+              "maxLength": 64
             }
           }
         },

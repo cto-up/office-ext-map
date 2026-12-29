@@ -447,7 +447,7 @@ button:disabled {
 .c-green {
   --c: #cfe9cd;
 }
-:is(.c-yellow, .c-orange, .c-pink, .c-purple, .c-blue, .c-green) {
+:is(.c-yellow, .c-orange, .c-pink, .c-purple, .c-blue, .c-green):not(.sheet) {
   background: var(--c);
 }
 .thing.note {
@@ -1573,22 +1573,15 @@ dialog .seg [aria-pressed="true"] {
 }
 /* A word is cut only when it does not fit at the smallest size either; an
    address may be cut at any. */
-.slide.measured :not(a, code) {
+.slide.whole-words :not(a, code) {
   overflow-wrap: normal;
 }
-/* The layouts of a note. Until a map has a theme, all are in Paper's look. */
-.sheet.laid,
+/* The layouts of a note. Its colours come from themes.ts, which knows what is
+   read on what: no colour is made here. */
 .slide:not(.as-plain) {
-  --back: #fafaf8;
-  --ink: #1f2124;
-  --soft: #55585f;
-  background: var(--back);
-  color: var(--ink);
-}
-.slide:not(.as-plain) {
-  --area: var(--c);
   --pad: 72px;
   position: relative;
+  overflow: clip;
   padding: 0;
 }
 .slide.narrow:not(.as-plain) {
@@ -1614,23 +1607,41 @@ dialog .seg [aria-pressed="true"] {
   max-height: calc(var(--room) * 0.22);
   margin: 0;
 }
+.slide {
+  font-family: var(--words-font);
+  font-synthesis: none;
+}
+.sheet > .body > h2,
+.lead,
+.slide .office-text :is(h2, h3, h4, h5, h6),
+.sheet.page .office-text :is(h3, h4, h5, h6) {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  font-synthesis: none;
+}
+.slide .office-text :is(h2, h3, h4, h5, h6) {
+  color: var(--lead);
+}
 .lead {
-  font-size: var(--lead);
-  font-weight: 800;
-  line-height: 1.08;
+  color: var(--lead);
+  font-size: var(--lead-size);
+  line-height: 1.06;
   letter-spacing: -0.02em;
   text-wrap: balance;
+}
+.lead strong {
+  font-weight: inherit;
 }
 .slide .lead .office-text :is(h2, h3, h4, h5, h6) {
   margin: 0;
   font-size: 1em;
-  font-weight: inherit;
   line-height: inherit;
 }
 .slide .area {
   position: absolute;
   inset-block: 0;
   left: 0;
+  width: calc(100% * var(--share));
   background: var(--area);
 }
 .slide:is(.as-title, .as-image):not(.narrow) {
@@ -1660,7 +1671,7 @@ dialog .seg [aria-pressed="true"] {
   height: calc(var(--room) * 0.12);
 }
 .slide .beside > .mark {
-  width: min(78%, calc(var(--room) * 0.28));
+  width: min(78%, calc(var(--room) * 0.56));
   height: auto;
   margin: 0;
   stroke-width: 1.5;
@@ -1681,9 +1692,7 @@ dialog .seg [aria-pressed="true"] {
 .beside.fills > .picture {
   object-fit: cover;
 }
-.slide.as-statement,
-.sheet:has(> .body > .as-statement) {
-  background: var(--area, var(--c));
+.as-statement {
   text-align: center;
 }
 .as-statement :is(ul, ol, table, pre) {
@@ -1703,6 +1712,7 @@ dialog .seg [aria-pressed="true"] {
   font-weight: 600;
 }
 .as-quote .lead {
+  font-family: var(--words-font);
   font-weight: 600;
 }
 .as-quote .lead .office-text blockquote {
@@ -1720,11 +1730,12 @@ dialog .seg [aria-pressed="true"] {
   height: 4em;
   border-radius: 50%;
   background: var(--area);
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
 }
 .says > span {
   height: 0.5em;
   font-size: 4.2em;
-  font-weight: 800;
   line-height: 1;
 }
 .slide > .columns {
@@ -1742,19 +1753,19 @@ dialog .seg [aria-pressed="true"] {
 .narrow .column {
   padding-block: 28px;
 }
-.column:first-child {
-  color: var(--soft);
-}
 .column:last-child {
-  background: var(--area);
   font-weight: 600;
 }
 .slide .columns .office-text > :first-child {
   margin-bottom: 0.45em;
-  font-size: var(--lead);
-  font-weight: 800;
-  line-height: 1.08;
+  color: inherit;
+  font-size: var(--lead-size);
+  line-height: 1.06;
   letter-spacing: -0.02em;
+}
+.as-quote > .words > :not(.says) {
+  position: relative;
+  z-index: 1;
 }
 .slide.as-columns > .words {
   flex: none;
@@ -1767,6 +1778,142 @@ dialog .seg [aria-pressed="true"] {
 :is(.columns, .as-image, .as-title) .office-text > ul > li + li {
   margin-top: 0.5em;
 }
+/* The note's colour is in its words. */
+.in-words.as-title > .beside:is(.icon, .bare) {
+  background: none;
+}
+.in-words.as-title > .beside.bare {
+  display: none;
+}
+.in-words .beside > .mark {
+  color: var(--lead);
+  stroke-width: 1;
+}
+.in-words.as-statement {
+  text-align: start;
+}
+.in-words.as-statement :is(ul, ol, table, pre) {
+  margin-inline: 0;
+}
+.in-words.as-statement .mark {
+  align-self: start;
+}
+.in-words.as-number > .words {
+  padding-bottom: 128px;
+}
+.in-words.as-number > .area {
+  inset-block: auto 72px;
+  left: var(--pad);
+  width: calc(100% - 2 * var(--pad));
+  height: 28px;
+  border-radius: 14px;
+  overflow: clip;
+}
+.in-words.as-number > .area::before {
+  content: "";
+  display: block;
+  width: calc(100% * var(--share));
+  height: 100%;
+  background: var(--lead);
+}
+.in-words.as-number > .area.whole {
+  display: none;
+}
+.in-words.as-number.narrow > .area {
+  bottom: 48px;
+  height: 18px;
+}
+.in-words.as-quote > .words {
+  align-items: center;
+  text-align: center;
+}
+.in-words .says {
+  height: 2.4em;
+  background: none;
+  color: var(--lead);
+}
+.in-words.as-quote .lead {
+  color: inherit;
+  font-weight: 500;
+}
+.in-words.as-quote .rest {
+  color: var(--lead);
+}
+.in-words > .columns {
+  gap: 32px;
+  padding: 56px var(--pad);
+}
+.in-words .column {
+  padding: 48px;
+  border-radius: 28px;
+}
+.in-words.narrow > .columns {
+  gap: 16px;
+  padding: 24px;
+}
+.in-words.narrow .column {
+  padding: 24px;
+}
+/* The note's colour is the whole slide. */
+.in-slide .lead {
+  line-height: 0.92;
+}
+.in-slide .rest {
+  line-height: 1.12;
+}
+.in-slide.as-title > .words {
+  z-index: 1;
+  justify-content: flex-end;
+}
+.in-slide.as-title > .beside.icon {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 60%;
+  height: auto;
+  background: none;
+  color: var(--area);
+}
+.in-slide.as-title > .beside.icon > .mark {
+  width: min(100%, var(--room));
+  stroke-width: 3;
+}
+.in-slide.as-title.narrow > .beside.icon {
+  inset-block: 0 auto;
+  width: 100%;
+}
+.in-slide.as-title > .beside.bare {
+  display: none;
+}
+.in-slide.as-statement {
+  text-align: start;
+}
+.in-slide.as-statement .mark {
+  align-self: start;
+}
+.in-slide.as-quote > .words {
+  justify-content: flex-end;
+}
+.in-slide .says {
+  position: absolute;
+  top: 0;
+  right: 0.5em;
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--area);
+}
+.in-slide .says > span {
+  height: auto;
+  font-size: calc(var(--room) * 1.1);
+  line-height: 0.95;
+}
+.in-slide.as-quote .lead {
+  font-weight: 800;
+}
+.in-slide .columns .office-text > :first-child {
+  line-height: 0.92;
+}
 
 /* Choices that are pictures */
 @media (min-width: 640px) {
@@ -1776,13 +1923,19 @@ dialog .seg [aria-pressed="true"] {
 }
 .pictures {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(196px, 42%), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--picture, 196px), 42%), 1fr)
+  );
   gap: 20px 18px;
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   margin-inline: 18px;
   padding: 6px 6px 24px;
+}
+.pictures.large {
+  --picture: 250px;
 }
 .choice {
   min-width: 0;
@@ -1851,10 +2004,6 @@ dialog .seg [aria-pressed="true"] {
 }
 .sheet.note {
   padding: 0;
-  color: #1d1b14;
-}
-.sheet.note :is(.from, .muted) {
-  color: #4a4534;
 }
 .sheet nav {
   display: flex;
@@ -1863,9 +2012,6 @@ dialog .seg [aria-pressed="true"] {
   overflow-y: auto;
   padding: 12px 16px;
   border-top: 1px solid hsl(var(--border));
-}
-.sheet.note nav {
-  border-color: rgb(0 0 0 / 0.14);
 }
 .sheet nav ul {
   display: flex;
@@ -1892,9 +2038,6 @@ dialog .seg [aria-pressed="true"] {
 .sheet nav button:not(:disabled):hover {
   background: hsl(var(--foreground) / 0.07);
 }
-.sheet.note nav button:hover {
-  background: rgb(0 0 0 / 0.07);
-}
 .sheet nav button:disabled {
   opacity: 0.6;
 }
@@ -1905,9 +2048,6 @@ dialog .seg [aria-pressed="true"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.sheet.note .said-by {
-  color: #4a4534;
 }
 .sheet .named {
   overflow: hidden;
@@ -1957,7 +2097,7 @@ dialog .seg [aria-pressed="true"] {
   line-height: inherit;
 }
 /* On the colour of a note, which is the same in the dark. */
-.note .office-text {
+.thing.note .office-text {
   --link: 217 60% 26%;
   --border: 0 0% 0% / 0.28;
   --muted: 0 0% 0% / 0.07;
@@ -1966,7 +2106,7 @@ dialog .seg [aria-pressed="true"] {
   accent-color: #1d1b14;
 }
 .note .office-text th {
-  background: rgb(0 0 0 / 0.07);
+  background: hsl(var(--muted));
 }
 .note .office-text :is(p, ul, ol, pre, blockquote, .text-table, hr) {
   margin-block: 0 0.5em;

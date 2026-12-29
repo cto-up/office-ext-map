@@ -3,9 +3,16 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Words } from "./i18n";
 import type { NoteEl } from "./model";
 import Slide from "./Slide.vue";
+import { shownAs } from "./layouts";
+import { slideStyle, type Theme } from "./themes";
 
 /** The picture of a note as it is on a screen, made small. */
-defineProps<{ note: NoteEl; url?: string | null; w: Words }>();
+defineProps<{
+  note: NoteEl;
+  theme: Theme;
+  url?: string | null;
+  w: Words;
+}>();
 const W = 1280;
 const H = 720;
 const root = useTemplateRef<HTMLElement>("root");
@@ -23,11 +30,14 @@ onBeforeUnmount(() => watcher.disconnect());
     <span
       v-if="k"
       class="sheet note"
-      :class="`c-${note.color}`"
-      :style="{ width: `${W}px`, height: `${H}px`, scale: k }"
+      :style="[
+        slideStyle(theme, note.color, shownAs(note).layout),
+        { width: `${W}px`, height: `${H}px`, scale: k },
+      ]"
     >
       <Slide
         :note="note"
+        :theme="theme"
         :url="url"
         :width="W"
         :height="H"

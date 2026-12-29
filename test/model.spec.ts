@@ -231,3 +231,8 @@ it("Office lets in stories with the limits that the page says", () => {
   expect(name.maxLength).toBe(LIMIT.name);
   expect(steps.maxItems).toBe(LIMIT.steps);
 });
+it("Office takes the id of a theme on a map, or none", () => {
+  const { map } = extension.apps[0]!.elements;
+  expect(map.properties.theme.maxLength).toBe(64);
+  expect(map.required).not.toContain("theme");
+});

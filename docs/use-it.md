@@ -65,15 +65,15 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 2. Choose one of the pictures: they are drawn with the note's own words. A dashed one says what the note misses.
    Check: open the note. It looks so for everyone; on the map it does not change. **Undo** takes the choice back.
 
-| Layout | Write |
-| --- | --- |
-| Plain | Anything: it is shown as written |
-| Title | The title on the first line, the rest under it. The note's icon, or its image, is the picture |
-| Statement | One or two sentences |
-| Number | A number of at most 12 characters on the first line, such as 42% or 1.2 M€, then what it is. From 0% to 100%, that share of the screen is filled |
-| Quote | The words, an empty line, then who said them |
-| Two columns | Two headings (`## `), each with its words |
-| Image | An image in the note, and its words |
+| Layout      | Write                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Plain       | Anything: it is shown as written                                                                                                                 |
+| Title       | The title on the first line, the rest under it. The note's icon, or its image, is the picture                                                    |
+| Statement   | One or two sentences                                                                                                                             |
+| Number      | A number of at most 12 characters on the first line, such as 42% or 1.2 M€, then what it is. From 0% to 100%, that share of the screen is filled |
+| Quote       | The words, an empty line, then who said them                                                                                                     |
+| Two columns | Two headings (`## `), each with its words                                                                                                        |
+| Image       | An image in the note, and its words                                                                                                              |
 
 > Note: no word is left out. When the words no longer suit the layout, the note is shown as written; the layout is back once they do.
 
@@ -148,6 +148,20 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Answer a question              | Double-click anything. The left arrow key comes back to the step                                             |
 
 > Note: nothing can be moved or changed while presenting. After the last step, the whole map is shown.
+
+### Choose its theme
+
+1. Select **Present**, then **Theme: Paper**.
+2. Choose a picture: each is drawn with a note of your map.
+   Check: the picture is ticked. Everyone in your team presents the map with it from now on; **Undo** takes it back.
+
+| Theme  | For                                                                  |
+| ------ | -------------------------------------------------------------------- |
+| Paper  | Any room: Office's own look, with the note's colour beside its words |
+| Night  | A dark room: the note's colour is in its words                       |
+| Poster | A large room: the note's colour in full, very large words            |
+
+> Note: what you open or present has the theme, pages and cards too. The map itself keeps its look. While somebody presents, their theme does not change.
 
 ### Keep a story
 
