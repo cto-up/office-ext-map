@@ -81,6 +81,46 @@ test("two people write one note at once, and nobody's words are lost", async ({
   await expect(ben.locator(".writes")).toHaveCount(0);
 });
 
+test("an open note that two people write settles, and nobody's caret goes out of sight", async ({
+  page,
+}) => {
+  const { ana, ben } = await two(page);
+  const sheet = (f: FrameLocator) => f.getByRole("region", { name: /^Note/ });
+  const size = (f: FrameLocator) =>
+    f.locator(".slide").evaluate((el) => getComputedStyle(el).fontSize);
+  for (const f of [ana, ben]) {
+    await f.locator(N2).dblclick();
+    await sheet(f).getByRole("button", { name: "Write" }).click();
+    await expect(field(f)).toBeFocused();
+  }
+  const before = await size(ben);
+  await field(ben).press("ControlOrMeta+End");
+  await rewrite(page, ana, "A line of Ana.\n".repeat(40));
+  await field(ben).press("ControlOrMeta+End");
+  await page.keyboard.type("Ben");
+  await expect.poll(() => written(ana)).toContain("Ben");
+  await expect.poll(() => size(ben)).not.toBe(before);
+  // Ana writes above it: what Ben writes stays in the field he sees.
+  await field(ana).press("ControlOrMeta+Home");
+  await page.keyboard.type("First. ");
+  await expect.poll(() => written(ben)).toContain("First.");
+  await field(ben).focus();
+  await page.keyboard.type(" here");
+  const seen = await ben.locator("office-text").evaluate((el) => {
+    const box = (el.shadowRoot ?? el).querySelector('[role="textbox"]')!;
+    const all = document.createRange();
+    all.selectNodeContents(box);
+    all.collapse(false);
+    const at = all.getBoundingClientRect();
+    const by = el.getBoundingClientRect();
+    return at.height === 0 || (at.top >= by.top && at.bottom <= by.bottom + 1);
+  });
+  expect(seen).toBe(true);
+  await field(ana).press("Escape");
+  await field(ben).press("Escape");
+  await expect(sheet(ben)).toBeVisible();
+});
+
 test("Undo takes back what one wrote in a note, and leaves what somebody changed since", async ({
   page,
 }) => {

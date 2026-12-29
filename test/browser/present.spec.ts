@@ -370,3 +370,81 @@ test("a colleague has a kept story at once, and a step taken off comes back with
     .click();
   await expect(count(ben!)).toHaveText("1 of 2");
 });
+
+const words = (name: string, text: string, i: number) => ({
+  [name]: {
+    ...{ type: "note", map: "m1", color: "blue", text },
+    ...{ x: i * 300, y: 900, w: 232, h: 148 },
+  },
+});
+const LONG = `${"Many words that say it all.\n\n".repeat(60)}The end.`;
+const size = (f: FrameLocator) =>
+  f.locator(".slide").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+for (const [width, height] of [
+  [1400, 900],
+  [390, 844],
+] as const)
+  test(`the words of a note are as large as they fit at ${width}, and a long one scrolls`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+      docs: docs(),
+      cards: cards(),
+      elements: {
+        ...elements(),
+        ...words("few", "Six words are easy to read", 0),
+        ...words("long", LONG, 1),
+        s1: story(["few", "long", "acme"]),
+      } as any,
+    });
+    const f = ana!;
+    await present(f, "Customer");
+    const few = sheet(f, "Note: Six words");
+    await expect(few).toBeVisible();
+    await still(f);
+    expect(await size(f)).toBeGreaterThan(32);
+    const body = few.getByRole("group");
+    const text = few.getByText("Six words are easy to read");
+    const [a, b] = [(await text.boundingBox())!, (await body.boundingBox())!];
+    expect(Math.abs(a.y + a.height / 2 - b.y - b.height / 2)).toBeLessThan(3);
+    expect(Math.abs(a.x + a.width / 2 - b.x - b.width / 2)).toBeLessThan(3);
+    expect(
+      await body.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThan(2);
+    await expect(few.getByText("Note", { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("few.png") });
+
+    await page.keyboard.press("ArrowRight");
+    const long = sheet(f, "Note: Many words");
+    await expect(long).toBeVisible();
+    await still(f);
+    expect(await size(f)).toBe(24);
+    // No frame around it, though the keys brought it.
+    await expect(long.getByRole("group")).toBeFocused();
+    await expect(long.getByRole("group")).toHaveCSS("outline-style", "none");
+    const seen = () =>
+      long.getByRole("group").evaluate((el) => {
+        const last = document.createRange();
+        last.selectNodeContents(el.querySelector(".office-text")!);
+        return (
+          last.getBoundingClientRect().bottom <=
+          el.getBoundingClientRect().bottom + 1
+        );
+      });
+    expect(await seen()).toBe(false);
+    await expect
+      .poll(async () => {
+        if (!(await seen())) await page.keyboard.press("PageDown");
+        return seen();
+      })
+      .toBe(true);
+    await expect(long).toBeVisible();
+    await page.keyboard.press("PageDown");
+    await expect(sheet(f, ACME)).toBeVisible();
+    await expect(sheet(f, ACME).getByRole("group")).toHaveCSS(
+      "outline-style",
+      "none",
+    );
+  });

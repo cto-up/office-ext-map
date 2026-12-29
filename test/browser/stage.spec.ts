@@ -186,6 +186,36 @@ test("a note opens to be read, and Write changes it there", async ({
     .toBe("They keep their price.");
 });
 
+test("a note too long for one screen says so while it is written, on the map and once open", async ({
+  page,
+}) => {
+  const f = await open(page);
+  const note = thing(f, "Note: Open question");
+  await note.click();
+  await f.getByRole("button", { name: "Write", exact: true }).click();
+  const says = f.getByText("Long for one screen");
+  await expect(f.getByRole("textbox", { name: "Note" })).toBeFocused();
+  await expect(says).toHaveCount(0);
+  await rewrite(page, f, "Many words to read. ".repeat(95));
+  await expect(says).toBeVisible();
+  await rewrite(page, f, "Few words.");
+  await expect(says).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await thing(f, "Note: Few words.").dblclick();
+  await still(f);
+  const open_ = sheet(f, "Note: Few words.");
+  await page.keyboard.press("Tab");
+  const image = open_.getByRole("button", { name: "Add an image" });
+  // WebKit leaves the buttons out of Tab, as Safari does.
+  if (await image.evaluate((el) => el === document.activeElement))
+    await expect(image).not.toHaveCSS("outline-style", "none");
+  await open_.getByRole("button", { name: "Write" }).click();
+  await rewrite(page, f, "Many words to read. ".repeat(95));
+  await expect(says).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("long.png") });
+});
+
 test("a page the team cannot open stays closed, and one taken off closes", async ({
   page,
 }) => {

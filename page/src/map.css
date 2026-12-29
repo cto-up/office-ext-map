@@ -1535,17 +1535,59 @@ dialog .seg [aria-pressed="true"] {
 .sheet:focus {
   outline: none;
 }
+.sheet.note header {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-left: 12px;
+}
 .sheet.note .body {
-  padding-inline: 32px;
+  padding: 0;
 }
-.sheet .words {
-  font-size: 2rem;
-  line-height: 1.4;
+.sheet.note.moving .body {
+  overflow: hidden;
 }
-.sheet.small .words {
-  font-size: 1.375rem;
+/* It is all there is, and an audience looks at it: its buttons show a focus. */
+.sheet:is(.note, .shown) .body:focus-visible {
+  outline: none;
+}
+.slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--room);
+  padding: 40px 64px;
+  line-height: 1.3;
+}
+.sheet header + .body > .slide {
+  padding-top: 12px;
+}
+.small .slide {
+  padding-inline: 20px;
+}
+.slide .office-text {
+  line-height: inherit;
+}
+.slide .words {
+  max-width: min(100%, 44em);
+}
+/* A word is cut only when it does not fit at the smallest size either; an
+   address may be cut at any. */
+.slide.measured :not(a, code) {
+  overflow-wrap: normal;
+}
+.trial {
+  position: absolute;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.bar .long {
+  padding: 4px 10px;
 }
 .sheet.note {
+  padding: 0;
   color: #1d1b14;
 }
 .sheet.note :is(.from, .muted) {
@@ -1555,7 +1597,6 @@ dialog .seg [aria-pressed="true"] {
   display: flex;
   flex: none;
   gap: 16px;
-  max-height: 40%;
   overflow-y: auto;
   padding: 12px 16px;
   border-top: 1px solid hsl(var(--border));
@@ -1618,7 +1659,7 @@ dialog .seg [aria-pressed="true"] {
 .sheet.small nav ul {
   flex: none;
 }
-.sheet.small :is(header, .body) {
+.sheet.small:not(.note) :is(header, .body) {
   padding-inline: 20px 12px;
 }
 .office-text {
@@ -1760,11 +1801,17 @@ div.picture {
   font-size: 0.875rem;
   text-align: center;
 }
-.sheet .picture {
+.slide .picture {
   max-width: 100%;
+  max-height: calc(var(--room) * 0.5);
   margin: 0 auto 20px;
 }
-.sheet div.picture {
+.slide .picture:only-child {
+  max-height: calc(var(--room) - 104px);
+  margin-bottom: 0;
+}
+.slide div.picture {
+  width: 100%;
   height: 160px;
 }
 .thing.note.pictured > .mark {
@@ -1786,10 +1833,10 @@ div.picture {
   height: 28px;
   margin-bottom: 8px;
 }
-.sheet .mark {
-  width: 56px;
-  height: 56px;
-  margin-bottom: 14px;
+.slide .mark {
+  width: 1.6em;
+  height: 1.6em;
+  margin-bottom: 0.4em;
 }
 /* From afar words cannot be read: the icon says it, as large as the note. */
 .far .thing:is(.note, .folded):has(> .mark) > :not(.mark, .grip) {

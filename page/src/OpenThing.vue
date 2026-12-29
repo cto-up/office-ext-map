@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { AppCard, AppPageText } from "office-ext-sdk";
-import { computed, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
 import ImageTool from "./ImageTool.vue";
-import NoteImage from "./NoteImage.vue";
 import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
 import type { Box, Look, Thing } from "./model";
 import PassageBar from "./PassageBar.vue";
+import Slide from "./Slide.vue";
 import TextView from "./TextView.vue";
 import { dayOf, kindOf, type Page } from "./useFacts";
 
@@ -34,6 +34,8 @@ const props = defineProps<{
   name: string;
   box: Box;
   width: number;
+  /** Once it is open. */
+  height: number;
   /** From 0, closed, to 1. */
   p: number;
   before: Way[];
@@ -57,6 +59,8 @@ const emit = defineEmits<{
   files: [files: File[]];
   describe: [];
   noImage: [];
+  /** A note that one has to scroll. */
+  long: [is: boolean];
   /** Words chosen in the page, for a note or a new page. */
   pull: [what: "note" | "page", words: string];
 }>();
@@ -73,6 +77,24 @@ const style = computed(() => {
 const press = (e: MouseEvent) =>
   (e.target as Element).closest("button, a, input") || emit("press");
 const body = useTemplateRef<HTMLElement>("body");
+const head = useTemplateRef<HTMLElement>("head");
+const nav = useTemplateRef<HTMLElement>("nav");
+/** What the buttons over a note and the names under it leave to its words. */
+const taken = ref(0);
+const measure = () =>
+  (taken.value =
+    (head.value?.offsetHeight ?? 0) + (nav.value?.offsetHeight ?? 0));
+const watcher = new ResizeObserver(measure);
+watch(
+  [head, nav],
+  (now) => {
+    watcher.disconnect();
+    for (const el of now) if (el) watcher.observe(el);
+    measure();
+  },
+  { flush: "post" },
+);
+onBeforeUnmount(() => watcher.disconnect());
 const pulls = computed(
   () =>
     props.thing.type === "page" &&
@@ -107,20 +129,18 @@ defineExpose({
     :class="[
       thing.type,
       thing.type === 'note' && `c-${thing.color}`,
-      { small: width < 480 },
+      { small: width < 480, shown: presenting, moving: p < 1 },
     ]"
     :style="style"
     :aria-label="`${kindOf(thing, w)}: ${name}`"
     @click="press"
   >
-    <header>
-      <p class="from">
+    <header v-if="thing.type !== 'note' || !presenting" ref="head">
+      <p v-if="thing.type !== 'note'" class="from">
         <Icon :name="thing.type" /><span dir="auto">{{
           thing.type === "page"
             ? page?.notebook
-            : thing.type === "card"
-              ? w.board
-              : w.note
+            : w.board
         }}</span>
       </p>
       <template v-if="!presenting">
@@ -203,27 +223,20 @@ defineExpose({
           }}</span>
         </p>
       </template>
-      <div v-else-if="thing.type === 'note'" class="words">
-        <NoteImage
-          v-if="thing.image"
-          :note="thing"
-          :url="url"
-          :can-edit="canEdit"
-          :w="w"
-          @take-off="emit('noImage')"
-        />
-        <Icon v-if="thing.icon" class="mark" :name="thing.icon" />
-        <TextView
-          v-if="thing.text.trim()"
-          :markdown="thing.text"
-          :tick="canEdit"
-          :w="w"
-          @page="(id) => emit('page', id)"
-          @link="(url) => emit('link', url)"
-          @tick="(n, done) => emit('tick', n, done)"
-        />
-        <p v-else-if="!thing.image" class="muted">{{ w.noteEmpty }}</p>
-      </div>
+      <Slide
+        v-else-if="thing.type === 'note'"
+        :note="thing"
+        :url="url"
+        :width="width"
+        :height="height - taken"
+        :can-edit="canEdit"
+        :w="w"
+        @tick="(n, done) => emit('tick', n, done)"
+        @page="(id) => emit('page', id)"
+        @link="(url) => emit('link', url)"
+        @no-image="emit('noImage')"
+        @long="(is) => emit('long', is)"
+      />
     </div>
     <template v-if="pulls">
       <p id="passage-help" class="sr">{{ w.passageHelp }}</p>
@@ -233,7 +246,12 @@ defineExpose({
         @pull="(what, words) => emit('pull', what, words)"
       />
     </template>
-    <nav v-if="before.length || after.length" :aria-label="w.ways">
+    <nav
+      v-if="before.length || after.length"
+      ref="nav"
+      :style="{ maxHeight: `${height * 0.4}px` }"
+      :aria-label="w.ways"
+    >
       <ul v-for="side in [before, after]" :key="side === before ? 'b' : 'a'">
         <li v-for="way in side" :key="way.arrow">
           <button

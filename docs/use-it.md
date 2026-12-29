@@ -57,6 +57,8 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Give it an icon        | Select the note, then **Icon**. Scroll the themes, or type a word: a train, a theme. The note then shows the icon and its first line; open it for the rest. **No icon** takes it off |
 | Read all of a long one | Double-click it                                                                                                                                                                      |
 
+> Note: open or presented, a note fills the screen: the fewer its words, the larger they are. The bar says **Long for one screen** when people will have to scroll; nothing is cut.
+
 ### Write it with somebody
 
 1. Select a note that says "… is writing", then **Write**.

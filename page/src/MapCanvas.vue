@@ -81,6 +81,7 @@ import {
   viewOn,
   type Opening,
 } from "./stage";
+import Slide from "./Slide.vue";
 import { nextOf, startOf, stepFrom, type Show } from "./story";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
@@ -1996,6 +1997,8 @@ async function edit(id: string) {
 }
 const write = (t: Thing) =>
   t.type === "page" ? emit("write", t.ref) : void edit(t.id);
+/** Whether the note that is written has to be scrolled once it is open. */
+const long = ref(false);
 /** What is typed is kept as it goes, unless it is too long. */
 function typed() {
   const text = editor.value?.value ?? "";
@@ -2059,6 +2062,7 @@ function leave() {
   props.app.setUnsaved(false);
 }
 onBeforeUnmount(() => editing.value && finish());
+const full = computed(() => openSize(size));
 const editBox = computed(() => {
   const t = edited.value;
   if (!t) return {};
@@ -2525,6 +2529,7 @@ defineExpose({
         :name="facts.nameOf(t)"
         :box="nowAt(t)"
         :width="a.w"
+        :height="a.h"
         :p="a.p"
         v-bind="ways.get(t.id)!"
         :inert="t.id !== openId"
@@ -2536,6 +2541,7 @@ defineExpose({
         @files="(files) => takeFiles(files, t.id)"
         @describe="describe(t.id)"
         @no-image="noImage(t.id)"
+        @long="(is) => t.id === openId && (long = is)"
         @close="collapse"
         @office="emit('open', t)"
         @write="write(t)"
@@ -2629,6 +2635,23 @@ defineExpose({
         @refused="notTaken"
         @keydown.capture="writingKeys"
         @keydown.esc.stop="finish(true)"
+      />
+    </div>
+
+    <div
+      v-if="edited?.type === 'note' && edited.id !== openId"
+      class="trial"
+      aria-hidden="true"
+      :style="{ width: `${full.w}px`, height: `${full.h}px` }"
+    >
+      <Slide
+        :note="edited"
+        :url="urlOf(edited)"
+        :width="full.w"
+        :height="full.h"
+        :can-edit="false"
+        :w="w"
+        @long="(is) => (long = is)"
       />
     </div>
 
@@ -2731,6 +2754,13 @@ defineExpose({
             :w="w"
             @pick="formatNote"
           />
+          <p
+            v-if="editing && one.type === 'note' && long"
+            class="long small"
+            role="status"
+          >
+            {{ w.longNote }}
+          </p>
           <ImageTool
             v-if="one.type === 'note' && canEdit"
             :note="one"
