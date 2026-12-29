@@ -2,6 +2,7 @@
 import type { AppCard, AppPerson } from "office-ext-sdk";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
+import MapPicture from "./MapPicture.vue";
 import NoteImage from "./NoteImage.vue";
 import type { Words } from "./i18n";
 import { NOTE_EDGE, picturesOf, type Thing } from "./model";
@@ -16,6 +17,8 @@ const props = defineProps<{
   page?: Page | null;
   card?: AppCard | null;
   column?: string;
+  /** What the map that is shown holds; null once it is deleted. */
+  held?: { things: Thing[]; said: string } | null;
   /** Of its image, as NoteImage has it. */
   url?: string | null;
   name: string;
@@ -55,7 +58,8 @@ defineEmits<{
 const locked = computed(
   () =>
     (props.thing.type === "page" && props.page === null) ||
-    (props.thing.type === "card" && props.card === null),
+    (props.thing.type === "card" && props.card === null) ||
+    (props.thing.type === "submap" && !props.held),
 );
 const style = computed(() => ({
   transform:
@@ -170,6 +174,15 @@ watch(
         <span v-if="initials" class="face" :title="card.ownerName ?? ''">{{
           initials
         }}</span>
+      </p>
+    </template>
+    <template v-else-if="thing.type === 'submap'">
+      <div class="sight">
+        <MapPicture v-if="held?.things.length" :things="held.things" />
+      </div>
+      <p class="title" dir="auto">{{ name }}</p>
+      <p class="from">
+        <Icon name="submap" /><span>{{ held?.said }}</span>
       </p>
     </template>
     <template v-else-if="thing.type === 'note'">

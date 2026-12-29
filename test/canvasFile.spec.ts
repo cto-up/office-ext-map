@@ -268,3 +268,33 @@ it("comes back the same from its own file, and says no title of what is closed",
   );
   expect(got.arrows).toEqual([plain(arrows[0]!)]);
 });
+
+it("writes a map that is shown as a text with its name", () => {
+  const sub = {
+    id: "s",
+    type: "submap",
+    map: "m",
+    ref: "k",
+    x: 0,
+    y: 0,
+    w: 300,
+  };
+  const file = writeCanvas(
+    [sub as Thing],
+    [],
+    () => "Security",
+    "",
+    "https://a.b",
+  );
+  expect(JSON.parse(file).nodes).toEqual([
+    {
+      id: "s",
+      type: "text",
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 244,
+      text: "Security",
+    },
+  ]);
+});

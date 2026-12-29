@@ -1,6 +1,14 @@
 /** The stage: a thing opened on the map, the room the others make for it, and
  * the way of the view from one to the next. */
-import { clamp, middle, type Box, type View } from "./model";
+import {
+  clamp,
+  fit,
+  middle,
+  pictureOf,
+  unionOf,
+  type Box,
+  type View,
+} from "./model";
 
 /** A thing on its way to being open: p goes from 0 to 1, and back. */
 export interface Opening {
@@ -107,5 +115,47 @@ export function travel(from: View, to: View, screen: Size) {
       const y = a.y + (b.y - a.y) * e;
       return { zoom, tx: screen.w / 2 - x * zoom, ty: screen.h / 2 - y * zoom };
     },
+  };
+}
+
+/** Straight into something, or out of it: what is there grows in place. */
+export function dive(from: View, to: View, screen: Size) {
+  const centre = (v: View) => ({
+    x: (screen.w / 2 - v.tx) / v.zoom,
+    y: (screen.h / 2 - v.ty) / v.zoom,
+  });
+  const [a, b] = [centre(from), centre(to)];
+  const flat = Math.abs(to.zoom / from.zoom - 1) < 0.01;
+  return {
+    ms: 720,
+    at(t: number): View {
+      if (t >= 1) return to;
+      const e = ease(t);
+      const zoom = from.zoom * (to.zoom / from.zoom) ** e;
+      const p = flat
+        ? e
+        : (1 / zoom - 1 / from.zoom) / (1 / to.zoom - 1 / from.zoom);
+      const x = a.x + (b.x - a.x) * p;
+      const y = a.y + (b.y - a.y) * p;
+      return { zoom, tx: screen.w / 2 - x * zoom, ty: screen.h / 2 - y * zoom };
+    },
+  };
+}
+
+/** The view of the card of a map in which its picture is where the map itself
+ * is once opened. `seen` is what one then sees of it. */
+export function viewInto(card: Box, seen: Box[], screen: Size): View {
+  if (!seen.length) return fit(card, screen.w, screen.h, 8);
+  const all = unionOf(seen);
+  const to = fit(all, screen.w, screen.h);
+  const p = pictureOf(card);
+  const scale = Math.min(p.w / all.w, p.h / all.h);
+  const zoom = to.zoom / scale;
+  const x = p.x + (p.w - all.w * scale) / 2;
+  const y = p.y + (p.h - all.h * scale) / 2;
+  return {
+    zoom,
+    tx: to.tx + all.x * to.zoom - x * zoom,
+    ty: to.ty + all.y * to.zoom - y * zoom,
   };
 }

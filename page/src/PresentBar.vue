@@ -5,13 +5,17 @@ import type { Words } from "./i18n";
 /** Under the map while it is presented: where the story is, and what moves it. */
 defineProps<{
   title: string;
-  at: { n: number; of: number; name: string; whole: boolean };
+  at: { n: number; of: number; name: string; whole: boolean; into: boolean };
+  /** The map whose story waits for the end of this one. */
+  out: string;
   w: Words;
 }>();
 const emit = defineEmits<{
   back: [];
   next: [];
   whole: [];
+  into: [];
+  out: [];
   end: [];
 }>();
 </script>
@@ -19,6 +23,12 @@ const emit = defineEmits<{
 <template>
   <div class="presenting" role="toolbar" :aria-label="w.present">
     <p class="said grow" dir="auto">{{ title }}</p>
+    <button v-if="out" type="button" class="text out" @click="emit('out')">
+      {{ w.goBack(out) }}
+    </button>
+    <button v-if="at.into" type="button" class="text" @click="emit('into')">
+      {{ w.goIn }}
+    </button>
     <p class="count" aria-hidden="true">{{ w.stepAt(at.n, at.of) }}</p>
     <p class="sr" role="status">
       {{ at.whole ? w.fit : `${w.stepAt(at.n, at.of)}, ${at.name}` }}

@@ -8,6 +8,7 @@ import {
   useTemplateRef,
 } from "vue";
 import Icon, { type IconName } from "./Icon.vue";
+import { plain } from "./words";
 
 export interface Choice {
   id: string;
@@ -41,8 +42,6 @@ defineOptions({ inheritAttrs: false });
 const open = ref(false);
 const sought = ref("");
 const above = ref(false);
-const plain = (s: string) =>
-  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const listed = computed(() => {
   const word = plain(sought.value.trim());
   if (!word) return props.choices;

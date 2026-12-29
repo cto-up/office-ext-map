@@ -3,7 +3,13 @@ import { computed } from "vue";
 import DropDown, { type Choice } from "./DropDown.vue";
 import Icon, { type IconName } from "./Icon.vue";
 import type { Words } from "./i18n";
-import { groupsOf, inReadingOrder, type Thing } from "./model";
+import {
+  groupsOf,
+  inReadingOrder,
+  isShown,
+  type GroupEl,
+  type Thing,
+} from "./model";
 import type { Facts } from "./useFacts";
 import type { Maps } from "./useMaps";
 
@@ -22,6 +28,7 @@ const emit = defineEmits<{
   edit: [thing: Thing];
   connect: [thing: Thing];
   takeOff: [ids: string[]];
+  own: [group: GroupEl];
   dropArrow: [id: string];
 }>();
 
@@ -55,8 +62,7 @@ const arrowsOf = (id: string) =>
       ? [{ id: a.id, label: a.label, title: props.facts.nameOf(to) }]
       : [];
   });
-const locked = (t: Thing) =>
-  (t.type === "page" || t.type === "card") && props.facts.titleOf(t) === null;
+const locked = (t: Thing) => props.facts.shut(t);
 const day = (on: string) =>
   new Intl.DateTimeFormat(props.locale, {
     month: "long",
@@ -65,6 +71,7 @@ const day = (on: string) =>
   }).format(new Date(`${on}T00:00:00Z`));
 function under(t: Thing) {
   if (t.type === "page") return props.facts.pageOf(t.ref)?.notebook ?? "";
+  if (t.type === "submap") return locked(t) ? "" : props.maps.holds(t.ref);
   if (t.type !== "card") return "";
   const c = props.facts.cardOf(t.ref);
   return c
@@ -77,21 +84,23 @@ const icon = (t: Thing): IconName =>
   locked(t) ? "lock" : ("icon" in t && t.icon) || t.type;
 
 function choices(t: Thing): Choice[] {
-  const isRef = t.type === "page" || t.type === "card";
   return [
     { id: "show", label: props.w.showOnMap },
     ...(props.canEdit
       ? [
-          ...(isRef ? [] : [{ id: "edit", label: props.w.write }]),
+          ...(isShown(t) ? [] : [{ id: "edit", label: props.w.write }]),
           { id: "connect", label: props.w.connect },
           ...arrowsOf(t.id).map((a) => ({
             id: `a:${a.id}`,
             label: props.w.removeArrow(a.title),
           })),
+          ...(t.type === "group"
+            ? [{ id: "own", label: props.w.own, hint: props.w.ownHint }]
+            : []),
           {
             id: "off",
-            label: isRef ? props.w.takeOff : props.w.delete,
-            hint: isRef ? props.w.stays[t.type as "page"] : undefined,
+            label: isShown(t) ? props.w.takeOff : props.w.delete,
+            hint: isShown(t) ? props.w.stays[t.type] : undefined,
           },
         ]
       : []),
@@ -101,12 +110,13 @@ function pick(t: Thing, id: string) {
   if (id === "show") emit("show", t.id);
   else if (id === "edit") emit("edit", t);
   else if (id === "connect") emit("connect", t);
+  else if (id === "own" && t.type === "group") emit("own", t);
   else if (id === "off") emit("takeOff", [t.id]);
   else emit("dropArrow", id.slice(2));
 }
 function main(t: Thing) {
   if (locked(t)) return;
-  if (t.type === "page" || t.type === "card") emit("open", t);
+  if (isShown(t)) emit("open", t);
   else if (props.canEdit) emit("edit", t);
   else emit("show", t.id);
 }

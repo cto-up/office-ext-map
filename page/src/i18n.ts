@@ -72,6 +72,30 @@ const en = {
   newPageHint: "Written in a notebook, shown here",
   existing: "Existing page or card",
   existingHint: "Find it, or paste its link",
+  aMap: "Map",
+  aMapHint: `Another one of ${who.yours}, or a new one`,
+  addMap: "Add a map",
+  findMap: "Find a map, or name a new one",
+  onlyMap: "There is no other map yet. Type a name to make one.",
+  makeMap: (name: string) => `Make “${name}”`,
+  holds: (groups: number, things: number) =>
+    !groups && !things
+      ? "Empty"
+      : [
+          groups && `${groups} group${s(groups)}`,
+          things && `${things} thing${s(things)}`,
+        ]
+          .filter(Boolean)
+          .join(", "),
+  goBack: (map: string) => `Back to ${map}`,
+  cameFrom: "The maps you came from",
+  goIn: "Go in",
+  shownOn: "Shown on",
+  own: "Make it a map",
+  ownHint: "What is in it moves to a new map",
+  ownMade: (name: string) => `“${name}” is now a map`,
+  removeShown: (n: number) =>
+    `It is shown on ${n} other map${s(n)}, which will say that it was deleted.`,
   emptyTitle: "Start with a page",
   emptyText: `${who.everyone} sees what you add here.`,
 
@@ -91,11 +115,20 @@ const en = {
   addN: (n: number) => (n ? `Add ${n}` : "Add"),
   onTheMap: "On the map",
   pageIn: (notebook: string) => `Page in ${notebook}`,
-  kinds: { page: "Page", card: "Card", note: "Note", group: "Group" },
+  kinds: {
+    page: "Page",
+    card: "Card",
+    submap: "Map",
+    note: "Note",
+    group: "Group",
+  },
   board: "Board",
 
-  lockedPage: `A page ${who.yours} can't open any more`,
-  lockedCard: `A card ${who.yours} can't open any more`,
+  locked: {
+    page: `A page ${who.yours} can't open any more`,
+    card: `A card ${who.yours} can't open any more`,
+    submap: "A map that was deleted",
+  },
   waiting: "…",
   open: "Open",
   openOffice: "Open in Office",
@@ -118,6 +151,7 @@ const en = {
   stays: {
     page: "The page stays in its notebook",
     card: "The card stays on the board",
+    submap: "The map itself stays",
   },
   delete: "Delete",
   taken: (n: number) =>
@@ -495,7 +529,7 @@ const en = {
   } as Record<Color, string>,
   resize: "Resize",
   canvasHelp:
-    "Tab goes from thing to thing. Arrow keys move it, Alt and arrow keys resize it, Enter opens it, or folds and unfolds a group, Delete takes it off the map. With one open, the left and right arrow keys follow the arrows, and Escape closes it.",
+    "Tab goes from thing to thing. Arrow keys move it, Alt and arrow keys resize it, Enter opens it, goes into a map, or folds and unfolds a group, Delete takes it off the map. With one open, the left and right arrow keys follow the arrows, and Escape closes it.",
   fold: "Fold",
   unfold: "Unfold",
   showWhole: "Show it whole",
@@ -725,6 +759,30 @@ const fr: Words = {
   newPageHint: "Écrite dans un carnet, montrée ici",
   existing: "Page ou carte du tableau",
   existingHint: "Trouvez-la, ou collez son lien",
+  aMap: "Carte",
+  aMapHint: `Une autre de ${qui.yours}, ou une nouvelle`,
+  addMap: "Ajouter une carte",
+  findMap: "Trouver une carte, ou en nommer une nouvelle",
+  onlyMap: "Il n'y a pas encore d'autre carte. Tapez un nom pour en créer une.",
+  makeMap: (name) => `Créer « ${name} »`,
+  holds: (groups, things) =>
+    !groups && !things
+      ? "Vide"
+      : [
+          groups && `${groups} groupe${x(groups)}`,
+          things && `${things} élément${x(things)}`,
+        ]
+          .filter(Boolean)
+          .join(", "),
+  goBack: (map) => `Revenir à ${map}`,
+  cameFrom: "Les cartes d'où vous venez",
+  goIn: "Entrer",
+  shownOn: "Montrée sur",
+  own: "En faire une carte",
+  ownHint: "Son contenu va sur une nouvelle carte",
+  ownMade: (name) => `« ${name} » est maintenant une carte`,
+  removeShown: (n) =>
+    `Elle est montrée sur ${n} autre${x(n)} carte${x(n)}, qui ${n > 1 ? "diront" : "dira"} qu'elle a été supprimée.`,
   emptyTitle: "Commencez par une page",
   emptyText: `${qui.everyone} voit ce que vous ajoutez ici.`,
 
@@ -748,13 +806,17 @@ const fr: Words = {
   kinds: {
     page: "Page",
     card: "Carte du tableau",
+    submap: "Carte",
     note: "Note",
     group: "Groupe",
   },
   board: "Tableau",
 
-  lockedPage: `Une page que ${qui.yours} ne peut plus ouvrir`,
-  lockedCard: `Une carte du tableau que ${qui.yours} ne peut plus ouvrir`,
+  locked: {
+    page: `Une page que ${qui.yours} ne peut plus ouvrir`,
+    card: `Une carte du tableau que ${qui.yours} ne peut plus ouvrir`,
+    submap: "Une carte qui a été supprimée",
+  },
   waiting: "…",
   open: "Ouvrir",
   openOffice: "Ouvrir dans Office",
@@ -778,6 +840,7 @@ const fr: Words = {
   stays: {
     page: "La page reste dans son carnet",
     card: "Elle reste sur le tableau",
+    submap: "La carte elle-même reste",
   },
   delete: "Supprimer",
   taken: (n) => (n === 1 ? "Retiré de la carte" : `${n} retirés de la carte`),
@@ -1163,7 +1226,7 @@ const fr: Words = {
   },
   resize: "Redimensionner",
   canvasHelp:
-    "Tab va d'un élément à l'autre. Les flèches du clavier le déplacent, Alt et les flèches le redimensionnent, Entrée l'ouvre, ou replie et déplie un groupe, Suppr le retire de la carte. Un élément ouvert, les flèches gauche et droite suivent les flèches de la carte, et Échap le referme.",
+    "Tab va d'un élément à l'autre. Les flèches du clavier le déplacent, Alt et les flèches le redimensionnent, Entrée l'ouvre, entre dans une carte, ou replie et déplie un groupe, Suppr le retire de la carte. Un élément ouvert, les flèches gauche et droite suivent les flèches de la carte, et Échap le referme.",
   fold: "Replier",
   unfold: "Déplier",
   showWhole: "Voir en entier",

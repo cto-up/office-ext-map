@@ -254,7 +254,11 @@ export function writeCanvas(
       };
     const title = titleOf(t);
     const text =
-      title === null ? gone : `${title}\n\n${addressOf(t.type, t.ref, office)}`;
+      title === null
+        ? gone
+        : t.type === "submap"
+          ? title
+          : `${title}\n\n${addressOf(t.type, t.ref, office)}`;
     return { ...at, type: "text", text };
   });
   const there = new Set(things.map((t) => t.id));

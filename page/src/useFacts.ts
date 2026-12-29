@@ -8,8 +8,8 @@ import {
 import { textWords } from "office-ext-sdk/text";
 import { computed, ref, shallowRef } from "vue";
 import type { Words } from "./i18n";
-import type { NoteEl, RefEl, Thing } from "./model";
-import { cut } from "./model";
+import type { NoteEl, RefEl, SubmapEl, Thing } from "./model";
+import { cut, isShown } from "./model";
 
 export type Page = Extract<AppPageRef, { title: string }>;
 
@@ -43,8 +43,12 @@ const MAX_TEXTS = 20;
 const MAX_PAGES_ASKED = 200;
 
 /** What Office says of the pages and cards of a map, read when it is looked
- * at and never kept in it. */
-export function useFacts(app: OfficeApp, w: Words) {
+ * at and never kept in it. `mapName` is that of another map, if it is there. */
+export function useFacts(
+  app: OfficeApp,
+  w: Words,
+  mapName: (id: string) => string | undefined,
+) {
   const pages = shallowRef(new Map<string, AppPageRef>());
   const board = shallowRef<AppBoard | null>(null);
   const cards = shallowRef(new Map<string, AppCard>());
@@ -132,11 +136,13 @@ export function useFacts(app: OfficeApp, w: Words) {
   const cardOf = (id: string): AppCard | null | undefined =>
     cards.value.get(id) ?? (board.value ? null : undefined);
   /** Null for one the team cannot open; undefined while it is read. */
-  const titleOf = (t: RefEl) =>
-    (t.type === "page" ? pageOf(t.ref) : cardOf(t.ref))?.title ??
-    ((t.type === "page" ? pageOf(t.ref) : cardOf(t.ref)) === null
-      ? null
-      : undefined);
+  const titleOf = (t: RefEl | SubmapEl) => {
+    if (t.type === "submap") return mapName(t.ref) ?? null;
+    const known = t.type === "page" ? pageOf(t.ref) : cardOf(t.ref);
+    return known === null ? null : known?.title;
+  };
+  /** Nobody in the team can open it any more. */
+  const shut = (t: Thing) => isShown(t) && titleOf(t) === null;
   const read = new Map<string, { text: string; first: string }>();
   function firstWords({ id, text }: NoteEl): string {
     let known = read.get(id);
@@ -155,7 +161,7 @@ export function useFacts(app: OfficeApp, w: Words) {
       );
     if (t.type === "group") return t.title || w.group;
     const title = titleOf(t);
-    if (title === null) return t.type === "page" ? w.lockedPage : w.lockedCard;
+    if (title === null) return w.locked[t.type];
     return title ?? w.waiting;
   };
   const columns = computed(
@@ -178,6 +184,7 @@ export function useFacts(app: OfficeApp, w: Words) {
     pageOf,
     cardOf,
     titleOf,
+    shut,
     nameOf,
     columnOf,
     stop: stopCards,

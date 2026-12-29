@@ -13,6 +13,7 @@ import DialogBox from "./DialogBox.vue";
 import Icon from "./Icon.vue";
 import type { Words } from "./i18n";
 import { linkOf, looksLikeLink } from "./place";
+import { plain } from "./words";
 import type { Facts, Page } from "./useFacts";
 
 export interface Found {
@@ -48,8 +49,6 @@ const failed = (e: unknown) =>
   (said.value = (e as Error).message || props.w.notRead);
 void props.facts.readBoard().catch(failed);
 
-const plain = (s: string) =>
-  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const link = computed(() => linkOf(q.value));
 
 let turn = 0;

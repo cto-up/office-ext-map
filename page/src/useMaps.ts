@@ -70,6 +70,20 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
   const largest = () =>
     [...maps.value].sort((a, b) => sizeOf(b.id) - sizeOf(a.id))[0]?.name ?? "";
   const sizeOf = (id: string) => of(id).things.length + of(id).arrows.length;
+  /** What a map holds, in words. */
+  const holds = (id: string) => {
+    const { things } = of(id);
+    const groups = things.filter((t) => t.type === "group").length;
+    return w.holds(groups, things.length - groups);
+  };
+  /** The other maps that show this one, and by which thing. */
+  const shownOn = (id: string) =>
+    maps.value.flatMap((map) => {
+      const by = of(map.id).things.find(
+        (t) => t.type === "submap" && t.ref === id,
+      );
+      return by && map.id !== id ? [{ map, at: by.id }] : [];
+    });
   /** How much of what one page of Office holds is used, from 0 to 1. */
   const used = computed(() => {
     void state.value;
@@ -199,14 +213,15 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
 
   const nextOrder = () => Math.max(0, ...maps.value.map((m) => m.order)) + 1;
 
+  const newMap = (name: string): MapEl => ({
+    id: newId("map"),
+    type: "map",
+    name: name.trim(),
+    order: nextOrder(),
+  });
   /** Answers its id, or why it was not made. */
   async function make(name: string): Promise<{ id?: string; why?: string }> {
-    const map: MapEl = {
-      id: newId("map"),
-      type: "map",
-      name: name.trim(),
-      order: nextOrder(),
-    };
+    const map = newMap(name);
     const why = refusal([put(map)]);
     if (why) return { why };
     return (await send([put(map)])) ? { id: map.id } : { why: w.failed };
@@ -293,6 +308,9 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     of,
     used,
     sizeOf,
+    holds,
+    shownOn,
+    newMap,
     refusal,
     change,
     undo,

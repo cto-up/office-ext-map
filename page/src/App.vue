@@ -11,6 +11,7 @@ import {
   watch,
 } from "vue";
 import AddDialog, { type Found } from "./AddDialog.vue";
+import AddMap from "./AddMap.vue";
 import AroundPage from "./AroundPage.vue";
 import AskText from "./AskText.vue";
 import { writeCanvas } from "./canvasFile";
@@ -30,12 +31,17 @@ import {
   middle,
   newId,
   PAGE_W,
+  SUBMAP_W,
   unionOf,
+  type MapEl,
   type RefEl,
+  type SubmapEl,
+  type GroupEl,
   type Side,
   type StoryEl,
   type Thing,
 } from "./model";
+import { ownMap } from "./ownMap";
 import OutLine from "./OutLine.vue";
 import PresentBar from "./PresentBar.vue";
 import StoryList from "./StoryList.vue";
@@ -52,6 +58,7 @@ import {
   type Theme,
 } from "./themes";
 import type { Show } from "./story";
+import { goInto, type Spot, type Step, type Telling } from "./trail";
 import { officeAddress, pathTo, placeOf, type Place } from "./place";
 import { useFacts, type Page } from "./useFacts";
 import { useImages } from "./useImages";
@@ -68,7 +75,7 @@ const toast = useTemplateRef<OfficeToast>("toast");
 const say = (sentence: string, undo?: () => void) =>
   toast.value?.show(sentence, undo);
 const maps = useMaps(app, w, say);
-const facts = useFacts(app, w);
+const facts = useFacts(app, w, (id) => maps.mapOf(id)?.name);
 const net = useNet(app, w);
 const images = useImages(app);
 maps.sweep();
@@ -76,7 +83,11 @@ maps.sweep();
 // ---- Where the person is
 
 const place = ref<Place>(placeOf(app.context.page?.path ?? ""));
-const stopPlace = app.onNavigate((path) => (place.value = placeOf(path)));
+const stopPlace = app.onNavigate((path) => {
+  const to = placeOf(path);
+  follow(to.map);
+  place.value = to;
+});
 function go(to: Partial<Place>, replace = false) {
   place.value = { ...place.value, ...to };
   try {
@@ -84,6 +95,81 @@ function go(to: Partial<Place>, replace = false) {
   } catch {
     // An id that an address cannot hold: the map is shown all the same.
   }
+}
+/** The maps one went into to be on this one, and where one was on each. */
+const trail = shallowRef<Step[]>([]);
+/** Where one comes back to, until the map is drawn. */
+const came = shallowRef<Step | null>(null);
+const ways = computed(() =>
+  trail.value.flatMap((s) => {
+    const name = maps.mapOf(s.map)?.name;
+    return name === undefined ? [] : [{ ...s, name }];
+  }),
+);
+/** Its story is over: one comes back to the whole map. */
+const quiet = (s: Step | undefined): Step | null =>
+  !s ? null : s.show ? { map: s.map, at: s.at, spot: null } : s;
+/** By the browser's Back and Forward. */
+function follow(to: string) {
+  const from = place.value.map;
+  if (to === from) return;
+  const at = trail.value.findIndex((s) => s.map === to);
+  const by = here.value.things.find((t) => t.type === "submap" && t.ref === to);
+  came.value = quiet(trail.value[at]);
+  if (at >= 0) trail.value = trail.value.slice(0, at);
+  else if (by)
+    trail.value = goInto(
+      trail.value,
+      { map: from, at: by.id, spot: canvas.value?.whereNow() ?? null },
+      to,
+    );
+  else trail.value = [];
+}
+function enter(t: SubmapEl, spot: Spot | null, telling?: Telling) {
+  const to = maps.mapOf(t.ref);
+  if (!to) return;
+  came.value = null;
+  const from: Step = { map: place.value.map, at: t.id, spot };
+  if (show.value && telling) from.show = { of: show.value, at: telling };
+  trail.value = goInto(trail.value, from, t.ref);
+  if (show.value) {
+    const { stories } = maps.of(to.id);
+    const only = stories.length === 1 ? stories[0] : undefined;
+    tell({ map: to.id, name: only?.name ?? to.name, steps: only?.steps });
+  }
+  go({ map: t.ref, at: "" });
+  void nextTick(() =>
+    document.querySelector<HTMLElement>(".trail .last")?.focus(),
+  );
+}
+/** The story of one map, and its theme. */
+function tell(next: Show) {
+  told.value = NOWHERE;
+  held.value = themeOf(maps.mapOf(next.map)?.theme, maps.themes.value);
+  show.value = next;
+}
+/** The story one went into this map from. */
+const waits = computed(() => {
+  const s = show.value && ways.value.at(-1);
+  return s && s.map === trail.value.at(-1)?.map && s.show ? s : null;
+});
+function backToStory(goOn: boolean) {
+  const s = waits.value;
+  if (!s?.show) return;
+  trail.value = trail.value.slice(0, -1);
+  came.value = { ...s, show: { ...s.show, goOn } };
+  tell(s.show.of);
+  go({ map: s.map, at: s.at });
+}
+/** Out to a map of the trail, where one was on it. */
+function leave(to: string) {
+  const at = trail.value.findIndex((s) => s.map === to);
+  const step = trail.value[at];
+  if (!step) return;
+  trail.value = trail.value.slice(0, at);
+  came.value = quiet(step);
+  if (place.value.view === "links") place.value.view = "map";
+  go({ map: to, at: place.value.view === "map" ? step.at : "" });
 }
 const phone = matchMedia("(max-width: 639px)");
 const narrow = ref(phone.matches);
@@ -117,6 +203,7 @@ const choosing = ref(false);
 function look(v: "map" | "links" | "outline") {
   if (v === view.value) return;
   choosing.value = false;
+  came.value = null;
   if (v === "links") {
     const t = here.value.things.find((t) => t.id === place.value.at);
     return go({ view: v, at: t?.type === "page" ? t.ref : "" });
@@ -183,6 +270,7 @@ onBeforeUnmount(() => {
 type Ask =
   | "add"
   | "existing"
+  | "submap"
   | "new"
   | "rename"
   | "remove"
@@ -213,15 +301,26 @@ const mapChoices = computed(() => [
   })),
   { id: "*", label: w.allMaps },
   ...(app.canEdit ? [{ id: "+", label: w.newMap }] : []),
+  ...maps.shownOn(place.value.map).map(({ map, at }) => ({
+    id: `>${map.id}/${at}`,
+    label: map.name,
+    theme: w.shownOn,
+  })),
 ]);
 function change(id: string) {
   if (id === "+") return open("new");
+  if (id.startsWith(">")) {
+    const to = placeOf(id.slice(1));
+    return openMap(to.map, to.at);
+  }
   openMap(id === "*" ? "" : id);
 }
-function openMap(id: string) {
-  drawnToo.value = false;
+function openMap(id: string, at = "") {
+  drawnToo.value = !!at;
   choosing.value = false;
-  go({ map: id, view: "map", at: "" });
+  trail.value = [];
+  came.value = null;
+  go({ map: id, view: "map", at });
 }
 const more = computed(() => [
   ...(app.canEdit ? [{ id: "rename", label: w.rename }] : []),
@@ -254,7 +353,7 @@ async function rename(name: string) {
 async function remove() {
   const gone = map.value!;
   ask.value = null;
-  if (await maps.remove(gone)) go({ map: "", view: "map", at: "" });
+  if (await maps.remove(gone)) openMap("");
 }
 function made(id: string, name: string) {
   ask.value = null;
@@ -282,7 +381,7 @@ watch(
       .catch(() => {}),
   { immediate: true },
 );
-const NOWHERE = { n: 0, of: 0, name: "", whole: true };
+const NOWHERE = { n: 0, of: 0, name: "", whole: true, into: false };
 const told = shallowRef(NOWHERE);
 const presentChoices = computed(() => {
   const { stories } = here.value;
@@ -308,21 +407,17 @@ function present(id: string) {
   if (story && !story.steps.some((id) => mayShow(id))) return say(w.storyEmpty);
   const from = view.value === "map" ? place.value.at : "";
   if (view.value !== "map") look("map");
-  told.value = NOWHERE;
-  held.value = theme.value;
-  show.value = {
+  tell({
+    map: map.value!.id,
     name: story?.name ?? map.value!.name,
     ...(story ? { steps: story.steps } : { from }),
-  };
+  });
   // Not every browser has it, as on a phone: the page is then as large as it was.
   void document.documentElement.requestFullscreen?.().catch(() => {});
 }
 const mayShow = (id: string) => {
   const t = here.value.things.find((t) => t.id === id);
-  return (
-    !!t &&
-    ((t.type !== "page" && t.type !== "card") || facts.titleOf(t) !== null)
-  );
+  return !!t && !facts.shut(t);
 };
 const presentButton = () =>
   document.querySelector<HTMLElement>(".top .present");
@@ -344,7 +439,8 @@ onBeforeUnmount(() =>
 );
 watch(
   () => [map.value?.id, view.value],
-  () => (!map.value || view.value !== "map") && endShow(),
+  () =>
+    (map.value?.id !== show.value?.map || view.value !== "map") && endShow(),
 );
 
 /** The notes that the themes are drawn with: the first that says something,
@@ -481,6 +577,12 @@ const addChoices = [
     hint: w.existingHint,
     icon: "find" as const,
   },
+  {
+    id: "submap",
+    label: w.aMap,
+    hint: w.aMapHint,
+    icon: "submap" as const,
+  },
 ];
 /** The arrow that what is added goes at the end of. */
 interface Stem {
@@ -493,26 +595,25 @@ interface Stem {
 const stem = shallowRef<Stem | null>(null);
 function add(id: string, at: Stem | null = null) {
   stem.value = at;
-  if (id === "existing") return open("existing");
+  if (id === "existing" || id === "submap") return open(id);
   if (ask.value === "add") ask.value = null;
   void create("");
 }
 
+type Shown = RefEl | SubmapEl;
+type Ref = Pick<Shown, "type" | "ref">;
 /** Next to each other, near the middle of what is seen. */
-function placeAll(
-  refs: { type: "page" | "card"; ref: string }[],
-  at?: { x: number; y: number },
-): RefEl[] {
+function placeAll(refs: Ref[], at?: { x: number; y: number }): Shown[] {
   const all = [...here.value.things];
   const start = at ?? canvas.value?.centre() ?? middle(unionOf(all.map(boxOf)));
   return refs.map((r) => {
-    const el: RefEl = {
+    const el: Shown = {
       id: newId(r.type),
       ...r,
       map: place.value.map,
       x: 0,
       y: 0,
-      w: PAGE_W,
+      w: r.type === "submap" ? SUBMAP_W : PAGE_W,
     };
     Object.assign(el, freeSpot(all, boxOf(el), start));
     all.push(el);
@@ -520,16 +621,10 @@ function placeAll(
   });
 }
 /** Those things where an arrow left off, and the arrows to them. */
-function placeAt(
-  refs: { type: "page" | "card"; ref: string }[],
-  at: Stem | null,
-): { els: RefEl[]; ops: AppOp[] } {
+function placeAt(refs: Ref[], at: Stem | null): { els: Shown[]; ops: AppOp[] } {
   const t = at && here.value.things.find((t) => t.id === at.from);
   if (!at || !t) return { els: placeAll(refs), ops: [] };
-  const size = boxOf({
-    ...placeAll([{ type: "page", ref: "" }])[0]!,
-    type: refs[0]?.type ?? "page",
-  });
+  const size = boxOf(placeAll(refs.slice(0, 1))[0]!);
   const els = placeAll(refs, beyond(boxOf(t), at.side, size, at.end));
   return {
     els,
@@ -546,7 +641,7 @@ function placeAt(
   };
 }
 const sayAdded = (title: string) => say(w.added(title), () => void maps.undo());
-async function added(els: RefEl[], title: string, ops: AppOp[] = []) {
+async function added(els: Shown[], title: string, ops: AppOp[] = []) {
   if (!(await maps.change([...els.map(put), ...ops]))) return false;
   if (canvas.value) await canvas.value.reveal(els.map((e) => e.id));
   else sayAdded(title);
@@ -560,6 +655,31 @@ async function addFound(picked: Found[]) {
   ask.value = null;
   await nextTick();
   await added(els, picked.map((p) => p.title).join(", "), ops);
+}
+
+async function addMap(shown: MapEl, fresh = false) {
+  const { els, ops } = placeAt([{ type: "submap", ref: shown.id }], stem.value);
+  const all = [...(fresh ? [put(shown)] : []), ...ops];
+  refused.value = maps.refusal([...all, ...els.map(put)]);
+  if (refused.value) return;
+  ask.value = null;
+  await nextTick();
+  await added(els, shown.name, all);
+}
+
+/** What is in a group goes to a map of its own. */
+async function own(group: GroupEl) {
+  const { theme, notebook, parent } = map.value!;
+  const name = group.title.trim() || w.group;
+  const { card, ops } = ownMap(group, here.value, {
+    ...maps.newMap(name),
+    ...(theme && { theme }),
+    ...(notebook && { notebook }),
+    ...(parent && { parent }),
+  });
+  if (!(await maps.change(ops))) return;
+  await canvas.value?.reveal([card.id]);
+  say(w.ownMade(name), () => void maps.undo());
 }
 
 async function create(title: string) {
@@ -655,6 +775,7 @@ async function tried(run: () => Promise<unknown>) {
 const openThing = (t: Thing) => {
   if (t.type === "page") void tried(() => app.openPage(t.ref));
   if (t.type === "card") void tried(() => app.openCard(t.ref));
+  if (t.type === "submap") enter(t, null);
 };
 /** Its text is already read here: the page itself, not beside the map. */
 const goToThing = (t: Thing) =>
@@ -707,8 +828,10 @@ async function save() {
     here.value.things,
     here.value.arrows,
     (t) =>
-      t.type === "page" || t.type === "card" ? (facts.titleOf(t) ?? null) : "",
-    w.lockedPage,
+      t.type === "page" || t.type === "card"
+        ? (facts.titleOf(t) ?? null)
+        : facts.nameOf(t),
+    w.locked.page,
     officeAddress(),
   );
   await tried(async () => {
@@ -731,19 +854,41 @@ async function save() {
         :can-edit="app.canEdit"
         :w="w"
         :locale="locale"
-        @open="openMap"
-        @made="openMap"
+        @open="openMap($event)"
+        @made="openMap($event)"
         @make="open('new')"
         @import="open('import')"
       />
     </template>
     <template v-else>
       <div v-if="!show" class="top">
+        <nav v-if="ways.length" class="trail" :aria-label="w.cameFrom">
+          <DropDown
+            v-if="ways.length > 1"
+            class="square"
+            :label="w.cameFrom"
+            :choices="
+              ways.slice(0, -1).map((s) => ({ id: s.map, label: s.name }))
+            "
+            @pick="leave"
+          />
+          <button
+            type="button"
+            class="last"
+            :aria-label="w.goBack(ways.at(-1)!.name)"
+            :title="w.goBack(ways.at(-1)!.name)"
+            @click="leave(ways.at(-1)!.map)"
+          >
+            <Icon v-if="narrow" name="before" />
+            <span v-else dir="auto">{{ ways.at(-1)!.name }}</span>
+          </button>
+          <Icon v-if="!narrow" name="after" />
+        </nav>
         <DropDown class="name" :choices="mapChoices" @pick="change">
           <h1 dir="auto">{{ map.name }}</h1>
           <Icon name="down" />
         </DropDown>
-        <nav :aria-label="w.views">
+        <nav class="views" :aria-label="w.views">
           <button
             v-for="v in VIEWS"
             :key="v"
@@ -799,8 +944,10 @@ async function save() {
         :facts="facts"
         :images="images"
         :at="place.at"
+        :came="came"
         :others="near"
         :show="show"
+        :nested="!!waits"
         :w="w"
         :adds="addChoices"
         @grow="
@@ -815,6 +962,10 @@ async function save() {
         @write="writePage"
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="goToThing"
+        @enter="enter"
+        @arrived="came = null"
+        @out="backToStory"
+        @own="own"
         @page="openPage"
         @link="(url) => void tried(() => app.openLink(url))"
         @links="(page) => go({ view: 'links', at: page })"
@@ -852,6 +1003,7 @@ async function save() {
         @edit="open('text', $event)"
         @connect="open('connect', $event)"
         @take-off="takeOff"
+        @own="own"
         @drop-arrow="(id) => maps.change([{ op: 'del', id }])"
       >
         <template #empty
@@ -910,7 +1062,10 @@ async function save() {
         :w="w"
         @back="canvas?.back()"
         @next="canvas?.forward()"
+        :out="waits?.name ?? ''"
         @whole="canvas?.overview()"
+        @into="canvas?.goIn()"
+        @out="backToStory(false)"
         @end="endShow"
       />
       <div v-else-if="narrow && app.canEdit && view !== 'links'" class="foot">
@@ -950,6 +1105,17 @@ async function save() {
       @close="ask = null"
       @add="addFound"
       @create="create"
+    />
+    <AddMap
+      v-else-if="ask === 'submap' && map"
+      :maps="maps.maps.value.filter((m) => m.id !== map!.id)"
+      :holds="maps.holds"
+      :on-map="(id) => onMap('submap', id)"
+      :refused="refused"
+      :w="w"
+      @close="ask = null"
+      @add="addMap"
+      @make="(name) => addMap(maps.newMap(name), true)"
     />
     <AskText
       v-else-if="ask === 'new' || ask === 'rename'"
@@ -1067,6 +1233,9 @@ async function save() {
       @close="ask = null"
     >
       <p>{{ w.removeText }}</p>
+      <p v-if="maps.shownOn(map.id).length">
+        {{ w.removeShown(maps.shownOn(map.id).length) }}
+      </p>
       <footer>
         <button type="button" class="quiet" @click="ask = null">
           {{ w.cancel }}

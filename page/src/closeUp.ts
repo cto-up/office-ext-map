@@ -1,6 +1,14 @@
 /** Folded groups leave empty space. It closes up in what a person sees; where
  * things are saved does not change. */
-import { foldedBox, boxOf, type Box, type Thing } from "./model";
+import {
+  boxOf,
+  foldedBox,
+  groupsOf,
+  hiddenIn,
+  middle,
+  type Box,
+  type Thing,
+} from "./model";
 
 type Point = { x: number; y: number };
 type Span = [number, number];
@@ -87,4 +95,20 @@ export function closeUp(things: Thing[], folded: ReadonlySet<string>) {
     to: (p: Point): Point => ({ x: seen(x, p.x), y: seen(y, p.y) }),
     from: (p: Point): Point => ({ x: saved(x, p.x), y: saved(y, p.y) }),
   };
+}
+
+/** What is seen of a map when it is opened, and where. */
+export function asOpened(things: Thing[]): { t: Thing; box: Box }[] {
+  const folded = new Set(
+    things.filter((t) => t.type === "group" && t.folded).map((t) => t.id),
+  );
+  const gone = hiddenIn(groupsOf(things), folded);
+  const seen = things.filter((t) => !gone.has(t.id));
+  const { to } = closeUp(seen, folded);
+  return seen.map((t) => {
+    const b = folded.has(t.id) ? foldedBox(boxOf(t)) : boxOf(t);
+    const m = middle(b);
+    const at = to(m);
+    return { t, box: { ...b, x: b.x + at.x - m.x, y: b.y + at.y - m.y } };
+  });
 }

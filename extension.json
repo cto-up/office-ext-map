@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.19.5",
+  "version": "1.19.6",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -139,6 +139,47 @@
               "type": "string",
               "minLength": 36,
               "maxLength": 36
+            },
+            "w": {
+              "description": "Its width.",
+              "type": "number",
+              "minimum": 160,
+              "maximum": 600
+            }
+          }
+        },
+        "submap": {
+          "description": "Another map of the team, shown on this one at its place. Only its id: its name and its picture are those it has now. A person opens it from here.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "map", "ref", "x", "y", "w"],
+          "properties": {
+            "type": {
+              "const": "submap"
+            },
+            "map": {
+              "description": "The id of its map.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "x": {
+              "description": "From the left.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "description": "From the top.",
+              "type": "number",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "ref": {
+              "description": "The id of that map, not of the one it is on.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "w": {
               "description": "Its width.",

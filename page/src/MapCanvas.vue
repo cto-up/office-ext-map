@@ -19,7 +19,7 @@ import {
 import type { OfficeCursors } from "office-ext-sdk/parts";
 import type { OfficeText } from "office-ext-sdk/parts/text";
 import { tickText, type TextFormat } from "office-ext-sdk/text";
-import { closeUp } from "./closeUp";
+import { asOpened, closeUp } from "./closeUp";
 import { movePoint } from "./figures";
 import DialogBox from "./DialogBox.vue";
 import DropDown, { type Choice } from "./DropDown.vue";
@@ -45,6 +45,7 @@ import {
   hiddenIn,
   holds,
   inReadingOrder,
+  isShown,
   LIMIT,
   middle,
   newId,
@@ -74,22 +75,26 @@ import {
   type MapEl,
   type NoteEl,
   type Side,
+  type SubmapEl,
   type Thing,
   type View,
 } from "./model";
 import OpenThing, { type Way } from "./OpenThing.vue";
 import { PASSAGE } from "./PassageBar.vue";
 import {
+  dive,
   ease,
   openSize,
   roomFor,
   stageZoom,
   travel,
+  viewInto,
   viewOn,
   type Opening,
 } from "./stage";
 import NoteSlide from "./NoteSlide.vue";
 import { nextOf, startOf, stepFrom, type Show } from "./story";
+import type { Spot, Step, Telling } from "./trail";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { IMAGE_TYPES, type Images } from "./useImages";
@@ -111,9 +116,13 @@ const props = defineProps<{
   images: Images;
   /** The thing the address names. */
   at: string;
+  /** Where the person was on this map, when they come back out of another. */
+  came: Step | null;
   others: AppPresence[];
   /** What is presented: nothing can be changed meanwhile. */
   show: Show | null;
+  /** It was gone into from a story on another map, which waits. */
+  nested: boolean;
   w: Words;
   /** What may be added at the end of an arrow, beside a note. */
   adds: Choice[];
@@ -121,6 +130,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [id: string];
   open: [thing: Thing];
+  /** Into another map, once the view is there. */
+  enter: [thing: SubmapEl, spot: Spot, at: Telling];
+  /** Back to the story that waits, to go on after this map or not. */
+  out: [goOn: boolean];
+  own: [group: GroupEl];
+  arrived: [];
   page: [id: string];
   link: [url: string];
   links: [page: string];
@@ -132,7 +147,9 @@ const emit = defineEmits<{
   added: [title: string];
   say: [sentence: string, undo?: () => void];
   /** Where what is presented is; `of` is 0 when nobody can say. */
-  step: [at: { n: number; of: number; name: string; whole: boolean }];
+  step: [
+    at: { n: number; of: number; name: string; whole: boolean; into: boolean },
+  ];
   end: [];
   keep: [steps: string[]];
 }>();
@@ -234,6 +251,8 @@ watch(
     if (!now.length) return;
     if (!begun) {
       begun = true;
+      const spot = props.came?.spot;
+      if (spot) return foldTo(spot.folds, 0);
       const sought = upFrom(inside.value, props.at);
       return foldTo(
         new Set(startFolds(now).filter((id) => !sought.includes(id))),
@@ -371,6 +390,11 @@ function measure() {
 }
 function first() {
   looked = true;
+  const { came } = props;
+  emit("arrived");
+  const from = byId.value.get(came?.at ?? "");
+  if (came && from?.type === "submap" && !shut(from))
+    return comeOut(from, came);
   const at = byId.value.get(props.at);
   if (at) lookAt(at);
   else fitAll();
@@ -438,14 +462,15 @@ let ended = true;
 const sheet = useTemplateRef<InstanceType<typeof OpenThing>[]>("sheet");
 
 function steer() {
+  going.value = false;
   riding = false;
   steered = true;
   filled.value = false;
   framed.value = "";
 }
 const viewFor = (t: Thing) =>
-  t.type === "group"
-    ? fit(restAt(t), size.w, size.h, 1.6)
+  t.type === "group" || t.type === "submap"
+    ? fit(restAt(t), size.w, size.h, t.type === "group" ? 1.6 : 3)
     : viewOn(restAt(t), stageZoom(size), size);
 /** The view of what the story is on. */
 function aim(): View | null {
@@ -457,10 +482,11 @@ function opening(t: Thing, p: number): Opening {
   const { w, h } = t.type === "group" ? box : openSize(size);
   return { id: t.id, p, box, w, h };
 }
-/** Opens this one, closes the one before, and goes there, all in one move. */
-function play(id: string, to: View | null) {
+/** Opens this one, closes the one before, and goes there, all in one move;
+ * `then` is not run when the person moves the view meanwhile. */
+function play(id: string, to: View | null, way = travel, then?: () => void) {
   cancelAnimationFrame(playing);
-  const trip = to && travel(view.value, to, size);
+  const trip = to && way(view.value, to, size);
   const start = new Map(acts.value.map((a) => [a.id, a.p]));
   if (id && !start.has(id)) start.set(id, 0);
   openId.value = id;
@@ -479,7 +505,10 @@ function play(id: string, to: View | null) {
         return [opening(el, was + (goal - was) * e)];
       });
   };
-  animate(trip?.ms ?? 480, draw, (frame) => (playing = frame));
+  animate(trip?.ms ?? 480, draw, (frame) => {
+    playing = frame;
+    if (!frame && riding) then?.();
+  });
 }
 onBeforeUnmount(() => {
   cancelAnimationFrame(playing);
@@ -497,8 +526,63 @@ function follow(id: string) {
   else emit("page", id);
 }
 
-const shut = (t: Thing) =>
-  (t.type === "page" || t.type === "card") && props.facts.titleOf(t) === null;
+const shut = (t: Thing) => props.facts.shut(t);
+
+/** The view in which the picture on a card is the map it shows. */
+const into = (t: SubmapEl) =>
+  viewInto(
+    restAt(t),
+    asOpened(props.maps.of(t.ref).things).map((s) => s.box),
+    size,
+  );
+/** The place and the zoom one has, whatever the size of the screen then. */
+function whereNow(): Spot {
+  const v = (openId.value && !steered && home?.view) || view.value;
+  return {
+    ...toMap(v, size.w / 2, size.h / 2),
+    zoom: v.zoom,
+    folds: folds.value,
+  };
+}
+/** On the way into another map, the tools are out of the way. */
+const going = ref(false);
+function enter(t: SubmapEl) {
+  if (shut(t)) return;
+  if (editing.value) finish();
+  settle();
+  rest();
+  choose([t.id]);
+  const from = whereNow();
+  going.value = true;
+  play("", into(t), dive, () =>
+    emit("enter", t, from, {
+      step: step.value,
+      path: path.value,
+      told: told.value,
+      folds: ownFolds,
+    }),
+  );
+}
+function comeOut(t: SubmapEl, { spot, show }: Step) {
+  view.value = into(t);
+  if (show) {
+    waiting = false;
+    ended = false;
+    step.value = show.at.step;
+    path.value = show.at.path;
+    told.value = new Set(show.at.told);
+    ownFolds = show.at.folds;
+    choose([t.id]);
+    play("", viewFor(t), dive, () => show.goOn && forward());
+    framed.value = t.id;
+    return;
+  }
+  const to = spot
+    ? viewOn({ x: spot.x, y: spot.y, w: 0, h: 0 }, spot.zoom, size)
+    : wholeView();
+  play("", to, dive);
+  focusOn(t.id);
+}
 /** Opens a thing in the middle; a group is shown whole. `back` is a step
  * back on the way: it is not told twice. */
 function expand(t: Thing, { back = false } = {}) {
@@ -532,7 +616,7 @@ function expand(t: Thing, { back = false } = {}) {
   }
   unfold(t.id);
   choose([t.id]);
-  if (t.type === "group") {
+  if (t.type === "group" || t.type === "submap") {
     play("", viewFor(t));
     framed.value = t.id;
     return focusOn(t.id);
@@ -558,7 +642,8 @@ function toggle(t: GroupEl) {
   choose([t.id]);
   focusOn(t.id);
 }
-const act = (t: Thing) => (t.type === "group" ? toggle(t) : expand(t));
+const act = (t: Thing) =>
+  t.type === "group" ? toggle(t) : t.type === "submap" ? enter(t) : expand(t);
 const opened = () => sheet.value?.find((s) => s.id() === openId.value);
 /** Where the view was. With other groups folded since, that place is
  * elsewhere: the thing one comes from is in the middle. */
@@ -630,7 +715,7 @@ function onward(): boolean {
 /** The way one came. */
 function backward() {
   const been = path.value.filter((id) => byId.value.has(id));
-  if (been.length < 2) return;
+  if (been.length < 2) return void (props.nested && emit("out", false));
   path.value = been.slice(0, -1);
   expand(byId.value.get(been.at(-2)!)!, { back: true });
 }
@@ -662,9 +747,11 @@ function clear() {
   choose([]);
   forgetWay();
 }
+/** Not so when one comes back to a story: comeOut goes on with it. */
+let waiting = true;
 async function present() {
   await nextTick();
-  if (!props.show) return;
+  if (!props.show || !waiting) return;
   clear();
   step.value = -1;
   ownFolds = folds.value;
@@ -677,6 +764,7 @@ async function present() {
   if (id) expand(byId.value.get(id)!);
 }
 async function finished(was: Show) {
+  waiting = true;
   await nextTick();
   if (was.steps) forgetWay();
   choose([]);
@@ -691,11 +779,15 @@ watch(
 onMounted(() => props.show && present());
 function forward() {
   const steps = props.show!.steps;
-  if (!steps) return void (onward() || (shownNow() && showWhole()));
+  if (!steps) return void (onward() || theEnd());
   const next = stepFrom(steps, step.value, 1, can);
-  if (next < 0) return void (shownNow() && showWhole());
+  if (next < 0) return theEnd();
   step.value = next;
   expand(byId.value.get(steps[next]!)!);
+}
+function theEnd() {
+  if (props.nested) emit("out", true);
+  else if (shownNow()) showWhole();
 }
 /** First to where the story is, when the person looked elsewhere. */
 function back() {
@@ -705,10 +797,16 @@ function back() {
   const steps = props.show!.steps;
   if (!steps) return backward();
   const last = stepFrom(steps, step.value, -1, can);
-  if (last < 0) return;
+  if (last < 0) return void (props.nested && emit("out", false));
   step.value = last;
   expand(byId.value.get(steps[last]!)!, { back: true });
 }
+/** The map that the story is on, if one may go into it. */
+const door = computed(() => {
+  const t = byId.value.get(framed.value);
+  return props.show && t?.type === "submap" && !shut(t) ? t : undefined;
+});
+const goIn = () => door.value && enter(door.value);
 /** The whole map, and the story goes on from where it is. */
 function showWhole() {
   choose([]);
@@ -731,6 +829,7 @@ watch(
       of: steps?.filter(can).length ?? 0,
       name: t ? props.facts.nameOf(t) : "",
       whole: !shownNow(),
+      into: !!door.value,
     };
   },
   (at) => props.show && emit("step", at),
@@ -738,9 +837,12 @@ watch(
 function presentKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (k === "enter" && (e.target as Element).closest("button, a")) return;
   if (k === "escape") emit("end");
   else if (k === "arrowright") forward();
   else if (k === "arrowleft") back();
+  else if (k === "enter" && door.value) goIn();
+  else if (k === "backspace" && props.nested) emit("out", false);
   else if (k === "pagedown") readOr(true, forward);
   else if (k === "pageup") readOr(false, back);
   // The black-screen button of a presenter's remote sends one of the last two.
@@ -801,6 +903,10 @@ const visible = computed(() => {
   });
 });
 
+const heldBy = (t: SubmapEl) =>
+  shut(t)
+    ? null
+    : { things: props.maps.of(t.ref).things, said: props.maps.holds(t.ref) };
 const urlOf = props.images.urlOf;
 const firstUrl = (t: Thing) =>
   t.type === "note" && t.image ? urlOf(t.image) : undefined;
@@ -1241,8 +1347,11 @@ function stretched(id: string, dx: number, dy: number) {
             [160, b.h],
             [600, b.h],
           ];
+  const dw = Math.round(clamp(b.w + dx, min![0]!, max![0]!) - b.w);
+  if (t.type === "submap")
+    return { dw, dh: boxOf({ ...t, w: t.w + dw }).h - b.h };
   return {
-    dw: Math.round(clamp(b.w + dx, min![0]!, max![0]!) - b.w),
+    dw,
     dh: Math.round(clamp(b.h + dy, min![1]!, max![1]!) - b.h),
   };
 }
@@ -1374,6 +1483,7 @@ const dots = computed(() => {
   const t = byId.value.get(pointed.value) ?? one.value;
   if (
     !t ||
+    going.value ||
     !canEdit.value ||
     acts.value.some((a) => a.id === t.id) ||
     tool.value !== "select" ||
@@ -1428,7 +1538,7 @@ const menuAt = computed(() => {
   if (!addAt.value) return {};
   const { tx, ty, zoom } = view.value;
   const [x, y] = [addAt.value.x * zoom + tx, addAt.value.y * zoom + ty];
-  const [right, low] = [Math.max(8, size.w - 300), Math.max(8, size.h - 260)];
+  const [right, low] = [Math.max(8, size.w - 300), Math.max(8, size.h - 320)];
   // Moved up for want of room, it goes beside what the arrow leaves.
   const b = nowAt(byId.value.get(adding.value!.from)!);
   const beside = (b.x + b.w) * zoom + tx + 12;
@@ -2313,7 +2423,7 @@ function pressed(id: string) {
 // ---- Beside the selection
 
 const barAt = computed(() => {
-  if (props.show) return null;
+  if (props.show || going.value) return null;
   const { tx, ty, zoom } = view.value;
   let box: Box | null = null;
   const writing = edited.value?.type === "note" ? edited.value : null;
@@ -2347,7 +2457,7 @@ const barAt = computed(() => {
     );
   if (!box) return null;
   const top = box.y * zoom + ty;
-  const wide = { note: 610, group: 660, page: 320, card: 320 }[
+  const wide = { note: 610, group: 660, page: 320, card: 320, submap: 320 }[
     one.value?.type ?? "page"
   ];
   return {
@@ -2363,10 +2473,7 @@ const barAt = computed(() => {
 const locked = computed(() => !!one.value && shut(one.value));
 const actions = computed(() => {
   const t = one.value;
-  const stays =
-    t?.type === "page" || t?.type === "card"
-      ? props.w.stays[t.type]
-      : undefined;
+  const stays = t && isShown(t) ? props.w.stays[t.type] : undefined;
   return [
     ...(t?.type === "group"
       ? [
@@ -2375,6 +2482,7 @@ const actions = computed(() => {
             label: t.folded ? props.w.startUnfolded : props.w.startFolded,
             hint: props.w.startFoldedHint,
           },
+          { id: "own", label: props.w.own, hint: props.w.ownHint },
         ]
       : []),
     {
@@ -2388,6 +2496,7 @@ function more(what: string) {
   const t = one.value;
   if (what === "off") return emit("takeOff", [...selected.value]);
   if (t?.type !== "group") return;
+  if (what === "own") return emit("own", t);
   void patch(t.id, { folded: !t.folded });
   if (!t.folded && !folds.value.has(t.id)) fold(t);
 }
@@ -2408,8 +2517,10 @@ const way = computed(() => path.value.filter((id) => byId.value.has(id)));
 
 defineExpose({
   centre,
+  whereNow,
   forward,
   back,
+  goIn,
   overview,
   forgetWay,
   /** Shows what was just added, selected. */
@@ -2549,6 +2660,7 @@ defineExpose({
             ? facts.columnOf(facts.cardOf(t.ref)!)
             : ''
         "
+        :held="t.type === 'submap' ? heldBy(t) : undefined"
         :name="facts.nameOf(t)"
         :selected="selected.has(t.id)"
         :target="!!from && over === t.id && from !== t.id"
@@ -2941,7 +3053,7 @@ defineExpose({
 
     <div
       v-if="canEdit"
-      v-show="!filled"
+      v-show="!filled && !going"
       class="tools floating"
       role="toolbar"
       :aria-label="w.toolsName"
@@ -3007,7 +3119,7 @@ defineExpose({
         <Icon name="close" />
       </button>
     </div>
-    <div v-if="!props.show" v-show="!filled" class="zoom floating">
+    <div v-if="!props.show" v-show="!filled && !going" class="zoom floating">
       <button
         type="button"
         class="square"

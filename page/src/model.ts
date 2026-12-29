@@ -235,6 +235,12 @@ export interface RefEl extends Placed {
   /** The id in Office. No title: Office gives it when the map is looked at. */
   ref: string;
 }
+/** Another map of the team, shown on this one. */
+export interface SubmapEl extends Placed {
+  type: "submap";
+  /** The id of that map. */
+  ref: string;
+}
 export const IMAGE_SIDES = ["left", "right", "top", "bottom"] as const;
 export type ImageSide = (typeof IMAGE_SIDES)[number];
 export const IMAGE_SIZES = ["third", "half", "most"] as const;
@@ -304,7 +310,9 @@ export interface StoryEl {
   name: string;
   steps: string[];
 }
-export type Thing = RefEl | NoteEl | GroupEl;
+export type Thing = RefEl | SubmapEl | NoteEl | GroupEl;
+/** Kept elsewhere, and only shown here: taken off, it is not deleted. */
+export const isShown = (t: Thing): t is RefEl | SubmapEl => "ref" in t;
 /** A theme that the team made, for all its maps. */
 export interface ThemeEl extends Theme {
   type: "theme";
@@ -338,6 +346,7 @@ export const LIMIT = {
 } as const;
 
 export const PAGE_W = 240;
+export const SUBMAP_W = 300;
 const REF_H = { page: 148, card: 132 };
 export const NOTE = { w: 232, h: 148 };
 export const GROUP = { w: 480, h: 320 };
@@ -390,7 +399,17 @@ export const boxOf = (t: Thing): Box => ({
   x: t.x,
   y: t.y,
   w: t.w,
-  h: "h" in t ? t.h : REF_H[t.type],
+  h: "h" in t ? t.h : t.type === "submap" ? submapH(t.w) : REF_H[t.type],
+});
+/** Under the picture of a map: its name, and what it holds. */
+const SUBMAP_FOOT = 64;
+const submapH = (w: number) => Math.round(w * 0.6) + SUBMAP_FOOT;
+/** Where the picture is, on the card of a map. */
+export const pictureOf = (b: Box): Box => ({
+  x: b.x + 12,
+  y: b.y + 12,
+  w: b.w - 24,
+  h: b.h - 12 - SUBMAP_FOOT,
 });
 export const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 export const holds = (b: Box, { x, y }: { x: number; y: number }) =>

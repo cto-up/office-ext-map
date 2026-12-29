@@ -3,6 +3,8 @@ import { upFrom } from "./model";
 
 /** What the page presents. */
 export interface Show {
+  /** The map it is on. */
+  map: string;
   name: string;
   /** Of a kept story; none, to follow the arrows. */
   steps?: string[];

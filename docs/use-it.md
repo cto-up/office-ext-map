@@ -15,6 +15,7 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 1. Select **Add**, then:
    - **New page**: write its title, and choose the notebook, your team's or one the whole organization reads, and the page it goes under. No page for it yet? **Add a parent page**. The next one starts at the same place.
    - **Existing page or card**: type a part of the title, or paste a link. Tick what you want, then **Add**.
+   - **Map**: another map of your team, or a new one. See [Put a map on another](#put-a-map-on-another).
 2. Check: they are on the map, selected.
 
 > Note: only pages that everyone in your team can read are found.
@@ -46,6 +47,25 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it in the middle (a group folds or unfolds), Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
 
 **Outline** has the same map as a list, by group. A phone starts with it.
+
+## Put a map on another
+
+1. Select **Add**, then **Map**. Choose one of your team's maps, or type a name to make a new one.
+   Check: a card has its name, a small picture of it, and what it holds.
+2. Double-click the card.
+   Check: the view goes into it, and that map fills the screen.
+3. To come back, select the name of the first map, at the top left, or the browser's Back.
+   Check: you are where you were, at the same zoom.
+
+| To                        | Do this                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Split a map that got full | Select a group, **More**, then **Make it a map**. What is in it moves to a new map, with its links; the card takes its place |
+| Know where a map is shown | Open the menu on its name: **Shown on**                                                                                      |
+| Make the picture larger   | Drag the corner of the card                                                                                                  |
+| Take the card off         | **More**, then **Take off the map**. The map itself stays                                                                    |
+
+> Note: the picture and the name are always those of the map now. When a map is deleted, its cards say so.
+> **Undo** puts a group back, as long as you have not opened another map.
 
 ## Write a note
 
@@ -256,12 +276,15 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 3. To end, press Escape, or select **End**.
    Check: the map is as it was before.
 
-| To                             | Do this                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Show the whole map for a while | O, or the remote's black-screen button (B or a full stop). The same again goes back, the right arrow goes on |
-| Answer a question              | Double-click anything. The left arrow key comes back to the step                                             |
+| To                             | Do this                                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Show the whole map for a while | O, or the remote's black-screen button (B or a full stop). The same again goes back, the right arrow goes on   |
+| Go into a map that is a step   | Enter, or **Go in**. It is presented, then the first story goes on. The right arrow passes by without going in |
+| Come out of it before its end  | Backspace, or **Back to** and the name of the first map                                                        |
+| Answer a question              | Double-click anything. The left arrow key comes back to the step                                               |
 
 > Note: nothing can be moved or changed while presenting. After the last step, the whole map is shown.
+> A map one goes into is told by its story when it has only one, else along its arrows, with its own theme.
 
 ### Choose its theme
 
@@ -321,7 +344,7 @@ To rename or delete one: **Present**, then **Rename or delete a story**. To chan
 | Group                                   | A group. Its picture is left out                                                    |
 | Arrow and its words                     | An arrow. Its sides, ends and colour are left out                                   |
 
-> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon, its image and its layout are left out; with no words, it has the description of its image. Stories are left out.
+> Note: in an exported file, a page or a card is a text with its title and its address, and a map a text with its name. A note keeps its Markdown; its icon, its image and its layout are left out; with no words, it has the description of its image. Stories are left out.
 
 ## Limits
 

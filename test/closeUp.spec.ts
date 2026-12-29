@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp } from "../page/src/closeUp";
+import { asOpened, closeUp } from "../page/src/closeUp";
 import {
   boxOf,
   foldedBox,
@@ -111,4 +111,19 @@ describe("the space around folded groups", () => {
     }
     expect(closed).toBeGreaterThan(200);
   });
+});
+
+it("shows a map as it opens: its folded groups small, what is in them left out", () => {
+  const g = { ...el("g", "group", 0, 0, 1000, 800), folded: true } as Thing;
+  const all = [
+    g,
+    el("in", "note", 100, 100, 200, 100),
+    el("out", "note", 1400, 350, 200, 100),
+  ];
+  const seen = asOpened(all);
+  expect(seen.map((s) => s.t.id)).toEqual(["g", "out"]);
+  const { boxes: by } = look(all, ["g"]);
+  for (const { t, box } of seen) expect(box).toEqual(by.get(t.id));
+  const open = [{ ...g, folded: false } as Thing, ...all.slice(1)];
+  expect(asOpened(open).map((s) => s.box)).toEqual(open.map(boxOf));
 });

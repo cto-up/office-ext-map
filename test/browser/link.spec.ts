@@ -100,7 +100,7 @@ test("on an empty place it asks what to add: a note, a new page, existing ones, 
   };
   await drop();
   const menu = f.getByRole("menu", { name: "Add and link" });
-  await expect(menu.getByRole("menuitem")).toHaveCount(3);
+  await expect(menu.getByRole("menuitem")).toHaveCount(4);
   await expect(f.locator(".draft")).toHaveCount(1);
   const [from, shown] = [
     (await thing(f, BILL).boundingBox())!,

@@ -252,7 +252,7 @@ button:disabled {
   border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--card));
 }
-.top .drop:first-child {
+.top > .drop:has(> .name) {
   flex: 0 1 auto;
 }
 .name {
@@ -269,12 +269,12 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.top nav {
+.top .views {
   display: flex;
   gap: 2px;
   margin-right: auto;
 }
-.top nav button {
+.top .views button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -283,8 +283,36 @@ button:disabled {
   border-radius: var(--r);
   font-weight: 600;
 }
-.top nav [aria-current] {
+.top .views [aria-current] {
   background: hsl(var(--muted));
+}
+.trail {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-inline-end: -8px;
+  color: hsl(var(--muted-foreground));
+}
+.trail .last {
+  overflow: hidden;
+  min-width: 40px;
+  max-width: 240px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: var(--r);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.narrow .trail .last {
+  display: grid;
+  place-items: center;
+}
+.trail > .icon-svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 .face {
   display: grid;
@@ -343,7 +371,7 @@ button:disabled {
 .thing.target {
   outline: 3px dashed var(--mark);
 }
-.thing:is(.page, .card) {
+.thing:is(.page, .card, .submap) {
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   background: hsl(var(--card));
@@ -415,6 +443,57 @@ button:disabled {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A map on another: the numbers are those of pictureOf, in model.ts. */
+.thing.submap:not(.locked) {
+  display: flex;
+  flex-direction: column;
+  padding: 11px;
+}
+.sight {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: hsl(var(--background));
+  box-shadow: 0 0 0 5px hsl(var(--background));
+}
+.submap > .title {
+  display: block;
+  margin: 0;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.submap > .from {
+  height: 22px;
+}
+.map-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.map-picture .plain {
+  --c: hsl(var(--card));
+}
+.map-picture .full {
+  fill: var(--c);
+  stroke: rgb(0 0 0 / 0.18);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.dark .map-picture .plain.full {
+  stroke: hsl(var(--input));
+}
+.map-picture .area {
+  fill: color-mix(in srgb, var(--c) 30%, hsl(var(--background)));
+}
+.dark .map-picture .area {
+  fill: color-mix(in srgb, var(--c) 17%, hsl(var(--background)));
+}
+.map-picture .area.plain {
+  fill: hsl(var(--foreground) / 0.055);
 }
 .thing.locked {
   border: 1.5px dashed hsl(var(--input));
@@ -554,7 +633,7 @@ button:disabled {
 /* A note may be the ground of other things: it hides no link, page or card. */
 .arrows,
 .label,
-.thing:is(.page, .card) {
+.thing:is(.page, .card, .submap) {
   z-index: 1;
 }
 .arrows {
@@ -812,6 +891,12 @@ office-cursors {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.presenting .out {
+  overflow: hidden;
+  max-width: 280px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .presenting .count {
   flex: none;
   padding-right: 8px;
@@ -886,6 +971,9 @@ office-cursors {
 }
 .part {
   display: contents;
+}
+.menu:not(.grid) .part > p {
+  padding: 10px 12px 4px;
 }
 .menu.grid .part {
   display: grid;
@@ -1365,17 +1453,17 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
     flex-wrap: wrap;
     padding: 6px 8px;
   }
-  .top .drop:first-child {
+  .top > .drop:has(> .name) {
     flex: 1;
   }
   .name h1 {
     font-size: 1.125rem;
   }
-  .top nav {
+  .top .views {
     order: 5;
     width: 100%;
   }
-  .top nav button {
+  .top .views button {
     min-height: 44px;
   }
   .foot {
