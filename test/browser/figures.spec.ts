@@ -126,6 +126,31 @@ for (const [width, height] of [
       }
     });
 
+test("the words of a diagram stay in their boxes, in each theme", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 860 });
+  const text =
+    "# T\n\n- To do -> In progress -> In review -> Done\n- In review -> Next meeting: the rest";
+  for (const theme of ["paper", "night", "poster"]) {
+    const f = await opened(page, text, "flow", {
+      elements: all(text, "flow", theme).elements,
+    });
+    await expect(f.locator(".f-drawing")).toBeVisible();
+    const out = await f.locator(".f-drawing .f-box").evaluateAll((boxes) =>
+      boxes
+        .filter((b) => {
+          const words = document.createRange();
+          words.selectNodeContents(b);
+          const [w, box] = [words, b].map((x) => x.getBoundingClientRect());
+          return w!.top < box!.top || w!.bottom > box!.bottom;
+        })
+        .map((b) => b.textContent),
+    );
+    expect(out, theme).toEqual([]);
+  }
+});
+
 test("a chart is a table for who cannot see it, and says its values under the pointer", async ({
   page,
 }) => {

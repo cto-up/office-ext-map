@@ -146,13 +146,18 @@ const best = computed(() => {
         v-for="(b, i) in flow.boxes"
         :key="i"
         class="f-box"
+        :class="{ line: sizes!.boxes[i]!.wide < 3 }"
         :style="best.boxes[i]"
         >{{ b }}</span
       >
       <template v-for="(l, i) in best.labels" :key="i">
-        <span v-if="l" class="f-label" :style="l">{{
-          flow.arrows[i]!.label
-        }}</span>
+        <span
+          v-if="l"
+          class="f-label"
+          :class="{ line: sizes!.labels[i]!.wide < 2 }"
+          :style="l"
+          >{{ flow.arrows[i]!.label }}</span
+        >
       </template>
     </div>
   </div>
