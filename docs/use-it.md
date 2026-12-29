@@ -237,6 +237,7 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 | Show a group whole               | Select it, then **Show it whole**                                                                                                  |
 | Read an open page to its end     | Scroll, or Page down                                                                                                               |
 | Follow a link in it              | Select it: a page of the map opens there, another in Office                                                                        |
+| Go to the page itself            | **Open in Office**. Back returns to the map                                                                                        |
 | Change the page                  | **Write**, or E: it opens beside the map. Close it to see the new text                                                             |
 | Forget the way of the story      | Escape, with nothing open                                                                                                          |
 

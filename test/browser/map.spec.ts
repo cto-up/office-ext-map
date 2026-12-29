@@ -71,11 +71,10 @@ test("a first map: a new page, two existing things, an arrow, and a page opened;
   await expect
     .poll(() =>
       page.evaluate(
-        () =>
-          window.office.calls.find((c) => c.method === "openPage")?.params.id,
+        () => window.office.calls.find((c) => c.method === "openPage")?.params,
       ),
     )
-    .toBe(uuid(6));
+    .toEqual({ id: uuid(6), whole: true });
   await page.keyboard.press("Escape");
 
   // The next new page starts where this one went.
