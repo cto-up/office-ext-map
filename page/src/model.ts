@@ -600,63 +600,84 @@ export function unionOf(boxes: Box[]): Box {
   };
 }
 
-// ---- Arrows: from the side of one thing to that of the other (Diagram's way)
+// ---- Arrows: from the side of one thing to that of the other
 
 type Point = [number, number];
 /** A step this small is drawn straight. */
 const ALMOST = 12;
-/** The corners of an arrow between two boxes, and where its words go. */
-export function wayOf(from: Box, to: Box): { points: Point[]; label: Point } {
+/** Its head stops this short of the thing. */
+const SHORT = 4;
+/** What a folded group shows of itself below its box. */
+export const PILE = 10;
+type End = Box & { pile?: number };
+/** The four points of the curve between two boxes, and where its words go. */
+export function wayOf(from: End, to: End): { points: Point[]; label: Point } {
   const [a, b] = [middle(from), middle(to)];
   const gapX = Math.max(to.x - (from.x + from.w), from.x - (to.x + to.w));
   const gapY = Math.max(to.y - (from.y + from.h), from.y - (to.y + to.h));
+  const short = (start: number, end: number) =>
+    end - Math.sign(end - start) * Math.min(SHORT, Math.abs(end - start) / 2);
   if (gapX >= gapY) {
     const right = b.x >= a.x;
     const x1 = right ? from.x + from.w : from.x;
-    const x2 = right ? to.x : to.x + to.w;
+    const x2 = short(x1, right ? to.x : to.x + to.w);
     const mid = Math.round((x1 + x2) / 2);
-    if (Math.abs(a.y - b.y) < ALMOST)
-      return {
-        points: [
-          [x1, b.y],
-          [x2, b.y],
-        ],
-        label: [mid, b.y - 14],
-      };
+    const straight = Math.abs(a.y - b.y) < ALMOST;
+    const y2 = straight ? a.y : b.y;
     return {
       points: [
         [x1, a.y],
         [mid, a.y],
-        [mid, b.y],
-        [x2, b.y],
+        [mid, y2],
+        [x2, y2],
       ],
-      label: [mid, Math.round((a.y + b.y) / 2)],
+      label: [mid, straight ? a.y - 14 : Math.round((a.y + b.y) / 2)],
     };
   }
   const down = b.y >= a.y;
-  const y1 = down ? from.y + from.h : from.y;
-  const y2 = down ? to.y : to.y + to.h;
+  const y1 = down ? from.y + from.h + (from.pile ?? 0) : from.y;
+  const y2 = short(y1, down ? to.y : to.y + to.h + (to.pile ?? 0));
   const mid = Math.round((y1 + y2) / 2);
-  if (Math.abs(a.x - b.x) < ALMOST)
-    return {
-      points: [
-        [b.x, y1],
-        [b.x, y2],
-      ],
-      label: [b.x, mid],
-    };
+  const x2 = Math.abs(a.x - b.x) < ALMOST ? a.x : b.x;
   return {
     points: [
       [a.x, y1],
       [a.x, mid],
-      [b.x, mid],
-      [b.x, y2],
+      [x2, mid],
+      [x2, y2],
     ],
-    label: [Math.round((a.x + b.x) / 2), mid],
+    label: [Math.round((a.x + x2) / 2), mid],
   };
 }
-export const pathOf = (points: Point[]) =>
-  points.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
+/** The place this far along a curve; none on one shorter than three times it. */
+export function insideOf(points: Point[], far: number) {
+  const [a, b, c, d] = points as [Point, Point, Point, Point];
+  const at = (t: number, i: 0 | 1) =>
+    (1 - t) ** 3 * a[i] +
+    3 * (1 - t) ** 2 * t * b[i] +
+    3 * (1 - t) * t ** 2 * c[i] +
+    t ** 3 * d[i];
+  let [x, y, long] = [a[0], a[1], 0];
+  let place: { x: number; y: number } | null = null;
+  for (let i = 1; i <= 48; i++) {
+    const next = { x: at(i / 48, 0), y: at(i / 48, 1) };
+    long += Math.hypot(next.x - x, next.y - y);
+    ({ x, y } = next);
+    if (!place && long >= far) place = next;
+  }
+  return long < 3 * far ? null : place;
+}
+/** The two strokes of an arrow's head, at the end of its curve. Not an SVG
+ * marker: Safari gives a marker no colour from its line. */
+export function headOf(points: Point[]): string {
+  const [[px, py], [x, y]] = [points.at(-2)!, points.at(-1)!];
+  const [dx, dy] = [Math.sign(x - px) * 5, Math.sign(y - py) * 5];
+  const wing = (side: number) =>
+    `${x - dx + side * dy * 0.8} ${y - dy + side * dx * 0.8}`;
+  return `M${wing(1)}L${x} ${y}L${wing(-1)}`;
+}
+export const pathOf = ([start, ...rest]: Point[]) =>
+  `M${start!.join(" ")}C${rest.map((p) => p.join(" ")).join(" ")}`;
 
 // ---- The view
 

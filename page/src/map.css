@@ -565,14 +565,22 @@ button:disabled {
 }
 .arrow {
   cursor: pointer;
+  color: color-mix(
+    in srgb,
+    hsl(var(--muted-foreground)) 75%,
+    hsl(var(--background))
+  );
 }
-.line {
+.line,
+.arrowhead {
   fill: none;
-  stroke: hsl(var(--muted-foreground));
-  stroke-width: 1.5;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-#tip path {
-  fill: context-stroke;
+.arrow circle {
+  fill: currentColor;
 }
 .wide {
   fill: none;
@@ -583,14 +591,18 @@ button:disabled {
 .arrow:is(.selected, :focus-visible) {
   outline: none;
 }
+.arrow:is(.selected, :focus-visible, .told, :hover) {
+  color: var(--mark);
+}
 .arrow:is(.selected, :focus-visible) .line {
-  stroke: var(--mark);
   stroke-width: 3;
 }
 .draft {
-  stroke: var(--mark);
-  stroke-dasharray: 6 5;
+  color: var(--mark);
   pointer-events: none;
+}
+.draft .line {
+  stroke-dasharray: 6 5;
 }
 .frame {
   fill: hsl(var(--ring) / 0.12);
@@ -613,9 +625,6 @@ button:disabled {
 }
 .arrow.held {
   opacity: 0.25;
-}
-.arrow:hover .line {
-  stroke: var(--mark);
 }
 .canvas.pulling,
 .canvas.pulling * {
@@ -695,7 +704,8 @@ button:disabled {
   top: 100%;
   left: 20px;
   right: 20px;
-  height: 10px;
+  /* Not down to the pointer, whose press is for the arrow. */
+  height: 9px;
 }
 .add-here {
   position: absolute;
@@ -2628,7 +2638,7 @@ div.picture {
   transition: opacity 0.4s;
 }
 .thing.dim,
-.arrow.dim .line {
+.arrow.dim > :is(.line, circle) {
   opacity: 0.4;
 }
 .thing.told:not(.group) {
@@ -2637,7 +2647,6 @@ div.picture {
     var(--lift);
 }
 .arrow.told .line {
-  stroke: var(--mark);
   stroke-width: 2.5;
 }
 .writing.large office-text {

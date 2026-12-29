@@ -50,7 +50,10 @@ import {
   NOTE,
   NOTE_EDGE,
   noteFor,
+  headOf,
+  insideOf,
   pathOf,
+  PILE,
   picturesOf,
   sideOf,
   SIDES,
@@ -1397,26 +1400,15 @@ const ends = computed(() => {
   const way = pickedArrow.value;
   if (!way || !canEdit.value || pulling.value) return [];
   const { tx, ty, zoom } = view.value;
-  const on = way.points.map(([x, y]) => ({
-    x: x * zoom + tx,
-    y: y * zoom + ty,
-  }));
-  const inside = (a: Point, b: Point) => {
-    const far = Math.hypot(b.x - a.x, b.y - a.y);
-    return far < END
-      ? b
-      : {
-          x: a.x + ((b.x - a.x) * END) / far,
-          y: a.y + ((b.y - a.y) * END) / far,
-        };
-  };
-  const long = on
-    .slice(1)
-    .reduce((sum, p, i) => sum + Math.hypot(p.x - on[i]!.x, p.y - on[i]!.y), 0);
-  if (long < 3 * END) return [];
+  const on = way.points.map(([x, y]): [number, number] => [
+    x * zoom + tx,
+    y * zoom + ty,
+  ]);
+  const places = [on, [...on].reverse()].map((from) => insideOf(from, END));
+  if (!places[0] || !places[1]) return [];
   return [
-    { end: "from", ...inside(on[0]!, on[1]!) },
-    { end: "to", ...inside(on.at(-1)!, on.at(-2)!) },
+    { end: "from", ...places[0] },
+    { end: "to", ...places[1] },
   ];
 });
 
@@ -1927,6 +1919,10 @@ const joins = computed(() => {
           : "",
   }));
 });
+const withPile = (t: Thing) => ({
+  ...nowAt(t),
+  pile: PILE * (tuck.value.get(t.id) ?? 0),
+});
 const arrows = computed(() =>
   joins.value.flatMap(({ a, from, to, many, words }) => {
     const [into, out] = tuck.value.size
@@ -1935,7 +1931,7 @@ const arrows = computed(() =>
     // Hundreds that change at each step would make the move stutter.
     if (things.value.length > 100 && left([...into, ...out]) < 1) return [];
     const opacity = left(out.filter((g) => into.includes(g)));
-    const way = wayOf(nowAt(from), nowAt(to));
+    const way = wayOf(withPile(from), withPile(to));
     return [
       {
         a,
@@ -1943,7 +1939,7 @@ const arrows = computed(() =>
         words,
         opacity,
         points: way.points,
-        d: pathOf(way.points),
+        d: pathOf(way.points) + headOf(way.points),
         x: way.label[0],
         y: way.label[1],
       },
@@ -1987,15 +1983,13 @@ const visibleArrows = computed(() => {
 const draft = computed(() => {
   const f = byId.value.get(adding.value?.from ?? from.value);
   const at = addAt.value ?? loose.value;
-  if (!f || !at) return "";
+  if (!f || !at) return null;
   const to = byId.value.get(over.value);
-  const end = to && to.id !== f.id ? nowAt(to) : { ...at, w: 1, h: 1 };
-  const ends = [nowAt(f), end] as const;
-  return pathOf(
-    turned.value?.end === "from"
-      ? wayOf(ends[1], ends[0]).points
-      : wayOf(ends[0], ends[1]).points,
-  );
+  const end = to && to.id !== f.id ? withPile(to) : { ...at, w: 1, h: 1 };
+  const ends = [withPile(f), end] as const;
+  return turned.value?.end === "from"
+    ? wayOf(ends[1], ends[0]).points
+    : wayOf(ends[0], ends[1]).points;
 });
 const pickedArrow = computed(() =>
   arrows.value.find(({ a }) => a.id === arrowPicked.value),
@@ -2485,22 +2479,8 @@ defineExpose({
         :locale="app.context.locale"
       />
       <svg class="arrows" aria-hidden="false">
-        <defs>
-          <marker
-            id="tip"
-            viewBox="0 0 8 8"
-            refX="7"
-            refY="4"
-            markerWidth="8"
-            markerHeight="8"
-            markerUnits="userSpaceOnUse"
-            orient="auto"
-          >
-            <path d="M0 0L8 4L0 8z" />
-          </marker>
-        </defs>
         <g
-          v-for="{ a, d, many, opacity } in visibleArrows"
+          v-for="{ a, d, points, many, opacity } in visibleArrows"
           :key="a.id"
           class="arrow"
           :class="{
@@ -2516,14 +2496,13 @@ defineExpose({
           :aria-label="said.get(a.id)"
         >
           <path class="wide" :d="d" />
-          <path class="line" :d="d" marker-end="url(#tip)" />
+          <path class="line" :d="d" />
+          <circle :cx="points[0]![0]" :cy="points[0]![1]" r="4" />
         </g>
-        <path
-          v-if="draft"
-          class="line draft"
-          :d="draft"
-          marker-end="url(#tip)"
-        />
+        <g v-if="draft" class="draft">
+          <path class="line" :d="pathOf(draft)" />
+          <path class="arrowhead" :d="headOf(draft)" />
+        </g>
         <rect
           v-if="frame"
           class="frame"

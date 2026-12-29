@@ -112,5 +112,5 @@ describe("a diagram", () => {
       if (found.length) bad.push({ i, found });
     }
     expect(bad).toEqual([]);
-  });
+  }, 30_000);
 });

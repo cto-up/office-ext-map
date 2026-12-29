@@ -37,6 +37,10 @@ import {
   toMap,
   unionOf,
   wayOf,
+  headOf,
+  insideOf,
+  pathOf,
+  PILE,
   withInside,
   zoomAt,
   ZOOM,
@@ -168,25 +172,67 @@ describe("what a map holds", () => {
 
 describe("arrows and the view", () => {
   const at = (x: number, y: number) => ({ x, y, w: 100, h: 50 });
-  it("leaves by the side that faces the other thing", () => {
-    expect(wayOf(at(0, 0), at(300, 0)).points).toEqual([
+  it("leaves by the side that faces the other thing, and stops just short of it", () => {
+    const ends = (a: Parameters<typeof wayOf>[0], b: typeof a) => {
+      const { points } = wayOf(a, b);
+      return [points[0], points.at(-1)];
+    };
+    expect(ends(at(0, 0), at(300, 0))).toEqual([
       [100, 25],
-      [300, 25],
+      [296, 25],
     ]);
-    expect(wayOf(at(300, 0), at(0, 0)).points).toEqual([
+    expect(ends(at(300, 0), at(0, 0))).toEqual([
       [300, 25],
-      [100, 25],
+      [104, 25],
     ]);
-    expect(wayOf(at(0, 0), at(0, 300)).points).toEqual([
+    expect(ends(at(0, 0), at(0, 300))).toEqual([
       [50, 50],
-      [50, 300],
+      [50, 296],
     ]);
-    expect(wayOf(at(0, 0), at(300, 100)).points).toEqual([
+    expect(pathOf(wayOf(at(0, 0), at(300, 100)).points)).toBe(
+      "M100 25C198 25 198 125 296 125",
+    );
+  });
+
+  it("leaves from one point, whether it goes straight or not", () => {
+    const starts = [-280, 2, 280].map(
+      (y) => wayOf(at(0, 0), at(600, y)).points[0],
+    );
+    expect(starts).toEqual([
       [100, 25],
-      [200, 25],
-      [200, 125],
-      [300, 125],
+      [100, 25],
+      [100, 25],
     ]);
+  });
+
+  it("stops below what a folded group shows under its box", () => {
+    const group = { ...at(0, 0), pile: PILE };
+    expect(wayOf(at(0, 300), group).points.at(-1)).toEqual([50, 64]);
+    expect(wayOf(group, at(0, 300)).points[0]).toEqual([50, 60]);
+    expect(wayOf(at(0, -300), group).points.at(-1)).toEqual([50, -4]);
+  });
+
+  it("places its handles on the curve, and none on a short one", () => {
+    const { points } = wayOf(at(0, 0), at(300, 200));
+    const { x, y } = insideOf(points, 28)!;
+    const far = Math.hypot(x - 100, y - 25);
+    expect(far).toBeGreaterThan(24);
+    expect(far).toBeLessThan(34);
+    expect(y).toBeGreaterThan(26);
+    expect(insideOf(wayOf(at(0, 0), at(180, 0)).points, 28)).toBeNull();
+  });
+
+  it("points the way it goes", () => {
+    const head = (x: number, y: number) =>
+      headOf(wayOf(at(0, 0), at(x, y)).points);
+    expect(head(300, 0)).toBe("M291 29L296 25L291 21");
+    expect(head(-300, 0)).toBe("M-191 21L-196 25L-191 29");
+    expect(head(0, 300)).toBe("M54 291L50 296L46 291");
+  });
+
+  it("never turns back between things that touch", () => {
+    expect(wayOf(at(0, 0), at(100, 0)).points.at(-1)).toEqual([100, 25]);
+    expect(wayOf(at(0, 0), at(104, 0)).points.at(-1)).toEqual([102, 25]);
   });
 
   it("keeps the point under the pointer when it zooms, within its limits", () => {
