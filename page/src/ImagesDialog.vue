@@ -3,6 +3,7 @@ import { nextTick, useTemplateRef } from "vue";
 import DialogBox from "./DialogBox.vue";
 import type { Words } from "./i18n";
 import Icon from "./Icon.vue";
+import { isGallery } from "./layouts";
 import { LIMIT, picturesOf, type NoteEl, type Picture } from "./model";
 import NoteImage from "./NoteImage.vue";
 import { IMAGE_TYPES, type UrlOf } from "./useImages";
@@ -66,7 +67,15 @@ function picked() {
     :close="w.close"
     @close="emit('close')"
   >
-    <p class="muted">{{ w.imagesHint }}</p>
+    <p class="muted">
+      {{ w.imagesHint }}
+      <template v-if="isGallery(note.layout ?? '')">{{
+        w.captionsHint
+      }}</template>
+      <template v-else-if="note.layout === 'people'">{{
+        w.facesHint
+      }}</template>
+    </p>
     <ol ref="list" class="images">
       <li v-for="(p, i) in picturesOf(note)" :key="p.image">
         <span class="thumb">
@@ -129,10 +138,10 @@ function picked() {
         {{ sending ? w.addingImage : w.imageCount(picturesOf(note).length) }}
       </p>
       <button ref="add" type="button" class="quiet" @click="field?.click()">
-        {{ w.addMoreImages }}
+        {{ w.addMore }}
       </button>
       <button type="button" class="main" @click="emit('close')">
-        {{ w.close }}
+        {{ w.imagesDone }}
       </button>
       <input
         ref="field"

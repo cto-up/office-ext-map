@@ -254,7 +254,7 @@ test("several images are added at once, and each is described", async ({
   await expect.poll(() => shown(page)).toEqual(["", "The second", ""]);
   await dialog(f).locator("input[type=file]").setInputFiles(files(2));
   await expect(said).toHaveCount(5);
-  await expect(dialog(f).getByText("5 of 12")).toBeVisible();
+  await expect(dialog(f).getByText("5 saved, 12 at most")).toBeVisible();
   expect(
     (
       await new AxeBuilder({ page: page as never })
@@ -342,7 +342,12 @@ test("images dropped together on the map make a gallery", async ({ page }) => {
     },
     files(2).map((x) => x.buffer.toString("base64")),
   );
-  await expect(dialog(f)).toBeVisible();
+  await expect(
+    dialog(f).getByText("Describing them is optional"),
+  ).toBeVisible();
+  await expect(dialog(f).getByText("write a list in the note")).toBeVisible();
+  await dialog(f).getByRole("button", { name: "Done" }).click();
+  await expect(dialog(f)).toHaveCount(0);
   const made = await page.evaluate(() =>
     Object.entries(window.office.elements)
       .filter(([id, e]: any) => e.type === "note" && e.image && id !== "n9")
