@@ -3,6 +3,7 @@ import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { openOffice, type Person } from "./office";
 import { still } from "./still";
 import { cards, docs, elements } from "./sample";
+import { seenOf } from "./seen";
 
 const TEXT =
   "## Today\n- [ ] One price\n- [our site](https://a.test)\n- `code`\n\n## January\n- Three plans\n\n> said";
@@ -426,3 +427,50 @@ test("a team with 10 themes is told so where it would make another", async ({
   await page.keyboard.press("Enter");
   await expect(dialog(ana!)).toBeVisible();
 });
+
+for (const theme of ["paper", "night", "poster", "own"])
+  test(`the boxes of a list are seen in ${theme}, ticked or not`, async ({
+    page,
+  }) => {
+    const { ana } = await openOffice(
+      page,
+      [{ id: "ana", path: "m1" }],
+      all(theme, {
+        own: {
+          ...{ type: "theme", name: "Own", background: "#7f7f7f" },
+          ...{ notes: "slide", font: "archivo-black", size: "huge" },
+        },
+      }),
+    );
+    const f = ana!;
+    await menu(f, "Told");
+    const boxes = f.locator(".sheet .slide input");
+    for (const layout of ["title", "columns", "callout"])
+      for (const color of [
+        ...["yellow", "orange", "pink"],
+        ...["purple", "blue", "green"],
+      ]) {
+        const text =
+          layout === "columns"
+            ? "# A\n- [ ] No\n\n# B\n- [x] Yes"
+            : "# A\n- [ ] No\n- [x] Yes";
+        await page.evaluate(
+          (fields) =>
+            window.office.apply(
+              [{ op: "patch", id: "n9", fields }] as any,
+              "ben",
+            ),
+          { text, layout, color },
+        );
+        await expect(f.locator(`.sheet .as-${layout}`)).toBeVisible();
+        await expect(boxes).toHaveCount(2);
+        await still(f);
+        const [no, yes] = [
+          await seenOf(page, boxes.first()),
+          await seenOf(page, boxes.last()),
+        ];
+        const what = `${layout}, ${color}`;
+        expect(no, what).toBeGreaterThan(0.2);
+        expect(yes, what).toBeGreaterThan(no * 1.2);
+      }
+  });

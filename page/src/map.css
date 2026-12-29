@@ -2246,6 +2246,30 @@ dialog [aria-disabled="true"] {
 .office-text [disabled] {
   pointer-events: none;
 }
+/* In the colour of the words: a browser draws one that cannot be ticked in
+ * greys of its own, which are lost on most slides. */
+:is(.slide, .sheet) .office-text input {
+  position: relative;
+  appearance: none;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.35em 0 0;
+  color: inherit;
+  vertical-align: -0.12em;
+  border: 0.09em solid;
+  border-radius: 0.18em;
+}
+:is(.slide, .sheet) .office-text input:checked::before {
+  position: absolute;
+  top: 0.04em;
+  left: 0.24em;
+  width: 0.2em;
+  height: 0.45em;
+  content: "";
+  border: solid;
+  border-width: 0 0.13em 0.13em 0;
+  transform: rotate(45deg);
+}
 .sheet.page .office-text :is(p, ul, ol, pre, blockquote) {
   line-height: inherit;
 }
