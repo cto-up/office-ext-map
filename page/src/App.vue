@@ -39,8 +39,18 @@ import {
 import OutLine from "./OutLine.vue";
 import PresentBar from "./PresentBar.vue";
 import StoryList from "./StoryList.vue";
+import { shownAs } from "./layouts";
 import ThemeDialog from "./ThemeDialog.vue";
-import { FONTS, themeOf, type BuiltIn, type Theme } from "./themes";
+import ThemeEditor from "./ThemeEditor.vue";
+import {
+  builtIn,
+  copyName,
+  FONTS,
+  partsOfTheme,
+  sameTheme,
+  themeOf,
+  type Theme,
+} from "./themes";
 import type { Show } from "./story";
 import { officeAddress, pathTo, placeOf, type Place } from "./place";
 import { useFacts, type Page } from "./useFacts";
@@ -182,6 +192,7 @@ type Ask =
   | "keep"
   | "stories"
   | "theme"
+  | "making"
   | "story";
 const ask = ref<Ask | null>(null);
 const about = shallowRef<Thing | null>(null);
@@ -256,8 +267,12 @@ function made(id: string, name: string) {
 const show = shallowRef<Show | null>(null);
 /** While one presents, the theme stays, whoever chooses another. */
 const held = shallowRef<Theme | null>(null);
-const theme = computed(() => held.value ?? themeOf(map.value?.theme));
-const themeName = (t: Theme) => w.builtIn[t.id as BuiltIn][0]!;
+/** The same one until it differs: what it is drawn on is measured again. */
+const theme = computed<Theme>((was) => {
+  const now = held.value ?? themeOf(map.value?.theme, maps.themes.value);
+  return was && was.id === now.id && sameTheme(was, now) ? was : now;
+});
+const themeName = (t: Theme) => (builtIn(t.id) ? w.builtIn[t.id][0]! : t.name);
 // Measured before its font is there, a note would be seen to change size.
 watch(
   () => theme.value.font,
@@ -332,30 +347,95 @@ watch(
   () => (!map.value || view.value !== "map") && endShow(),
 );
 
-/** The note that the themes are drawn with: the first that says something. */
-const sample = computed(
-  (): NoteEl =>
-    inReadingOrder(here.value.things).find(
-      (t): t is NoteEl => t.type === "note" && !!t.text.trim(),
-    ) ?? {
-      ...{ id: "", type: "note", map: "", x: 0, y: 0, w: 0, h: 0 },
-      ...{ color: "blue", layout: "title" },
-      text: `# ${map.value?.name}\n\n${w.themeSample}`,
-    },
-);
+/** The notes that the themes are drawn with: the first that says something,
+ * two others that look different, and ours for those the map has not. */
+const samples = computed(() => {
+  const blank = { id: "", type: "note", map: "", x: 0, y: 0, w: 0, h: 0 };
+  const ours = w.themeSamples(map.value?.name ?? "");
+  const made = (["title", "number", "columns"] as const).map(
+    (layout, i): NoteEl => ({
+      ...(blank as NoteEl),
+      ...{ layout, text: ours[i]! },
+      color: (["blue", "yellow", "orange"] as const)[i]!,
+    }),
+  );
+  const seen = new Set<string>();
+  const notes = inReadingOrder(here.value.things).filter(
+    (t): t is NoteEl => t.type === "note" && !!t.text.trim(),
+  );
+  const all = [...notes, ...made].filter((n) => {
+    const { layout } = shownAs(n);
+    return !seen.has(layout) && seen.add(layout);
+  });
+  return all.slice(0, 3).map((note) => ({
+    note,
+    url: note.image && images.urlOf(note.image),
+  }));
+});
 let themeWas = "";
 function openThemes() {
-  themeWas = theme.value.id;
+  themeWas = map.value?.theme ?? "";
   open("theme");
 }
-const pickTheme = (theme: string) =>
-  maps.change([{ op: "patch", id: place.value.map, fields: { theme } }]);
-/** Said once the dialog no longer covers it. */
-function closeThemes() {
+const useTheme = (theme: string): AppOp => ({
+  op: "patch",
+  id: place.value.map,
+  fields: { theme },
+});
+const pickTheme = (theme: string) => maps.change([useTheme(theme)]);
+function leaveThemes() {
   ask.value = null;
   void nextTick(() => presentButton()?.focus());
-  if (theme.value.id !== themeWas)
-    say(w.themeSet(themeName(theme.value)), () => void maps.undo());
+}
+/** Said once the dialog no longer covers it. */
+function closeThemes() {
+  leaveThemes();
+  if (theme.value.id !== themeOf(themeWas, maps.themes.value).id)
+    say(w.themeSet(themeName(theme.value)), () => void pickTheme(themeWas));
+}
+const making = shallowRef<{ from: Theme; fresh: boolean } | null>(null);
+function makeTheme() {
+  const taken = [
+    ...maps.themes.value.map((t) => t.name),
+    ...Object.values(w.builtIn).map(([name]) => name!),
+  ];
+  const name = copyName(themeName(theme.value), taken);
+  making.value = { from: { ...theme.value, name }, fresh: true };
+  open("making");
+}
+function editTheme(from: Theme) {
+  making.value = { from, fresh: false };
+  open("making");
+}
+async function saveTheme(made: Theme, fresh: boolean) {
+  const fields = partsOfTheme(made);
+  const id = fresh ? newId("theme") : made.id;
+  // Beside the one that somebody else changed meanwhile.
+  if (
+    fresh &&
+    !making.value?.fresh &&
+    maps.themes.value.some((t) => t.name === fields.name)
+  )
+    fields.name = copyName(
+      fields.name,
+      maps.themes.value.map((t) => t.name),
+    );
+  const ops: AppOp[] = fresh
+    ? [put({ id, type: "theme", ...fields }), useTheme(id)]
+    : [{ op: "patch", id, fields }];
+  refused.value = maps.refusal(ops);
+  if (refused.value) return;
+  busy.value = true;
+  const done = await maps.change(ops);
+  busy.value = false;
+  if (done) open("theme");
+  else refused.value = w.failed;
+}
+async function removeTheme({ id, name }: Theme) {
+  const n = maps.usedBy(id);
+  leaveThemes();
+  if (await maps.change([{ op: "del", id }]))
+    say(w.themeDeleted(name, n), () => void maps.undo());
 }
 
 const kept = shallowRef<string[]>([]);
@@ -905,12 +985,32 @@ async function save() {
     <ThemeDialog
       v-else-if="ask === 'theme' && map"
       :map="map.name"
-      :note="sample"
-      :url="sample.image && images.urlOf(sample.image)"
+      :note="samples[0]!.note"
+      :url="samples[0]!.url"
+      :own="maps.themes.value"
+      :used-by="maps.usedBy"
       :chosen="theme.id"
       :w="w"
       @close="closeThemes"
       @pick="pickTheme"
+      @make="makeTheme"
+      @edit="editTheme"
+      @remove="removeTheme"
+    />
+    <ThemeEditor
+      v-else-if="ask === 'making' && making && map"
+      :from="making.from"
+      :fresh="making.fresh"
+      :now="maps.themes.value.find((t) => t.id === making!.from.id)"
+      :by="maps.changedBy(making.from.id)"
+      :used-by="maps.usedBy(making.from.id)"
+      :notes="samples"
+      :refused="refused"
+      :busy="busy"
+      :w="w"
+      @close="open('theme')"
+      @save="saveTheme"
+      @unsaved="(on) => app.setUnsaved(on)"
     />
     <StoryList
       v-else-if="ask === 'stories'"

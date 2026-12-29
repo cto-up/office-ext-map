@@ -1154,7 +1154,7 @@ dialog .seg {
   background: hsl(var(--muted));
   box-shadow: none;
 }
-dialog .seg [aria-pressed="true"] {
+dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
   background: hsl(var(--card));
 }
 .found {
@@ -1775,6 +1775,9 @@ dialog .seg [aria-pressed="true"] {
   padding: 0;
   list-style: none;
 }
+:is(.columns, .as-image, .as-title) .office-text > ul input {
+  margin-left: 0;
+}
 :is(.columns, .as-image, .as-title) .office-text > ul > li + li {
   margin-top: 0.5em;
 }
@@ -1960,6 +1963,149 @@ dialog .seg [aria-pressed="true"] {
 .choice > button[aria-disabled] {
   color: hsl(var(--muted-foreground));
   cursor: default;
+}
+.own {
+  display: flex;
+  gap: 4px;
+  margin-left: -10px;
+}
+dialog footer .grow {
+  flex: 1 1 200px;
+}
+dialog footer button {
+  white-space: nowrap;
+}
+dialog [aria-disabled="true"] {
+  color: hsl(var(--muted-foreground));
+  cursor: default;
+}
+.make {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 0 1 auto;
+  gap: 16px;
+  min-height: 0;
+}
+.make .notes {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+.make .notes .over {
+  display: none;
+}
+.make .notes > :nth-child(2) {
+  grid-row: span 2;
+}
+.make .options {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 6px;
+}
+.make fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.make :is(legend, .over) {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+.make :is(.field, .wrong) {
+  margin: 0;
+}
+.make .seg {
+  display: flex;
+}
+.make .seg button {
+  flex: 1;
+  text-align: center;
+  min-height: 40px;
+}
+.make select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--r);
+  /* Safari gives its own no height. */
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 18px
+      center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 12px
+      center / 6px 6px no-repeat,
+    hsl(var(--background));
+  color: inherit;
+  font: inherit;
+}
+.make .swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 3px;
+}
+.make .swatch {
+  width: 44px;
+  height: 44px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 50%;
+}
+.make .swatch[aria-pressed="true"],
+.make .other.on {
+  box-shadow: 0 0 0 3px var(--mark);
+}
+.make .other {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 22px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.make .other:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 5px;
+}
+.make .other input {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+@media (min-width: 640px) {
+  .make {
+    grid-template: minmax(0, 1fr) / minmax(260px, 5fr) 7fr;
+    gap: 32px;
+  }
+  .make .notes {
+    order: 1;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 12px;
+    padding: 6px 2px;
+    overflow-y: auto;
+  }
+  .make .notes .over {
+    display: block;
+    grid-column: span 2;
+    margin: 0;
+  }
+  .make .notes > :nth-child(2) {
+    grid-row: auto;
+    grid-column: span 2;
+  }
 }
 .small-slide,
 .choice .off {

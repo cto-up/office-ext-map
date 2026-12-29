@@ -14,6 +14,7 @@ import {
   type MapEl,
   type Thing,
 } from "./model";
+import { builtIn } from "./themes";
 
 export type Say = (sentence: string, undo?: () => void) => void;
 
@@ -44,10 +45,26 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
     canUndo.value = app.canUndo;
     canRedo.value = app.canRedo;
   };
-  const stop = app.onChange(read);
+  /** Who else last changed each theme. */
+  const changedBy = new Map<string, string>();
+  const stop = app.onChange((_, batch) => {
+    for (const { id } of batch?.ops ?? [])
+      if (app.elements[id]?.type === "theme")
+        changedBy.set(
+          id,
+          app.people.find((p) => p.userId === batch!.userId)?.name ?? "",
+        );
+    read();
+  });
 
   const maps = computed(() => state.value.maps);
   const mapOf = (id: string) => maps.value.find((m) => m.id === id);
+  /** An id of ours stays ours, whatever an agent puts there. */
+  const themes = computed(() =>
+    state.value.themes.filter((t) => !builtIn(t.id)),
+  );
+  const usedBy = (theme: string) =>
+    maps.value.filter((m) => m.theme === theme).length;
   const of = (id: string) => state.value.of.get(id) ?? NONE;
 
   const largest = () =>
@@ -88,6 +105,7 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
       if (steps > LIMIT.steps) return w.tooMany.steps(steps);
     }
     if (grows((e) => e.type === "map", LIMIT.maps)) return w.tooMany.maps;
+    if (grows((e) => e.type === "theme", LIMIT.themes)) return w.tooMany.themes;
     const touched = new Set(
       ops.flatMap((op) => (op.op === "put" ? [op.element.map] : [])),
     );
@@ -269,6 +287,9 @@ export function useMaps(app: OfficeApp, w: Words, say: Say) {
   return {
     maps,
     mapOf,
+    themes,
+    usedBy,
+    changedBy: (id: string) => changedBy.get(id) ?? "",
     of,
     used,
     sizeOf,

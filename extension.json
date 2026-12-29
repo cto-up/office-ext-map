@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -60,7 +60,7 @@
               "maxLength": 36
             },
             "theme": {
-              "description": "How its things look once opened or presented: paper, night or poster. Left out, or not known: paper.",
+              "description": "How its things look once opened or presented: paper, night, poster, or the id of a theme. Left out, or not known: paper.",
               "type": "string",
               "maxLength": 64
             }
@@ -699,6 +699,40 @@
                 "minLength": 1,
                 "maxLength": 64
               }
+            }
+          }
+        },
+        "theme": {
+          "description": "A theme that the team made, for any of its maps: 10 at most. The colours of the words are worked out from it, so that they can be read.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "name", "background", "notes", "font", "size"],
+          "properties": {
+            "type": {
+              "const": "theme"
+            },
+            "name": {
+              "description": "As people read it.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "background": {
+              "description": "Its colour, such as #1e2b43.",
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "notes": {
+              "description": "Where the colour of a note goes: beside its words, in them, or on the whole slide.",
+              "enum": ["areas", "words", "slide"]
+            },
+            "font": {
+              "description": "Of the titles.",
+              "enum": ["archivo-black", "familjen", "sofia-condensed"]
+            },
+            "size": {
+              "description": "How large the words may be.",
+              "enum": ["normal", "large", "huge"]
             }
           }
         }

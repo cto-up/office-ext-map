@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { openOffice } from "./office";
+import { openOffice, type Person } from "./office";
 import { still } from "./still";
 import { cards, docs, elements } from "./sample";
 
@@ -198,4 +198,231 @@ test("on a phone no word is cut in two, in any theme", async ({ page }) => {
       ),
     ).toBeLessThan(2);
   }
+});
+
+// ---- The themes of a team
+
+const OCEAN = {
+  ...{ type: "theme", name: "Ocean", background: "#0c3b4a" },
+  ...{ notes: "words", font: "familjen", size: "large" },
+};
+const more = {
+  o1: OCEAN,
+  m8: { type: "map", name: "Second", order: 8, theme: "o1" },
+};
+const editor = (f: FrameLocator, name: string) =>
+  f.getByRole("dialog", { name });
+const ofTeam = (page: Page) =>
+  page.evaluate(() =>
+    Object.values(window.office.elements).filter((e) => e.type === "theme"),
+  );
+const button = (f: FrameLocator, name: string) =>
+  f.getByRole("button", { name, exact: true });
+async function two(page: Page, size = 900) {
+  await page.setViewportSize({ width: 1400, height: size * 2 });
+  const people: Person[] = [
+    { id: "ana", path: "m1" },
+    { id: "ben", path: "m1" },
+  ];
+  const { ana, ben } = await openOffice(page, people, all("o1", more));
+  return { ana: ana!, ben: ben! };
+}
+
+for (const [width, height, dark] of [
+  [1400, 900, false],
+  [390, 844, true],
+] as const)
+  test(`a theme is made from a copy, with notes that change at once, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+      ...all(),
+      dark,
+    });
+    const f = ana!;
+    await menu(f, "Theme: Paper");
+    await button(f, "New theme").click();
+    const box = editor(f, "New theme");
+    await expect(box.getByLabel("Name")).toHaveValue("Paper 2");
+    await expect(box.getByLabel("Name")).toBeFocused();
+    const notes = box.locator(".small-slide");
+    await expect(notes).toHaveCount(3);
+    const first = notes.first().locator(".column").first();
+    await expect(first).toHaveCSS("background-color", PAPER);
+    // Safari's Tab goes to no button, unless its owner asks for it.
+    await button(f, "Navy").focus();
+    await page.keyboard.press("Enter");
+    await expect(first).toHaveCSS("background-color", NIGHT);
+    await box.getByLabel("Other").fill("#0c3b4a");
+    await expect(first).toHaveCSS("background-color", "rgb(12, 59, 74)");
+    await button(f, "Words").click();
+    await expect(notes.first().locator(".in-words")).toBeVisible();
+    await box.getByLabel("Font of the titles").selectOption("familjen");
+    const lead = () =>
+      notes
+        .first()
+        .locator(".office-text > :first-child")
+        .first()
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const small = await lead();
+    await button(f, "Huge").click();
+    await expect.poll(lead).toBeGreaterThan(small);
+    // Under the pointer too, it is seen to be the one.
+    const ground = await button(f, "Words").evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    await expect(button(f, "Huge")).toHaveCSS("background-color", ground);
+    expect(
+      (await box.getByLabel("Font of the titles").boundingBox())!.height,
+    ).toBeGreaterThanOrEqual(44);
+    expect(await ofTeam(page)).toEqual([]);
+    // Whatever is chosen last, the notes are in sight.
+    for (const n of await notes.all())
+      await expect(n).toBeInViewport({ ratio: 1 });
+    const top = (await notes.first().boundingBox())!;
+    const options = (await box.locator(".options").boundingBox())!;
+    if (width < 640) expect(top.y + top.height).toBeLessThan(options.y);
+    await page.screenshot({ path: test.info().outputPath("editor.png") });
+    expect(
+      (
+        await new AxeBuilder({ page: page as never })
+          .include(["#ana", "dialog"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await box.getByLabel("Name").fill("Ocean");
+    await page.keyboard.press("Enter");
+    await expect(radio(f, "Ocean")).toBeChecked();
+    await expect(
+      dialog(f).getByText("Made by your team, used by 1 map"),
+    ).toBeVisible();
+    expect(await ofTeam(page)).toEqual([{ ...OCEAN, size: "huge" }]);
+    expect(
+      (
+        await new AxeBuilder({ page: page as never })
+          .include(["#ana", "dialog"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath("own.png") });
+    await page.keyboard.press("Escape");
+    await expect(f.getByText("The theme is Ocean")).toBeVisible();
+  });
+
+test("changes that are not saved are asked about, and none is lost by going back", async ({
+  page,
+}) => {
+  const { ana: f } = await two(page);
+  await menu(f, "Theme: Ocean");
+  await button(f, "Change Ocean").click();
+  const box = editor(f, "Change Ocean");
+  await expect(
+    box.getByText("2 maps use it: both change when you save."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog(f)).toBeVisible();
+  await button(f, "Change Ocean").click();
+  await button(f, "Huge").click();
+  await page.keyboard.press("Escape");
+  await expect(box.getByText("Save your changes?")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(f, "Huge")).toHaveAttribute("aria-pressed", "true");
+  await box.getByLabel("Name").fill("é".repeat(81));
+  await button(f, "Save").click();
+  await expect(
+    box.getByText("80 characters at most, this has 81."),
+  ).toBeVisible();
+  await expect(box.getByLabel("Name")).toHaveValue("é".repeat(81));
+  expect(await ofTeam(page)).toEqual([OCEAN]);
+  await button(f, "Close").click();
+  await button(f, "Don't save").click();
+  await expect(dialog(f)).toBeVisible();
+  expect(await ofTeam(page)).toEqual([OCEAN]);
+});
+
+for (const [answer, names] of [
+  ["Replace theirs", ["Ocean"]],
+  ["Save as a new theme", ["Ocean", "Ocean 2"]],
+] as const)
+  test(`a theme that a colleague changed meanwhile: ${answer}`, async ({
+    page,
+  }) => {
+    const { ana, ben } = await two(page);
+    for (const f of [ana, ben]) {
+      await menu(f, "Theme: Ocean");
+      await button(f, "Change Ocean").click();
+    }
+    await button(ana, "Huge").click();
+    await button(ben, "Black").click();
+    await button(ben, "Save").click();
+    await expect(dialog(ben)).toBeVisible();
+    await button(ana, "Save").click();
+    await expect(
+      ana.getByText(/^(ben|Somebody) changed Ocean while you did\.$/),
+    ).toBeVisible();
+    const his = { ...OCEAN, background: "#14110f" };
+    expect(await ofTeam(page)).toEqual([his]);
+    await button(ana, answer).click();
+    await expect(radio(ana, names.at(-1)!)).toBeChecked();
+    const hers = { ...OCEAN, name: names.at(-1)!, size: "huge" };
+    expect(await ofTeam(page)).toEqual(names.length > 1 ? [his, hers] : [hers]);
+  });
+
+test("a theme deleted while a colleague changes it is saved as a new one", async ({
+  page,
+}) => {
+  const { ana, ben } = await two(page);
+  await menu(ana, "Theme: Ocean");
+  await button(ana, "Change Ocean").click();
+  await button(ana, "Huge").click();
+  await menu(ben, "Theme: Ocean");
+  await button(ben, "Delete “Ocean”").click();
+  await expect(
+    ben.getByText("Ocean is deleted. 2 maps use Paper now"),
+  ).toBeVisible();
+  await button(ana, "Save").click();
+  await expect(
+    ana.getByText("Ocean was deleted while you changed it."),
+  ).toBeVisible();
+  await expect(button(ana, "Replace theirs")).toHaveCount(0);
+  await button(ana, "Save as a new theme").click();
+  await expect(radio(ana, "Ocean")).toBeChecked();
+});
+
+test("a deleted theme comes back to its maps with Undo", async ({ page }) => {
+  const { ana: f } = await two(page);
+  await menu(f, "Theme: Ocean");
+  await expect(button(f, "Delete “Paper”")).toHaveCount(0);
+  await button(f, "Delete “Ocean”").click();
+  await button(f, "Present").click();
+  await expect(f.getByRole("menuitem", { name: "Theme: Paper" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await f.locator("office-toast").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => ofTeam(page)).toEqual([OCEAN]);
+  await menu(f, "Theme: Ocean");
+});
+
+test("a team with 10 themes is told so where it would make another", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const ten = Object.fromEntries(
+    Array.from({ length: 10 }, (_, i) => [
+      `o${i}`,
+      { ...OCEAN, name: `Ocean ${i}` },
+    ]),
+  );
+  const { ana } = await openOffice(
+    page,
+    [{ id: "ana", path: "m1" }],
+    all("o3", ten),
+  );
+  await menu(ana!, "Theme: Ocean 3");
+  await expect(button(ana!, "New theme")).toHaveAccessibleDescription(
+    "Your team has 10 themes, the most it can have. Delete one first.",
+  );
+  await button(ana!, "New theme").focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog(ana!)).toBeVisible();
 });

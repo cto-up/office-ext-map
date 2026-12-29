@@ -163,6 +163,17 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 
 > Note: what you open or present has the theme, pages and cards too. The map itself keeps its look. While somebody presents, their theme does not change.
 
+### Make a theme of your own
+
+1. Select **Present**, then the line **Theme**. Choose the theme to start from, then select **New theme**.
+2. Give it a name, a background, a place for the colour of the notes, a font and a size. Three of your notes change as you choose.
+3. Select **Save**.
+   Check: the theme is among the others, for your whole team, and this map uses it.
+4. To change or delete it later, select **Change** or the bin under its picture.
+   Check: **Undo** gives a deleted theme back to its maps.
+
+> Note: the colours of the words follow the background, so that they can always be read. Paper, Night and Poster cannot be changed: copy them.
+
 ### Keep a story
 
 1. Tell it once, in its order: double-click each thing, as above. Then press Escape.
@@ -208,6 +219,7 @@ To rename or delete one: **Present**, then **Rename or delete a story**. To chan
 | A note, its Markdown signs counted         | 2,000 characters                                                     |
 | An image                                   | 25 MB when you give it. Its description, 200 characters              |
 | The images of all the maps of a team       | 100                                                                  |
+| Themes that a team makes                   | 10                                                                   |
 | Stories of a map                           | 10, of 100 steps each                                                |
 | A name, a group's name, what an arrow says | 80 characters                                                        |
 | A file to import                           | 1 MB                                                                 |

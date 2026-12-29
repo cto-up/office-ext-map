@@ -1,7 +1,7 @@
 /** The looks of what is opened or presented. A theme is data: its colours are
  * worked out here, so that its words can always be read. */
 import type { Layout } from "./layouts";
-import type { Color } from "./model";
+import { chars, LIMIT, type Color } from "./model";
 
 export const NOTES = ["areas", "words", "slide"] as const;
 export const FONT_KEYS = [
@@ -79,8 +79,37 @@ export const THEMES = [
 ] as const satisfies Theme[];
 export const PAPER: Theme = THEMES[0];
 export type BuiltIn = (typeof THEMES)[number]["id"];
-export const themeOf = (id: string | undefined): Theme =>
-  THEMES.find((t) => t.id === id) ?? PAPER;
+export const builtIn = (id: string): id is BuiltIn =>
+  THEMES.some((t) => t.id === id);
+export const themeOf = (id: string | undefined, own: Theme[] = []): Theme =>
+  [...THEMES, ...own].find((t) => t.id === id) ?? PAPER;
+/** What a team chooses of a theme, and no more. */
+export const partsOfTheme = ({
+  name,
+  background,
+  notes,
+  font,
+  size,
+}: Omit<Theme, "id">) => ({ name, background, notes, font, size });
+export const sameTheme = (a: Theme, b: Theme) =>
+  JSON.stringify(partsOfTheme(a)) === JSON.stringify(partsOfTheme(b));
+/** A name for a copy that none has: "Paper 2". */
+export function copyName(name: string, taken: string[]): string {
+  const start = [...name.replace(/ \d+$/, "")];
+  for (let n = 2; ; n++) {
+    const end = ` ${n}`;
+    const next = start.slice(0, LIMIT.name - chars(end)).join("") + end;
+    if (!taken.includes(next)) return next;
+  }
+}
+
+/** The grounds that are offered; any other may be chosen. */
+export const BACKGROUNDS = [
+  ["white", "#fafaf8"],
+  ["pale", "#f4fbfc"],
+  ["navy", "#1e2b43"],
+  ["black", "#14110f"],
+] as const;
 
 /** The colours of the notes: as on the map, in full, and next to that. */
 export const NOTE_COLORS: Record<Color, [string, string, string]> = {

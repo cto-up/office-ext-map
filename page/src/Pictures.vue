@@ -25,9 +25,10 @@ const STEPS: Record<string, number> = {
 function key(e: KeyboardEvent) {
   const by = STEPS[e.key];
   if (!by) return;
-  e.preventDefault();
   const all = [...root.value!.querySelectorAll<HTMLElement>('[role="radio"]')];
   const at = all.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
   all[(at + by + all.length) % all.length]!.focus();
 }
 </script>
@@ -70,6 +71,5 @@ function key(e: KeyboardEvent) {
       >
       <slot name="more" :choice="c" />
     </div>
-    <slot name="last" />
   </div>
 </template>

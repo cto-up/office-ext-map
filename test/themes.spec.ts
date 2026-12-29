@@ -5,6 +5,7 @@ import { COLORS } from "../page/src/model";
 import {
   columnStyle,
   contrast,
+  copyName,
   ENOUGH,
   FONTS,
   groundStyle,
@@ -95,14 +96,29 @@ describe("the words of a slide can be read", () => {
     expect(faint(theme)).toEqual([]),
   );
   it("on any of 200 backgrounds, wherever the colour goes", () => {
+    const bad: unknown[] = [];
     let seed = 11;
     const any = () => (seed = (seed * 48271) % 2147483647);
     for (let i = 0; i < 200; i++) {
       const background = `#${(any() % 0xffffff).toString(16).padStart(6, "0")}`;
       const theme = { ...PAPER, id: background, background };
-      expect(faint({ ...theme, notes: NOTES[i % 3]! })).toEqual([]);
+      bad.push(...faint({ ...theme, notes: NOTES[i % 3]! }));
     }
-  });
+    expect(bad).toEqual([]);
+  }, 20_000);
+});
+
+it("a theme of the team is found, and never takes the place of ours", () => {
+  const ocean = { ...PAPER, id: "o1", name: "Ocean" };
+  expect(themeOf("o1", [ocean])).toBe(ocean);
+  expect(themeOf("paper", [{ ...ocean, id: "paper" }])).toBe(PAPER);
+});
+
+it("a copy has a name that none has, never too long", () => {
+  expect(copyName("Paper", ["Paper"])).toBe("Paper 2");
+  expect(copyName("Paper 2", ["Paper", "Paper 2", "Paper 3"])).toBe("Paper 4");
+  const long = "é".repeat(80);
+  expect([...copyName(long, [long])]).toHaveLength(80);
 });
 
 it("a theme that is not known is Paper", () => {

@@ -7,12 +7,14 @@ const audience = {
     everyone: "Everyone in your team",
     notEveryone: "Not everyone in your team",
     yours: "your team",
+    Yours: "Your team",
     yoursOf: "your team's",
   },
   fr: {
     everyone: "Toute votre équipe",
     notEveryone: "Pas toute votre équipe",
     yours: "votre équipe",
+    Yours: "Votre équipe",
     yoursOf: "de votre équipe",
   },
 };
@@ -419,7 +421,45 @@ const en = {
   theme: "Theme",
   themeHint: `${who.everyone} presents this map with it. The map itself keeps its look.`,
   themeSet: (name: string) => `The theme is ${name}`,
-  themeSample: "A few words, large",
+  themeSamples: (map: string) => [
+    `# ${map}\n\nA few words, large`,
+    "# 42%\n\nof what you want to show",
+    "## Before\n- One thing\n- Another\n\n## After\n- A better one\n- And its reason",
+  ],
+  newTheme: "New theme",
+  startsAs: (theme: string) => `A new theme starts as a copy of ${theme}.`,
+  madeByTeam: (maps: number) =>
+    `Made by ${who.yours}${maps ? `, used by ${maps} map${s(maps)}` : ""}`,
+  changeIt: "Change",
+  changeThis: (name: string) => `Change ${name}`,
+  withIt: "Your notes with it",
+  background: "Background",
+  backgrounds: {
+    white: "Off-white",
+    pale: "Pale blue",
+    navy: "Navy",
+    black: "Black",
+  },
+  otherColor: "Other",
+  whereColor: "Where the note's colour goes",
+  where: { areas: "Areas", words: "Words", slide: "Whole slide" },
+  titleFont: "Font of the titles",
+  wordSize: "Size of the words",
+  wordSizes: { normal: "Normal", large: "Large", huge: "Huge" },
+  allChange: (maps: number) =>
+    maps === 1
+      ? "1 map uses it: it changes when you save."
+      : `${maps} maps use it: ${maps === 2 ? "both" : "all"} change when you save.`,
+  saveChanges: "Save your changes?",
+  dontSave: "Don't save",
+  goOn: "Go on changing",
+  themeMoved: (by: string, name: string) =>
+    `${by || "Somebody"} changed ${name} while you did.`,
+  themeGone: (name: string) => `${name} was deleted while you changed it.`,
+  saveAsNew: "Save as a new theme",
+  replaceTheirs: "Replace theirs",
+  themeDeleted: (name: string, maps: number) =>
+    `${name} is deleted.${maps ? ` ${maps} map${s(maps)} use${maps === 1 ? "s" : ""} Paper now` : ""}`,
   builtIn: {
     paper: ["Paper", "Office's own look"],
     night: ["Night", "For a dark room"],
@@ -456,6 +496,7 @@ const en = {
       `A note has ${LIMIT.note.toLocaleString("en")} characters at most, this one has ${n.toLocaleString("en")}. Shorten it, or make a page of it.`,
     name: (n: number) => `${LIMIT.name} characters at most, this has ${n}.`,
     stories: `A map has ${LIMIT.stories} stories at most. Delete one first.`,
+    themes: `${who.Yours} has ${LIMIT.themes} themes, the most it can have. Delete one first.`,
     steps: (n: number) =>
       `A story has ${LIMIT.steps} steps at most, this one has ${n}. Tell a shorter one.`,
   },
@@ -938,7 +979,45 @@ const fr: Words = {
   theme: "Thème",
   themeHint: `${qui.everyone} présente cette carte avec lui. La carte elle-même garde son aspect.`,
   themeSet: (name) => `Le thème est ${name}`,
-  themeSample: "Quelques mots, en grand",
+  themeSamples: (map) => [
+    `# ${map}\n\nQuelques mots, en grand`,
+    "# 42%\n\nde ce que vous voulez montrer",
+    "## Avant\n- Une chose\n- Une autre\n\n## Après\n- Une meilleure\n- Et sa raison",
+  ],
+  newTheme: "Nouveau thème",
+  startsAs: (theme) => `Un nouveau thème part d'une copie de ${theme}.`,
+  madeByTeam: (maps) =>
+    `Fait par ${qui.yours}${maps ? `, utilisé par ${maps} carte${x(maps)}` : ""}`,
+  changeIt: "Modifier",
+  changeThis: (name) => `Modifier ${name}`,
+  withIt: "Vos notes avec lui",
+  background: "Fond",
+  backgrounds: {
+    white: "Blanc cassé",
+    pale: "Bleu pâle",
+    navy: "Bleu marine",
+    black: "Noir",
+  },
+  otherColor: "Autre",
+  whereColor: "Où va la couleur de la note",
+  where: { areas: "Zones", words: "Mots", slide: "Tout l'écran" },
+  titleFont: "Police des titres",
+  wordSize: "Taille des mots",
+  wordSizes: { normal: "Normale", large: "Grande", huge: "Énorme" },
+  allChange: (maps) =>
+    maps === 1
+      ? "1 carte l'utilise : elle change quand vous enregistrez."
+      : `${maps} cartes l'utilisent : elles changent quand vous enregistrez.`,
+  saveChanges: "Enregistrer vos modifications ?",
+  dontSave: "Ne pas enregistrer",
+  goOn: "Continuer à modifier",
+  themeMoved: (by, name) =>
+    `${by || "Quelqu'un"} a modifié ${name} en même temps que vous.`,
+  themeGone: (name) => `${name} a été supprimé pendant que vous le modifiiez.`,
+  saveAsNew: "Enregistrer comme nouveau thème",
+  replaceTheirs: "Remplacer le sien",
+  themeDeleted: (name, maps) =>
+    `${name} est supprimé.${maps ? ` ${maps} carte${x(maps)} utilise${maps > 1 ? "nt" : ""} Papier maintenant` : ""}`,
   builtIn: {
     paper: ["Papier", "L'aspect d'Office"],
     night: ["Nuit", "Pour une salle sombre"],
@@ -975,6 +1054,7 @@ const fr: Words = {
       `Une note a ${LIMIT.note.toLocaleString("fr")} caractères au plus, celle-ci en a ${n.toLocaleString("fr")}. Raccourcissez-la, ou faites-en une page.`,
     name: (n) => `${LIMIT.name} caractères au plus, il y en a ${n}.`,
     stories: `Une carte a ${LIMIT.stories} histoires au plus. Supprimez-en une d'abord.`,
+    themes: `${qui.Yours} a ${LIMIT.themes} thèmes, le maximum. Supprimez-en un d'abord.`,
     steps: (n) =>
       `Une histoire a ${LIMIT.steps} étapes au plus, celle-ci en a ${n}. Racontez-en une plus courte.`,
   },

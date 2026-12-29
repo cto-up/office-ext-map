@@ -2,6 +2,7 @@
  * functions: nothing here knows Office or the screen. */
 import type { AppElement } from "office-ext-sdk";
 import type { Layout } from "./layouts";
+import type { Theme } from "./themes";
 
 export const COLORS = [
   "yellow",
@@ -278,7 +279,11 @@ export interface StoryEl {
   steps: string[];
 }
 export type Thing = RefEl | NoteEl | GroupEl;
-export type El = MapEl | Thing | ArrowEl | StoryEl;
+/** A theme that the team made, for all its maps. */
+export interface ThemeEl extends Theme {
+  type: "theme";
+}
+export type El = MapEl | Thing | ArrowEl | StoryEl | ThemeEl;
 /** What a map holds. */
 export interface Held {
   things: Thing[];
@@ -294,6 +299,8 @@ export const LIMIT = {
   things: 300,
   arrows: 500,
   stories: 10,
+  /** Of a team, beside ours. */
+  themes: 10,
   steps: 100,
   note: 2_000,
   name: 80,
@@ -362,11 +369,16 @@ export const timeOf = (id: string): number =>
 /** The elements of the page's state, by what they are and the map they name. */
 export function sorted(elements: Record<string, AppElement>, locale: string) {
   const maps: MapEl[] = [];
+  const themes: ThemeEl[] = [];
   const of = new Map<string, Held>();
   for (const [id, raw] of Object.entries(elements)) {
     const el = { ...raw, id } as unknown as El;
     if (el.type === "map") {
       maps.push(el);
+      continue;
+    }
+    if (el.type === "theme") {
+      themes.push(el);
       continue;
     }
     let at = of.get(el.map);
@@ -380,7 +392,8 @@ export function sorted(elements: Record<string, AppElement>, locale: string) {
   );
   for (const { stories } of of.values())
     stories.sort((a, b) => a.name.localeCompare(b.name, locale));
-  return { maps, of };
+  themes.sort((a, b) => a.name.localeCompare(b.name, locale));
+  return { maps, themes, of };
 }
 
 /** The group each thing is in: the smallest that holds its middle. */

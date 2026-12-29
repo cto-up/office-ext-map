@@ -3,6 +3,14 @@ import { applyOps } from "office-ext-sdk";
 import { describe, expect, it } from "vitest";
 import extension from "../extension.json" with { type: "json" };
 import {
+  BACKGROUNDS,
+  FONT_KEYS,
+  NOTES,
+  PAPER,
+  partsOfTheme,
+  WORD_SIZES,
+} from "../page/src/themes";
+import {
   around,
   beyond,
   boxOf,
@@ -235,4 +243,24 @@ it("Office takes the id of a theme on a map, or none", () => {
   const { map } = extension.apps[0]!.elements;
   expect(map.properties.theme.maxLength).toBe(64);
   expect(map.required).not.toContain("theme");
+});
+
+it("Office lets in the themes that the page makes", () => {
+  const { properties, required } = extension.apps[0]!.elements.theme;
+  expect(properties.name.maxLength).toBe(LIMIT.name);
+  expect(properties.notes.enum).toEqual([...NOTES]);
+  expect(properties.font.enum).toEqual([...FONT_KEYS]);
+  expect(properties.size.enum).toEqual([...WORD_SIZES]);
+  for (const [, color] of BACKGROUNDS)
+    expect(color).toMatch(new RegExp(properties.background.pattern));
+  expect(required).toEqual(["type", ...Object.keys(partsOfTheme(PAPER))]);
+});
+
+it("a theme of the team is no thing of a map", () => {
+  const { maps, themes, of } = sorted(
+    { t2: { type: "theme", name: "B" }, t1: { type: "theme", name: "A" } },
+    "en",
+  );
+  expect(themes.map((t) => t.name)).toEqual(["A", "B"]);
+  expect([maps.length, of.size]).toEqual([0, 0]);
 });

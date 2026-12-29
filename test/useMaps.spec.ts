@@ -360,3 +360,58 @@ describe("the stories of a map", () => {
     );
   });
 });
+
+describe("the themes of a team", () => {
+  const theme = (name: string): AppElement => ({
+    ...{ type: "theme", name, background: "#f4fbfc" },
+    ...{ notes: "areas", font: "familjen", size: "large" },
+  });
+  const some = (n: number) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`t${i}`, theme(`T${i}`)]),
+    );
+  const make = (name = "Ocean"): AppOp => ({
+    op: "put",
+    id: newId("theme"),
+    element: theme(name),
+  });
+
+  it("are 10 at most, and one can still be changed then", async () => {
+    const { maps, said } = open({ m: map("Pricing"), ...some(9) });
+    expect(await maps.change([make()])).toBe(true);
+    expect(await maps.change([make()])).toBe(false);
+    expect(said).toEqual([
+      "Your team has 10 themes, the most it can have. Delete one first.",
+    ]);
+    expect(maps.themes.value).toHaveLength(10);
+    const size = { op: "patch", id: "t1", fields: { size: "huge" } } as const;
+    expect(await maps.change([size])).toBe(true);
+  });
+
+  it("have a name of 80 characters at most", async () => {
+    const { maps, said } = open({});
+    expect(await maps.change([make("é".repeat(80))])).toBe(true);
+    expect(await maps.change([make("é".repeat(81))])).toBe(false);
+    expect(said).toEqual(["80 characters at most, this has 81."]);
+  });
+
+  it("are counted by the maps that use them, which keep them once deleted", async () => {
+    const { app, maps } = open({
+      a: { ...map("A"), theme: "t0" },
+      b: { ...map("B"), theme: "t0" },
+      c: map("C"),
+      ...some(1),
+    });
+    expect(maps.usedBy("t0")).toBe(2);
+    await maps.change([{ op: "del", id: "t0" }]);
+    expect(app.elements.a!.theme).toBe("t0");
+    await maps.undo();
+    expect(maps.themes.value.map((t) => t.name)).toEqual(["T0"]);
+  });
+
+  it("are not swept with what a deleted map left", () => {
+    const { maps, posts } = open(some(1));
+    maps.sweep(Date.now() + 1e10);
+    expect(posts).toEqual([]);
+  });
+});
