@@ -47,6 +47,19 @@ describe("the room made for an open thing", () => {
     expect(roomFor(below, [open()])).toEqual({ ...below, y: 500 });
   });
 
+  it("shrinks one that is larger than the screen, and moves nothing else", () => {
+    const small = open(1, { w: 140, h: 100 });
+    expect(roomFor(box, [small], { id: "a" })).toEqual({
+      x: 150,
+      y: 124,
+      w: 140,
+      h: 100,
+    });
+    const right = { x: 400, y: 100, w: 240, h: 148 };
+    expect(roomFor(right, [small])).toEqual(right);
+    expect(roomFor(box, [small], { id: "g", group: true })).toEqual(box);
+  });
+
   it("puts nothing on anything, wherever things are and however far it is open", () => {
     let seed = 7;
     const any = (n: number) => (seed = (seed * 48271) % 2147483647) % n;

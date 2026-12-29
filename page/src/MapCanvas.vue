@@ -446,7 +446,7 @@ function aim(): View | null {
 function opening(t: Thing, p: number): Opening {
   const box = restAt(t);
   const { w, h } = t.type === "group" ? box : openSize(size);
-  return { id: t.id, p, box, w: Math.max(w, box.w), h: Math.max(h, box.h) };
+  return { id: t.id, p, box, w, h };
 }
 /** Opens this one, closes the one before, and goes there, all in one move. */
 function play(id: string, to: View | null) {

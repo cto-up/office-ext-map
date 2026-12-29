@@ -13,9 +13,11 @@ export interface Opening {
 }
 type Size = { w: number; h: number };
 
+/** Less than nothing for one that is larger than the screen: it shrinks, and
+ * the others stay. */
 const more = (o: Opening) => ({
-  w: Math.max(0, o.w - o.box.w) * o.p,
-  h: Math.max(0, o.h - o.box.h) * o.p,
+  w: (o.w - o.box.w) * o.p,
+  h: (o.h - o.box.h) * o.p,
 });
 /** How far a line of the map goes when `size` from `from` on grows by `by`,
  * half on each side. */
@@ -34,6 +36,10 @@ export function roomFor(
   const m = middle(b);
   for (const o of opened) {
     const by = more(o);
+    if (o.id !== id) {
+      by.w = Math.max(0, by.w);
+      by.h = Math.max(0, by.h);
+    }
     if (o.id === id) {
       x -= by.w / 2;
       y -= by.h / 2;
