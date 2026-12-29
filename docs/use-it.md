@@ -284,7 +284,7 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 | Answer a question              | Double-click anything. The left arrow key comes back to the step                                               |
 
 > Note: nothing can be moved or changed while presenting. After the last step, the whole map is shown.
-> A map one goes into is told by its story when it has only one, else along its arrows, with its own theme.
+> Going into a map that has several stories asks which one to tell. With one, it is told; with none, the arrows are followed. It has its own theme.
 
 ### Choose its theme
 

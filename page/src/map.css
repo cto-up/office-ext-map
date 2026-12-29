@@ -892,6 +892,7 @@ office-cursors {
   white-space: nowrap;
 }
 .presenting .out {
+  display: block;
   overflow: hidden;
   max-width: 280px;
   text-overflow: ellipsis;
@@ -1263,6 +1264,9 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
 }
 .found li {
   display: flex;
+}
+.found .row:focus-visible {
+  outline-offset: -3px;
 }
 .found label {
   display: flex;

@@ -131,7 +131,9 @@ const emit = defineEmits<{
   select: [id: string];
   open: [thing: Thing];
   /** Into another map, once the view is there. */
-  enter: [thing: SubmapEl, spot: Spot, at: Telling];
+  enter: [thing: SubmapEl, spot: Spot, at: Telling, story: string];
+  /** While presenting: which of its stories is said before going in. */
+  into: [thing: SubmapEl];
   /** Back to the story that waits, to go on after this map or not. */
   out: [goOn: boolean];
   own: [group: GroupEl];
@@ -546,8 +548,9 @@ function whereNow(): Spot {
 }
 /** On the way into another map, the tools are out of the way. */
 const going = ref(false);
-function enter(t: SubmapEl) {
+function enter(t: SubmapEl, story?: string) {
   if (shut(t)) return;
+  if (props.show && story === undefined) return emit("into", t);
   if (editing.value) finish();
   settle();
   rest();
@@ -555,12 +558,18 @@ function enter(t: SubmapEl) {
   const from = whereNow();
   going.value = true;
   play("", into(t), dive, () =>
-    emit("enter", t, from, {
-      step: step.value,
-      path: path.value,
-      told: told.value,
-      folds: ownFolds,
-    }),
+    emit(
+      "enter",
+      t,
+      from,
+      {
+        step: step.value,
+        path: path.value,
+        told: told.value,
+        folds: ownFolds,
+      },
+      story ?? "",
+    ),
   );
 }
 function comeOut(t: SubmapEl, { spot, show }: Step) {
@@ -2521,6 +2530,7 @@ defineExpose({
   forward,
   back,
   goIn,
+  enter,
   overview,
   forgetWay,
   /** Shows what was just added, selected. */

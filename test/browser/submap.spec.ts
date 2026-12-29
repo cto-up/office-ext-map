@@ -391,3 +391,64 @@ test("on a phone, one touch goes back", async ({ page }) => {
   await back.click();
   await expect(name(f)).toHaveText("Pricing relaunch");
 });
+
+test("a map with several stories asks which one to tell, on the way in", async ({
+  page,
+}) => {
+  const all = both();
+  const story = (name: string, steps: string[]) => ({
+    ...{ type: "story", map: "m2", name, steps },
+  });
+  all.s1 = story("A first look", ["o1", "o2"]);
+  all.s2 = story("Only the call", ["o2"]);
+  all.s3 = story("Nothing left", ["gone"]);
+  const f = await open(page, "m1", { elements: all });
+  await tell(page, f);
+  const asks = f.getByRole("dialog", { name: "What to tell of “Onboarding”" });
+  await page.keyboard.press("Enter");
+  await expect(asks.getByRole("listitem")).toHaveText([
+    /A first look/,
+    /Only the call/,
+    /Follow the arrows/,
+  ]);
+  await expect(
+    asks.getByRole("button", { name: /A first look/ }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(asks).toHaveCount(0);
+  await expect(bar(f)).toContainText("2 of 3");
+
+  await f.getByRole("button", { name: "Go in" }).click();
+  await asks.getByRole("button", { name: /Only the call/ }).click();
+  await expect(bar(f).locator(".said")).toHaveText("Only the call");
+  await expect(bar(f)).toContainText("1 of 1");
+  await page.keyboard.press("Backspace");
+  await expect(bar(f)).toContainText("2 of 3");
+
+  await card(f).dblclick();
+  await asks.getByRole("button", { name: "Follow the arrows" }).click();
+  await expect(bar(f).locator(".said")).toHaveText("Onboarding");
+  await page.keyboard.press("Backspace");
+  await expect(bar(f)).toContainText("2 of 3");
+
+  // Chosen by keyboard, it is told to its end, then the first one goes on.
+  await page.keyboard.press("Enter");
+  await expect(
+    asks.getByRole("button", { name: /A first look/ }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar(f)).toContainText("1 of 2");
+  await page.keyboard.press("ArrowRight");
+  await expect(bar(f)).toContainText("2 of 2");
+  await page.keyboard.press("ArrowRight");
+  await expect(bar(f)).toContainText("3 of 3");
+});
+
+test("outside a presentation, going into it asks nothing", async ({ page }) => {
+  const all = both();
+  for (const id of ["s1", "s2"])
+    all[id] = { type: "story", map: "m2", name: id, steps: ["o2"] };
+  const f = await open(page, "m1", { elements: all });
+  await card(f).dblclick();
+  await expect(name(f)).toHaveText("Onboarding");
+});

@@ -44,6 +44,7 @@ import {
 import { ownMap } from "./ownMap";
 import OutLine from "./OutLine.vue";
 import PresentBar from "./PresentBar.vue";
+import StoryPick from "./StoryPick.vue";
 import StoryList from "./StoryList.vue";
 import { shownAs } from "./layouts";
 import ThemeDialog from "./ThemeDialog.vue";
@@ -125,7 +126,26 @@ function follow(to: string) {
     );
   else trail.value = [];
 }
-function enter(t: SubmapEl, spot: Spot | null, telling?: Telling) {
+/** The stories of a map that have something to show. */
+const tellable = (id: string) => {
+  const { things, stories } = maps.of(id);
+  const seen = new Set(things.filter((t) => !facts.shut(t)).map((t) => t.id));
+  return stories.filter((s) => s.steps.some((step) => seen.has(step)));
+};
+/** The card one goes in by, while one chooses what to tell. */
+const entry = shallowRef<SubmapEl | null>(null);
+function into(t: SubmapEl) {
+  const stories = tellable(t.ref);
+  if (stories.length < 2) return canvas.value?.enter(t, stories[0]?.id ?? "");
+  entry.value = t;
+  open("which");
+}
+async function tellIn(story: string) {
+  ask.value = null;
+  await nextTick();
+  if (show.value) canvas.value?.enter(entry.value!, story);
+}
+function enter(t: SubmapEl, spot: Spot | null, telling?: Telling, story = "") {
   const to = maps.mapOf(t.ref);
   if (!to) return;
   came.value = null;
@@ -133,9 +153,8 @@ function enter(t: SubmapEl, spot: Spot | null, telling?: Telling) {
   if (show.value && telling) from.show = { of: show.value, at: telling };
   trail.value = goInto(trail.value, from, t.ref);
   if (show.value) {
-    const { stories } = maps.of(to.id);
-    const only = stories.length === 1 ? stories[0] : undefined;
-    tell({ map: to.id, name: only?.name ?? to.name, steps: only?.steps });
+    const s = maps.of(to.id).stories.find((s) => s.id === story);
+    tell({ map: to.id, name: s?.name ?? to.name, steps: s?.steps });
   }
   go({ map: t.ref, at: "" });
   void nextTick(() =>
@@ -279,6 +298,7 @@ type Ask =
   | "connect"
   | "keep"
   | "stories"
+  | "which"
   | "theme"
   | "making"
   | "story";
@@ -423,6 +443,7 @@ const presentButton = () =>
   document.querySelector<HTMLElement>(".top .present");
 function endShow() {
   if (!show.value) return;
+  if (ask.value === "which") ask.value = null;
   show.value = null;
   held.value = null;
   if (document.fullscreenElement) void document.exitFullscreen();
@@ -963,6 +984,7 @@ async function save() {
         @select="(id) => id !== place.at && go({ at: id }, true)"
         @open="goToThing"
         @enter="enter"
+        @into="into"
         @arrived="came = null"
         @out="backToStory"
         @own="own"
@@ -1180,6 +1202,14 @@ async function save() {
       @close="open('theme')"
       @save="saveTheme"
       @unsaved="(on) => app.setUnsaved(on)"
+    />
+    <StoryPick
+      v-else-if="ask === 'which' && entry"
+      :map="maps.mapOf(entry.ref)?.name ?? ''"
+      :stories="tellable(entry.ref)"
+      :w="w"
+      @close="ask = null"
+      @pick="tellIn"
     />
     <StoryList
       v-else-if="ask === 'stories'"
