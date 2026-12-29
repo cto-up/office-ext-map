@@ -59,6 +59,24 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 
 > Note: open or presented, a note fills the screen: the fewer its words, the larger they are. The bar says **Long for one screen** when people will have to scroll; nothing is cut.
 
+### Give it a layout
+
+1. Select the note, then **Layout**. With the note open, **Layout** is above its words.
+2. Choose one of the pictures: they are drawn with the note's own words. A dashed one says what the note misses.
+   Check: open the note. It looks so for everyone; on the map it does not change. **Undo** takes the choice back.
+
+| Layout | Write |
+| --- | --- |
+| Plain | Anything: it is shown as written |
+| Title | The title on the first line, the rest under it. The note's icon, or its image, is the picture |
+| Statement | One or two sentences |
+| Number | A number of at most 12 characters on the first line, such as 42% or 1.2 M€, then what it is. From 0% to 100%, that share of the screen is filled |
+| Quote | The words, an empty line, then who said them |
+| Two columns | Two headings (`## `), each with its words |
+| Image | An image in the note, and its words |
+
+> Note: no word is left out. When the words no longer suit the layout, the note is shown as written; the layout is back once they do.
+
 ### Write it with somebody
 
 1. Select a note that says "… is writing", then **Write**.
@@ -164,7 +182,7 @@ To rename or delete one: **Present**, then **Rename or delete a story**. To chan
 | Group                                   | A group. Its picture is left out                                                    |
 | Arrow and its words                     | An arrow. Its sides, ends and colour are left out                                   |
 
-> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon and its image are left out; with no words, it has the description of its image. Stories are left out.
+> Note: in an exported file, a page or a card is a text with its title and its address. A note keeps its Markdown; its icon, its image and its layout are left out; with no words, it has the description of its image. Stories are left out.
 
 ## Limits
 

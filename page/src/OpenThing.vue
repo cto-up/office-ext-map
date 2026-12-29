@@ -9,6 +9,7 @@ import type { Box, Look, Thing } from "./model";
 import PassageBar from "./PassageBar.vue";
 import Slide from "./Slide.vue";
 import TextView from "./TextView.vue";
+import { shownAs } from "./layouts";
 import { dayOf, kindOf, type Page } from "./useFacts";
 
 /** An arrow of the open thing, and what is at its other end. */
@@ -51,6 +52,8 @@ const emit = defineEmits<{
   office: [];
   write: [];
   look: [fields: Look];
+  /** To choose its layout. */
+  layout: [];
   tick: [n: number, done: boolean];
   go: [way: Way];
   page: [id: string];
@@ -129,6 +132,7 @@ defineExpose({
     :class="[
       thing.type,
       thing.type === 'note' && `c-${thing.color}`,
+      { laid: thing.type === 'note' && shownAs(thing).layout },
       { small: width < 480, shown: presenting, moving: p < 1 },
     ]"
     :style="style"
@@ -153,6 +157,14 @@ defineExpose({
           {{ w.openOffice }}
         </button>
         <template v-else-if="thing.type === 'note' && canEdit">
+          <button
+            type="button"
+            class="text lay"
+            aria-haspopup="dialog"
+            @click="emit('layout')"
+          >
+            <Icon name="layout" />{{ w.layout }}
+          </button>
           <ImageTool
             :note="thing"
             :w="w"

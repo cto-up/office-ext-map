@@ -1,6 +1,7 @@
 /** What a map holds, where its things are, and how its arrows go. Plain
  * functions: nothing here knows Office or the screen. */
 import type { AppElement } from "office-ext-sdk";
+import type { Layout } from "./layouts";
 
 export const COLORS = [
   "yellow",
@@ -243,6 +244,8 @@ export interface NoteEl extends Placed {
   image?: string;
   /** What it shows, for who cannot see it. */
   imageAlt?: string;
+  /** How it looks once open. Left out, or empty: as written. */
+  layout?: Layout | "";
 }
 /** How a note or a group looks; empty: none. */
 export interface Look {

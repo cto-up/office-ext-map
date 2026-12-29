@@ -1,6 +1,6 @@
-/** The size of the words of a note once open, on a screen 1280 pixels wide. */
+/** The smallest size of the words of a note once open, on a screen 1280
+ * pixels wide. The largest is that of its layout. */
 export const MIN_WORDS = 24;
-export const MAX_WORDS = 96;
 /** Each one is a layout of the page. */
 const MEASURES = 8;
 

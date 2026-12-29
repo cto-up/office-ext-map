@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -181,6 +181,18 @@
               "type": "number",
               "minimum": 60,
               "maximum": 1200
+            },
+            "layout": {
+              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns: its two headings side by side. image: its image beside its words.",
+              "enum": [
+                "",
+                "title",
+                "statement",
+                "number",
+                "quote",
+                "columns",
+                "image"
+              ]
             },
             "image": {
               "description": "The id of its image, as Office gave it when it was added; empty for none. It is shown above the text.",

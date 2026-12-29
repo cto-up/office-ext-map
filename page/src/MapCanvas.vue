@@ -87,6 +87,7 @@ import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { IMAGE_TYPES, type Images } from "./useImages";
 import { put, type Maps } from "./useMaps";
+import LayoutPicker from "./LayoutPicker.vue";
 import { format, formatKeys } from "./writing";
 
 const props = defineProps<{
@@ -1997,6 +1998,9 @@ async function edit(id: string) {
 }
 const write = (t: Thing) =>
   t.type === "page" ? emit("write", t.ref) : void edit(t.id);
+/** The note whose layout is chosen. */
+const laying = ref("");
+const placed = computed(() => (canEdit.value ? noteOf(laying.value) : null));
 /** Whether the note that is written has to be scrolled once it is open. */
 const long = ref(false);
 /** What is typed is kept as it goes, unless it is too long. */
@@ -2278,7 +2282,7 @@ const barAt = computed(() => {
     );
   if (!box) return null;
   const top = box.y * zoom + ty;
-  const wide = { note: 510, group: 660, page: 320, card: 320 }[
+  const wide = { note: 610, group: 660, page: 320, card: 320 }[
     one.value?.type ?? "page"
   ];
   return {
@@ -2547,6 +2551,7 @@ defineExpose({
         @write="write(t)"
         @pull="pull"
         @look="(fields) => look(t.id, fields)"
+        @layout="laying = t.id"
         @tick="(n, done) => tick(t as NoteEl, n, done)"
         @go="(way) => expand(byId.get(way.to)!)"
         @page="follow"
@@ -2749,6 +2754,15 @@ defineExpose({
           >
             {{ w.links }}
           </button>
+          <button
+            v-if="one.type === 'note' && canEdit && !editing"
+            type="button"
+            class="text lay"
+            aria-haspopup="dialog"
+            @click="laying = one.id"
+          >
+            <Icon name="layout" />{{ w.layout }}
+          </button>
           <Formats
             v-if="editing && one.type === 'note'"
             :w="w"
@@ -2819,6 +2833,14 @@ defineExpose({
     <p v-else-if="sending" class="say floating" role="status">
       {{ w.addingImage }}
     </p>
+    <LayoutPicker
+      v-if="placed"
+      :note="placed"
+      :url="urlOf(placed)"
+      :w="w"
+      @pick="(layout) => patch(placed!.id, { layout })"
+      @close="laying = ''"
+    />
     <DialogBox
       v-if="replacing"
       :heading="w.replaceTitle"

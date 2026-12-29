@@ -1576,6 +1576,269 @@ dialog .seg [aria-pressed="true"] {
 .slide.measured :not(a, code) {
   overflow-wrap: normal;
 }
+/* The layouts of a note. Until a map has a theme, all are in Paper's look. */
+.sheet.laid,
+.slide:not(.as-plain) {
+  --back: #fafaf8;
+  --ink: #1f2124;
+  --soft: #55585f;
+  background: var(--back);
+  color: var(--ink);
+}
+.slide:not(.as-plain) {
+  --area: var(--c);
+  --pad: 72px;
+  position: relative;
+  padding: 0;
+}
+.slide.narrow:not(.as-plain) {
+  --pad: 24px;
+}
+.slide:not(.as-plain) > .words {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  gap: 0.8em;
+  min-width: 0;
+  max-width: none;
+  padding: 48px var(--pad);
+}
+.slide:not(.as-plain) > .words > * {
+  flex: none;
+  max-width: 100%;
+}
+.slide:not(.as-plain) > .words > :is(.picture, .mark) {
+  max-height: calc(var(--room) * 0.22);
+  margin: 0;
+}
+.lead {
+  font-size: var(--lead);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.slide .lead .office-text :is(h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 1em;
+  font-weight: inherit;
+  line-height: inherit;
+}
+.slide .area {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  background: var(--area);
+}
+.slide:is(.as-title, .as-image):not(.narrow) {
+  flex-direction: row;
+}
+:is(.as-title, .as-image) > .beside {
+  position: relative;
+  display: grid;
+  flex: none;
+  align-self: stretch;
+  place-items: center;
+  width: 39%;
+  background: var(--area);
+}
+.as-image > .beside {
+  width: 47%;
+}
+.as-title > .beside.bare {
+  width: 14%;
+}
+.narrow:is(.as-title, .as-image) > .beside {
+  order: -1;
+  width: 100%;
+  height: calc(var(--room) * 0.34);
+}
+.narrow.as-title > .beside.bare {
+  height: calc(var(--room) * 0.12);
+}
+.slide .beside > .mark {
+  width: min(78%, calc(var(--room) * 0.28));
+  height: auto;
+  margin: 0;
+  stroke-width: 1.5;
+}
+.slide.narrow > .beside > .mark {
+  width: calc(var(--room) * 0.26);
+}
+.slide .beside > .picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  object-fit: contain;
+}
+.beside.fills > .picture {
+  object-fit: cover;
+}
+.slide.as-statement,
+.sheet:has(> .body > .as-statement) {
+  background: var(--area, var(--c));
+  text-align: center;
+}
+.as-statement :is(ul, ol, table, pre) {
+  width: fit-content;
+  margin-inline: auto;
+  text-align: start;
+}
+.as-statement .mark {
+  align-self: center;
+}
+.as-number .lead {
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.as-number .rest {
+  font-weight: 600;
+}
+.as-quote .lead {
+  font-weight: 600;
+}
+.as-quote .lead .office-text blockquote {
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+.as-quote .rest {
+  color: var(--soft);
+}
+.says {
+  display: grid;
+  place-items: center;
+  width: 4em;
+  height: 4em;
+  border-radius: 50%;
+  background: var(--area);
+}
+.says > span {
+  height: 0.5em;
+  font-size: 4.2em;
+  font-weight: 800;
+  line-height: 1;
+}
+.slide > .columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-self: stretch;
+}
+.narrow > .columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+.column {
+  padding: 72px var(--pad);
+}
+.narrow .column {
+  padding-block: 28px;
+}
+.column:first-child {
+  color: var(--soft);
+}
+.column:last-child {
+  background: var(--area);
+  font-weight: 600;
+}
+.slide .columns .office-text > :first-child {
+  margin-bottom: 0.45em;
+  font-size: var(--lead);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.slide.as-columns > .words {
+  flex: none;
+  padding-block: 28px;
+}
+:is(.columns, .as-image, .as-title) .office-text > ul {
+  padding: 0;
+  list-style: none;
+}
+:is(.columns, .as-image, .as-title) .office-text > ul > li + li {
+  margin-top: 0.5em;
+}
+
+/* Choices that are pictures */
+@media (min-width: 640px) {
+  dialog.wide {
+    width: min(940px, calc(100vw - 32px));
+  }
+}
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(196px, 42%), 1fr));
+  gap: 20px 18px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-inline: 18px;
+  padding: 6px 6px 24px;
+}
+.choice {
+  min-width: 0;
+}
+.choice > button {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+.choice .named {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.choice .named .icon-svg {
+  width: 16px;
+  height: 16px;
+}
+.choice > button[aria-disabled] {
+  color: hsl(var(--muted-foreground));
+  cursor: default;
+}
+.small-slide,
+.choice .off {
+  display: block;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.small-slide {
+  box-shadow: 0 0 0 1px hsl(var(--border));
+}
+[aria-checked="true"] > .small-slide {
+  box-shadow: 0 0 0 3px var(--mark);
+}
+.choice .off {
+  display: grid;
+  place-items: center;
+  padding: 0 14px;
+  border: 1px dashed hsl(var(--input));
+  text-align: center;
+}
+.small-slide > .sheet {
+  display: block;
+  border-radius: 0;
+  box-shadow: none;
+}
+.text.lay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .trial {
   position: absolute;
   overflow: hidden;
