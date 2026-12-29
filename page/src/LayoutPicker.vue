@@ -7,12 +7,14 @@ import type { NoteEl } from "./model";
 import Pictures from "./Pictures.vue";
 import SmallSlide from "./SmallSlide.vue";
 import type { Theme } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** The layouts of a note, each drawn with its own words. */
 const props = defineProps<{
   note: NoteEl;
   theme: Theme;
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   w: Words;
 }>();
 const emit = defineEmits<{
@@ -51,7 +53,7 @@ const choices = computed(() =>
       :others="w.otherWords"
       @pick="(id) => emit('pick', id as NoteEl['layout'])"
     >
-      <SmallSlide :note="choice.note" :theme="theme" :url="url" :w="w" />
+      <SmallSlide :note="choice.note" :theme="theme" :url-of="urlOf" :w="w" />
     </Pictures>
   </DialogBox>
 </template>

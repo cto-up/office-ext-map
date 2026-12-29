@@ -4,8 +4,10 @@ import extension from "../extension.json" with { type: "json" };
 import {
   hasFigure,
   LAYOUTS,
+  facesOf,
   isFramed,
   partsOf,
+  picturesIn,
   shownAs,
   sideOf,
   type Figure,
@@ -158,6 +160,7 @@ describe("whatever the layout", () => {
     if ("table" in f) return textWords(f.table.text);
     if ("flow" in f) return "";
     if ("points" in f) return items(f.points);
+    if ("captions" in f) return items(f.captions);
     const axes = f.axes?.map((a) => textWords(a.text)).join(" / ") ?? "";
     // Only a tree draws the lists in its entries as such.
     if (layout !== "tree") expect(f.items.flatMap((i) => i.items)).toEqual([]);
@@ -167,7 +170,10 @@ describe("whatever the layout", () => {
     const words = (s: string) => textWords(s).split(/\s+/).filter(Boolean);
     for (const text of ALL)
       for (const layout of LAYOUTS) {
-        const p = of(text, layout, { image: "i" }) as Parts;
+        const p = of(text, layout, {
+          image: "i",
+          images: Array.from({ length: 5 }, () => ({ image: "j", alt: "" })),
+        }) as Parts;
         if ("needs" in p) continue;
         if (p.figure && "flow" in p.figure) continue;
         const above =
@@ -218,6 +224,9 @@ describe("the side of an image", () => {
     for (const layout of ["", "title", "image", "quote"] as const)
       expect(sideOf(of({ layout })), layout).toBe("left");
     expect(sideOf(of({ layout: "cover" }))).toBe("");
+    const images = [{ image: "j", alt: "" }];
+    for (const layout of ["gallery", "logos"] as const)
+      expect(sideOf(of({ layout, images }))).toBe("");
   });
   it("needs an image, words, and to be chosen", () => {
     expect(sideOf(of({ image: "" }))).toBe("");
@@ -231,5 +240,58 @@ describe("the side of an image", () => {
     expect(isFramed(of({ ...at, layout: "cover" }))).toBe(true);
     expect(isFramed(of({ ...at, layout: "title" }))).toBe(true);
     expect(isFramed(of({ ...at, layout: "title", icon: "idea" }))).toBe(false);
+  });
+});
+
+describe("the images of a note", () => {
+  const some = (n: number, alt = (_: number) => "") =>
+    Array.from({ length: n }, (_, i) => ({ image: `i${i}`, alt: alt(i) }));
+  const withSome = (n: number, more: Partial<NoteEl>, text = "") => {
+    const [first, ...images] = some(n);
+    return note(text, { image: first?.image, images, ...more });
+  };
+  it("are 2 to 6 in a gallery, 2 to 12 as logos", () => {
+    for (const [layout, max] of [
+      ["gallery", 6],
+      ["logos", 12],
+    ] as const) {
+      const n = (count: number) => partsOf(withSome(count, {}), layout);
+      expect(n(1)).toEqual({ needs: "images", n: 1, max: 2 });
+      expect(n(2)).toHaveProperty("figure");
+      expect(n(max)).toHaveProperty("figure");
+      expect(n(max + 1)).toEqual({ needs: "manyImages", n: max + 1, max });
+    }
+  });
+  it("have a caption each at most", () => {
+    const text = (n: number) => `# T\n\n${"- a: b\n".repeat(n)}\nend`;
+    const n = (count: number) =>
+      partsOf(withSome(3, {}, text(count)), "gallery");
+    expect(n(2)).toHaveProperty("figure.captions.length", 2);
+    expect(n(3)).toMatchObject({ lead: { text: "# T" } });
+    expect(n(4)).toEqual({ needs: "captions", n: 4, max: 3 });
+  });
+  it("go to the person they are described by, then in order", () => {
+    const of = (...alts: string[]) =>
+      facesOf(
+        ["Léa Martin", "Ana", "Ben"],
+        alts.map((alt) => ({ image: alt, alt })),
+      );
+    const { faces, left } = of("x", "ANA ", "lea martin", "y", "z");
+    expect(faces.map((f) => f?.alt)).toEqual(["lea martin", "ANA ", "x"]);
+    expect(left.map((f) => f.alt)).toEqual(["y", "z"]);
+    expect(of("Ben").faces.map((f) => f?.alt)).toEqual([
+      ...[undefined, undefined, "Ben"],
+    ]);
+  });
+  it("that a layout has no place for are the others", () => {
+    const others = (n: number, more: Partial<NoteEl>, text: string) =>
+      picturesIn(withSome(n, more, text)).others.map((p) => p.image);
+    expect(others(3, { layout: "title" }, "One")).toEqual(["i1", "i2"]);
+    expect(others(3, { layout: "gallery" }, "One")).toEqual([]);
+    const people = "- Ana: a\n- Ben: b";
+    expect(others(3, { layout: "people" }, people)).toEqual(["i2"]);
+    expect(others(3, { layout: "people", imageAt: "left" }, people)).toEqual(
+      [],
+    );
   });
 });

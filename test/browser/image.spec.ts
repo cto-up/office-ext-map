@@ -291,7 +291,9 @@ test("a note that has one asks before another takes its place", async ({
   await box(f, "n1").click();
   const base64 = await png(page, 100, 300, "#a26");
   await give(page, f, "paste", [{ base64 }]);
-  const ask = f.getByRole("dialog", { name: "Replace the image?" });
+  const ask = f.getByRole("dialog", {
+    name: "Replace the image, or keep both?",
+  });
   await ask.getByRole("button", { name: "Cancel" }).click();
   expect((await el(page, "n1")).image).toBe(A);
   await give(page, f, "paste", [{ base64 }]);
@@ -439,7 +441,9 @@ test("an image Office no longer has says so, and is taken off", async ({
   expect((await el(page, "n1")).image).toBe("");
 });
 
-test("what is no image, or several, is refused in words", async ({ page }) => {
+test("what is no image is refused in words, and so is one image too many", async ({
+  page,
+}) => {
   const f = (await open(page, { n1: note("Words", 0) })).ana!;
   await box(f, "n1").waitFor();
   const base64 = await png(page);
@@ -447,8 +451,21 @@ test("what is no image, or several, is refused in words", async ({ page }) => {
     on: ".canvas",
   });
   await expect(f.getByText("Only a PNG, a JPEG")).toBeVisible();
-  await give(page, f, "drop", [{ base64 }, { base64 }], { on: ".canvas" });
-  await expect(f.getByText("A note has one image")).toBeVisible();
+  const calls = () =>
+    page.evaluate(
+      () => window.office.calls.filter((c) => c.method === "addImage").length,
+    );
+  await give(
+    page,
+    f,
+    "drop",
+    Array.from({ length: 13 }, () => ({ base64 })),
+    { on: ".canvas" },
+  );
+  await expect(
+    f.getByText("12 images at most, and would have 13. None was added."),
+  ).toBeVisible();
+  expect(await calls()).toBe(0);
   await give(page, f, "drop", [{ base64: btoa("nothing") }], { on: ".canvas" });
   await expect(f.getByText("This file is not an image.")).toBeVisible();
   // Beside the map, a file must not take the place of the page.

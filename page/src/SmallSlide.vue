@@ -5,12 +5,14 @@ import type { NoteEl } from "./model";
 import NoteSlide from "./NoteSlide.vue";
 import { shownAs } from "./layouts";
 import { slideStyle, type Theme } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** The picture of a note as it is on a screen, made small. */
 defineProps<{
   note: NoteEl;
   theme: Theme;
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   w: Words;
 }>();
 const W = 1280;
@@ -38,7 +40,7 @@ onBeforeUnmount(() => watcher.disconnect());
       <NoteSlide
         :note="note"
         :theme="theme"
-        :url="url"
+        :url-of="urlOf"
         :width="W"
         :height="H"
         :can-edit="false"

@@ -7,7 +7,16 @@ import { cards, docs, elements } from "./sample";
 import { still } from "./still";
 
 const PICTURE = picture(32, 20, [90, 160, 200], [240, 240, 235]);
-const images = { [uuid(7)]: { type: "image/png", base64: PICTURE } };
+const IDS = Array.from({ length: 12 }, (_, i) => uuid(70 + i));
+const images = Object.fromEntries(
+  [uuid(7), ...IDS].map((id) => [id, { type: "image/png", base64: PICTURE }]),
+);
+/** Those after the first of a note, for a layout that shows several. */
+const others = (layout: string, n: number) => ({
+  images: ["gallery", "logos"].includes(layout)
+    ? IDS.slice(0, n - 1).map((image) => ({ image, alt: "" }))
+    : [],
+});
 const all = (text: string, layout: string, theme = "paper") => {
   const els: any = elements();
   els.m1.theme = theme;
@@ -51,7 +60,7 @@ const table = (rows: number, series: number) =>
   ].join("\n");
 /** As much as each can hold. */
 const FULL: Partial<Record<Sample, string>> = {
-  stats: list(4, (i) => `${i}2,345,678 km: what it is, in a few words`),
+  stats: list(4, (i) => `${i},345,678 km: what it is, in a few words`),
   timeline: list(8, (i) => `September 202${i}: what everybody does`),
   matrix: `Effort / Value\n\n${list(4, (i) => `Box number ${i}: as follows\n${list(6, (j) => `entry ${j}`).replace(/^/gm, "  ")}`)}`,
   bars: table(12, 3),
@@ -73,7 +82,10 @@ const FULL: Partial<Record<Sample, string>> = {
     (i) => `${i % 2 ? "You" : "Customer"}: a few words, line ${i}`,
   ),
   points: list(8),
+  gallery: list(6, (i) => `Room number ${i + 1}: who is in it`),
+  logos: list(12, (i) => `Customer ${i + 1}`),
 };
+const FULL_OF: Partial<Record<Sample, number>> = { gallery: 6, logos: 12 };
 
 for (const [width, height] of [
   [1400, 860],
@@ -95,7 +107,8 @@ for (const [width, height] of [
       for (const layout of names.filter((_, i) => i % 2 === half)) {
         for (const text of [SAMPLES[layout], FULL[layout]]) {
           if (!text) continue;
-          await change(page, { text, layout });
+          const n = text === FULL[layout] ? FULL_OF[layout] : 4;
+          await change(page, { text, layout, ...others(layout, n ?? 4) });
           await expect(slideOf(f)).toHaveClass(new RegExp(`as-${layout}( |$)`));
           await still(f);
           if (layout === "flow")
@@ -248,7 +261,7 @@ test("the image of a note keeps its shape above the words", async ({
 }) => {
   await page.setViewportSize({ width: 1400, height: 860 });
   const f = await opened(page, SAMPLES.steps, "steps");
-  for (const layout of ["steps", "quote", "statement", "table", "people"]) {
+  for (const layout of ["steps", "quote", "statement", "table", "decision"]) {
     const text = SAMPLES[layout as Sample] ?? "Said";
     await change(page, { layout, text });
     await expect(slideOf(f)).toHaveClass(new RegExp(`as-${layout}( |$)`));

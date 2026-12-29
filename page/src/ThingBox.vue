@@ -4,7 +4,7 @@ import { computed, ref, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
 import NoteImage from "./NoteImage.vue";
 import type { Words } from "./i18n";
-import { NOTE_EDGE, type Thing } from "./model";
+import { NOTE_EDGE, picturesOf, type Thing } from "./model";
 import { wholeLines } from "./lines";
 import TextView from "./TextView.vue";
 import { dayOf, kindOf, linesOf, type Page } from "./useFacts";
@@ -74,6 +74,11 @@ const initials = computed(() =>
     .join(""),
 );
 const kind = computed(() => kindOf(props.thing, props.w));
+
+/** Its images, but the first. */
+const more = computed(() =>
+  props.thing.type === "note" ? picturesOf(props.thing).length - 1 : 0,
+);
 
 /** Under this height, there is room for the icon alone. */
 const TITLED = 100;
@@ -177,6 +182,10 @@ watch(
           :w="w"
           @take-off="$emit('noImage')"
         />
+        <span v-if="more > 0" class="more-of small" :title="w.moreImages(more)"
+          ><span aria-hidden="true">+{{ more }}</span
+          ><span class="sr">{{ w.moreImages(more) }}</span></span
+        >
         <template v-if="thing.icon">
           <Icon class="mark" :name="thing.icon" />
           <p v-if="lines.length" class="first" dir="auto">

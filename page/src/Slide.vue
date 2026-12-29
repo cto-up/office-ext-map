@@ -12,22 +12,24 @@ import { type Chart } from "./figures";
 import { fitSize, MIN_WORDS } from "./fit";
 import FlowFigure from "./FlowFigure.vue";
 import type { Words } from "./i18n";
+import GalleryFigure from "./GalleryFigure.vue";
 import Icon from "./Icon.vue";
-import { hasFigure, shownAs, SIZES } from "./layouts";
-import type { NoteEl } from "./model";
+import { hasFigure, isGallery, picturesIn, shownAs, SIZES } from "./layouts";
+import { picturesOf, type NoteEl } from "./model";
 import NoteImage from "./NoteImage.vue";
 import PhotoBox from "./PhotoBox.vue";
 import PointsFigure from "./PointsFigure.vue";
 import ShapeFigure from "./ShapeFigure.vue";
 import SlideText from "./SlideText.vue";
 import { columnStyle, paintOf, tonesOf, type Theme } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** What a note says, in its layout, as large as it fits. */
 const props = defineProps<{
   note: NoteEl;
   theme: Theme;
-  /** Of its image, as NoteImage has it. */
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   width: number;
   height: number;
   canEdit: boolean;
@@ -41,7 +43,7 @@ const emit = defineEmits<{
   tick: [n: number, done: boolean];
   page: [id: string];
   link: [url: string];
-  noImage: [];
+  noImage: [id: string];
   /** A point of its image, by the line of its words. */
   point: [line: number, at: [number, number]];
   /** Whether one has to scroll to read it all. */
@@ -54,7 +56,19 @@ const parts = computed(() => shown.value.parts);
 const figure = computed(() => parts.value.figure);
 /** Beside an image, less room is left at the edges. */
 const narrow = computed(() => props.width < (props.apart ? 760 : 600));
-const pictured = computed(() => !!props.note.image && !props.apart);
+const pictures = computed(() => picturesOf(props.note));
+const placed = computed(() => picturesIn(props.note));
+const url = computed(() =>
+  props.note.image ? props.urlOf(props.note.image) : undefined,
+);
+/** Whether the first image is among the words, or beside them. */
+const pictured = computed(
+  () =>
+    !!props.note.image &&
+    !props.apart &&
+    !isGallery(layout.value) &&
+    layout.value !== "people",
+);
 /** The icon and the image, each beside the words or among them. */
 const beside = computed(() => {
   const is = layout.value;
@@ -114,10 +128,9 @@ watch(
   () => [
     props.note.text,
     props.note.icon,
-    props.note.image,
     layout.value,
     props.theme,
-    props.url,
+    pictures.value.map((p) => `${p.image} ${props.urlOf(p.image)}`).join(),
     props.width,
     props.height,
   ],
@@ -193,7 +206,13 @@ onBeforeUnmount(() =>
       </svg>
     </div>
     <div
-      v-if="!parts.columns || parts.under || note.icon || pictured"
+      v-if="
+        !parts.columns ||
+        parts.under ||
+        note.icon ||
+        pictured ||
+        placed.others.length
+      "
       class="words"
       :style="
         layout === 'callout' ? columnStyle(paint.area, paint.ink) : undefined
@@ -208,7 +227,7 @@ onBeforeUnmount(() =>
         :url="url"
         :can-edit="canEdit"
         :w="w"
-        @take-off="emit('noImage')"
+        @take-off="emit('noImage', note.image!)"
       />
       <Icon
         v-if="(note.icon && beside !== 'icon') || layout === 'callout'"
@@ -244,6 +263,20 @@ onBeforeUnmount(() =>
         :tones="tones"
         :narrow="narrow"
         :text="text"
+        :faces="placed.faces"
+        :url-of="urlOf"
+      />
+      <GalleryFigure
+        v-else-if="figure && 'captions' in figure && isGallery(layout)"
+        :pictures="pictures"
+        :captions="figure.captions"
+        :shape="layout"
+        :fit="note.imageFit"
+        :url-of="urlOf"
+        :narrow="narrow"
+        :text="text"
+        :w="w"
+        @no-image="(id) => emit('noImage', id)"
       />
       <FlowFigure
         v-else-if="figure && 'flow' in figure"
@@ -258,7 +291,7 @@ onBeforeUnmount(() =>
         :part="figure.table"
         v-bind="text"
       />
-      <ol v-else-if="figure" class="figure f-points">
+      <ol v-else-if="figure && 'points' in figure" class="figure f-points">
         <li v-for="(p, i) in figure.points" :key="i">
           <span class="f-disc" aria-hidden="true">{{ i + 1 }}</span>
           <div>
@@ -273,7 +306,18 @@ onBeforeUnmount(() =>
         :part="parts.under"
         v-bind="text"
       />
-      <p v-if="!note.text.trim() && !note.image" class="muted">
+      <ul v-if="placed.others.length" class="more-pictures">
+        <li v-for="p in placed.others" :key="p.image">
+          <NoteImage
+            :alt="p.alt"
+            :url="urlOf(p.image)"
+            :can-edit="canEdit"
+            :w="w"
+            @take-off="emit('noImage', p.image)"
+          />
+        </li>
+      </ul>
+      <p v-if="!note.text.trim() && !pictures.length" class="muted">
         {{ w.noteEmpty }}
       </p>
     </div>
@@ -288,7 +332,7 @@ onBeforeUnmount(() =>
         :can-edit="canEdit"
         :w="w"
         @point="(line, at) => emit('point', line, at)"
-        @no-image="emit('noImage')"
+        @no-image="emit('noImage', note.image!)"
       />
     </div>
     <div
@@ -309,7 +353,7 @@ onBeforeUnmount(() =>
       :focus="note.imageFocus"
       :can-edit="canEdit"
       :w="w"
-      @take-off="emit('noImage')"
+      @take-off="emit('noImage', note.image!)"
     />
   </div>
 </template>

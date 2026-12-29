@@ -51,6 +51,7 @@ import {
   NOTE_EDGE,
   noteFor,
   pathOf,
+  picturesOf,
   sideOf,
   SIDES,
   snap,
@@ -60,6 +61,7 @@ import {
   withImage,
   wayOf,
   withInside,
+  withPictures,
   zoomAt,
   type ArrowEl,
   type Box,
@@ -90,6 +92,8 @@ import { IMAGE_TYPES, type Images } from "./useImages";
 import { groundStyle, type Theme } from "./themes";
 import { put, type Maps } from "./useMaps";
 import ArrangeImage from "./ArrangeImage.vue";
+import { PICTURES_LIMIT } from "./figures";
+import ImagesDialog from "./ImagesDialog.vue";
 import LayoutPicker from "./LayoutPicker.vue";
 import { format, formatKeys } from "./writing";
 
@@ -793,14 +797,15 @@ const visible = computed(() => {
   });
 });
 
-const urlOf = (t: Thing) =>
-  t.type === "note" && t.image ? props.images.urlOf(t.image) : undefined;
+const urlOf = props.images.urlOf;
+const firstUrl = (t: Thing) =>
+  t.type === "note" && t.image ? urlOf(t.image) : undefined;
 /** The images of the notes on the screen, which alone are read. */
 const wanted = computed(() =>
   drawn.value
     .flatMap((t) =>
-      t.type === "note" && t.image && meets(restAt(t), sight.value)
-        ? [t.image]
+      t.type === "note" && meets(restAt(t), sight.value)
+        ? picturesOf(t).map((p) => p.image)
         : [],
     )
     .join(),
@@ -1519,19 +1524,29 @@ const noteOf = (id: string) => {
   const t = byId.value.get(id);
   return t?.type === "note" ? t : undefined;
 };
+/** The note whose images are listed. */
+const listing = ref("");
+const listed = computed(() =>
+  canEdit.value ? (noteOf(listing.value) ?? null) : null,
+);
 /** Into that note, or a new one there. */
-function takeFiles(files: File[], id = "", at?: Point) {
-  const [file] = files;
-  if (!file || !canEdit.value) return;
-  if (files.length > 1) return emit("say", props.w.oneImage);
-  if (!IMAGE_TYPES.includes(file.type)) return emit("say", props.w.notAnImage);
-  if (noteOf(id)?.image) replacing.value = { id, file };
-  else void addImage(file, id, at);
+function takeFiles(files: File[], id = "", at?: Point, how: "add" | "" = "") {
+  if (!files.length || !canEdit.value) return;
+  if (files.some((f) => !IMAGE_TYPES.includes(f.type)))
+    return emit("say", props.w.notAnImage);
+  const note = noteOf(id);
+  const has = note ? picturesOf(note).length : 0;
+  const all = has + files.length;
+  if (all > LIMIT.images) return emit("say", props.w.tooManyImages(all));
+  if (has === 1 && files.length === 1 && how !== "add")
+    replacing.value = { id, file: files[0]! };
+  else void addImages(files, id, at);
 }
-function noteOfImage(image: AppImage, at?: Point): NoteEl {
-  const box = noteFor(image);
+function noteOfImages(images: AppImage[], at?: Point): NoteEl {
+  const box = noteFor(images[0]!);
   const open = byId.value.get(openId.value);
   const to = at ?? (open ? beyond(boxOf(open), "right", box) : centre());
+  const [, most] = PICTURES_LIMIT.gallery;
   return {
     id: newId("note"),
     type: "note",
@@ -1542,7 +1557,11 @@ function noteOfImage(image: AppImage, at?: Point): NoteEl {
     ...box,
     text: "",
     color: "yellow",
-    image: image.id,
+    image: images[0]!.id,
+    ...(images.length > 1 && {
+      images: images.slice(1).map(({ id }) => ({ image: id, alt: "" })),
+      layout: images.length > most ? "logos" : "gallery",
+    }),
   };
 }
 /** How high the words of a note are on the map. */
@@ -1553,38 +1572,46 @@ const wordsOf = (t: NoteEl) =>
     )?.offsetHeight ?? Infinity,
     t.h - NOTE_EDGE,
   );
-async function addImage(file: File, id: string, at?: Point) {
-  // Said before the image is sent, not after.
-  const full =
-    !id &&
-    props.maps.refusal([
-      put(noteOfImage({ id: "0".repeat(36), width: 4, height: 3 })),
-    ]);
+async function addImages(
+  files: File[],
+  id: string,
+  at?: Point,
+  instead = false,
+) {
+  // Said before the images are sent, not after.
+  const some = files.map(() => ({ id: "0".repeat(36), width: 4, height: 3 }));
+  const full = !id && props.maps.refusal([put(noteOfImages(some, at))]);
   if (full) return emit("say", full);
   sending.value++;
-  let image: AppImage;
+  const added: AppImage[] = [];
   try {
-    image = await props.app.addImage(file);
+    for (const file of files) added.push(await props.app.addImage(file));
   } catch (e) {
-    return emit("say", (e as Error).message || props.w.failed);
+    emit("say", (e as Error).message || props.w.failed);
   } finally {
     sending.value--;
   }
+  // Those that came before the one that failed are kept.
+  if (!added.length) return;
   const note = noteOf(id);
   if (id ? !note : !props.maps.mapOf(props.map.id))
     return emit("say", props.w.imageNoteGone);
-  const el = note ?? noteOfImage(image, at);
+  const el = note ?? noteOfImages(added, at);
+  const now = note && !instead ? picturesOf(note) : [];
+  const all = [...now, ...added.map(({ id }) => ({ image: id, alt: "" }))];
+  if (all.length > LIMIT.images)
+    return emit("say", props.w.tooManyImages(all.length));
   const done = await props.maps.change([
     note
       ? {
           op: "patch",
           id,
           fields: {
-            image: image.id,
-            imageAlt: "",
-            ...(note.imageFocus && { imageFocus: [50, 50] }),
+            ...withPictures(note, all),
             ...(!note.image &&
-              note.text.trim() && { h: withImage(note, wordsOf(note), image) }),
+              note.text.trim() && {
+                h: withImage(note, wordsOf(note), added[0]!),
+              }),
           },
         }
       : put(el),
@@ -1594,12 +1621,18 @@ async function addImage(file: File, id: string, at?: Point) {
   if (!noteOf(el.id)) return emit("say", props.w.imageNoteGone);
   if (editing.value || (openId.value && openId.value !== el.id)) return;
   choose([el.id]);
-  void describe(el.id);
+  if (all.length > 1) listing.value = el.id;
+  else void describe(el.id);
 }
 function replace() {
   const { id, file } = replacing.value!;
   replacing.value = null;
-  void addImage(file, id);
+  void addImages([file], id, undefined, true);
+}
+function keepBoth() {
+  const { id, file } = replacing.value!;
+  replacing.value = null;
+  void addImages([file], id);
 }
 async function describe(id: string) {
   const t = noteOf(id);
@@ -1618,8 +1651,20 @@ function described(back = false) {
     void patch(t.id, { imageAlt: alt.value.trim() });
   if (back) focusOn(t.id);
 }
-function noImage(id: string) {
-  void patch(id, { image: "", imageAlt: "" });
+/** Takes one off; without its id, the first. */
+function noImage(id: string, image?: string) {
+  const note = noteOf(id);
+  if (!note) return;
+  const all = picturesOf(note);
+  const at = image ? all.findIndex((p) => p.image === image) : 0;
+  if (at < 0) return;
+  void patch(
+    id,
+    withPictures(
+      note,
+      all.filter((_, i) => i !== at),
+    ),
+  );
   focusOn(id);
 }
 
@@ -2528,7 +2573,7 @@ defineExpose({
         v-bind="drawnAt(t)"
         :w="w"
         :locale="app.context.locale"
-        :url="urlOf(t)"
+        :url="firstUrl(t)"
         @take-off="emit('takeOff', [t.id])"
         @no-image="noImage(t.id)"
         @page="follow"
@@ -2560,11 +2605,12 @@ defineExpose({
         :can-edit="canEdit"
         :w="w"
         :locale="app.context.locale"
-        :url="urlOf(t)"
-        @files="(files) => takeFiles(files, t.id)"
+        :url-of="urlOf"
+        @files="(files, how) => takeFiles(files, t.id, undefined, how)"
+        @images="listing = t.id"
         @arrange="arranging = t.id"
         @describe="describe(t.id)"
-        @no-image="noImage(t.id)"
+        @no-image="(image) => noImage(t.id, image)"
         @long="(is) => t.id === openId && (long = is)"
         @close="collapse"
         @office="emit('open', t)"
@@ -2673,7 +2719,7 @@ defineExpose({
       <NoteSlide
         :note="edited"
         :theme="theme"
-        :url="urlOf(edited)"
+        :url-of="urlOf"
         :width="full.w"
         :height="full.h"
         :can-edit="false"
@@ -2801,7 +2847,8 @@ defineExpose({
             v-if="one.type === 'note' && canEdit"
             :note="one"
             :w="w"
-            @files="(files) => takeFiles(files, one!.id)"
+            @files="(files, how) => takeFiles(files, one!.id, undefined, how)"
+            @images="listing = one!.id"
             @arrange="arranging = one!.id"
             @describe="describe(one!.id)"
             @take-off="noImage(one!.id)"
@@ -2860,7 +2907,7 @@ defineExpose({
       v-if="placed"
       :note="placed"
       :theme="theme"
-      :url="urlOf(placed)"
+      :url-of="urlOf"
       :w="w"
       @pick="(layout) => patch(placed!.id, { layout })"
       @close="laying = ''"
@@ -2869,10 +2916,20 @@ defineExpose({
       v-if="arranged"
       :note="arranged"
       :theme="theme"
-      :url="urlOf(arranged)"
+      :url-of="urlOf"
       :w="w"
       @arrange="(fields) => patch(arranged!.id, fields)"
       @close="arranging = ''"
+    />
+    <ImagesDialog
+      v-if="listed"
+      :note="listed"
+      :sending="!!sending"
+      :url-of="urlOf"
+      :w="w"
+      @change="(all) => patch(listed!.id, withPictures(listed!, all))"
+      @files="(files) => takeFiles(files, listed!.id, undefined, 'add')"
+      @close="listing = ''"
     />
     <DialogBox
       v-if="replacing"
@@ -2884,6 +2941,9 @@ defineExpose({
       <footer>
         <button type="button" class="quiet" @click="replacing = null">
           {{ w.cancel }}
+        </button>
+        <button type="button" class="quiet" @click="keepBoth">
+          {{ w.keepBoth }}
         </button>
         <button type="button" class="main" @click="replace">
           {{ w.replaceImage }}

@@ -17,13 +17,14 @@ import {
 import { partsOf, type Layout, type Parts } from "../page/src/layouts";
 import type { NoteEl } from "../page/src/model";
 import { atColon, type Item } from "../page/src/reading";
-import { SAMPLES, PICTURED, type Sample } from "./browser/figures.sample";
+import { SAMPLES, type Sample } from "./browser/figures.sample";
 
 const of = (text: string, layout: Layout) =>
   partsOf(
     {
       ...{ id: "n", type: "note", map: "m", x: 0, y: 0, w: 1, h: 1 },
       ...{ color: "blue", image: "i", text },
+      ...{ images: "abcde".split("").map((image) => ({ image, alt: "" })) },
     } as NoteEl,
     layout,
   );
@@ -347,7 +348,7 @@ it("a definition has a word and its meaning", () => {
 });
 
 it("Cover and Points need an image", () => {
-  for (const layout of PICTURED as Layout[])
+  for (const layout of ["cover", "points"] as Layout[])
     expect(
       partsOf({ type: "note", text: SAMPLES.points } as NoteEl, layout),
     ).toEqual({ needs: "image" } satisfies Missing);

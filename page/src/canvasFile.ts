@@ -1,5 +1,6 @@
 /** Maps as JSON Canvas 1.0 files: https://jsoncanvas.org/spec/1.0/. */
 import {
+  picturesOf,
   chars,
   clamp,
   COLORS,
@@ -243,7 +244,12 @@ export function writeCanvas(
       return {
         ...at,
         type: "text",
-        text: t.text || t.imageAlt || "",
+        text:
+          t.text ||
+          picturesOf(t)
+            .map((p) => p.alt)
+            .filter(Boolean)
+            .join("\n"),
         color: PRESET_OF[t.color],
       };
     const title = titleOf(t);

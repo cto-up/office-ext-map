@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -188,7 +188,7 @@
               "maximum": 1200
             },
             "layout": {
-              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns, before, ledger: its two headings side by side; ledger: gains, then costs; before: what is above them is the gain. image, cover, points: with its image beside, behind, or with numbered points, a list of '30,40: words' in percent from its top left. bars, lines, area, donut, funnel, radar: its table, names then numbers in one unit. gauge: its first line is a percentage. stats: a list of 2 to 4, '- 25 %: words'. steps, cycle, pyramid, iceberg, people: its list, '- Name: words'. timeline: a list, '- June: words'. matrix: a list of 4, from the top left to the bottom right; above it, alone, 'Effort / Value' names its axes. tree: a list in a list. decision: '- Case: what to do'. flow: a list of arrows, '- Request -> Review: by hand'. table: its table. dialogue: lines of 'Who: words'. callout: a warning. term: a word, then its meaning. A layout that its text does not suit is not used.",
+              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns, before, ledger: its two headings side by side; ledger: gains, then costs; before: what is above them is the gain. image, cover, points: with its image beside, behind, or with numbered points, a list of '30,40: words' in percent from its top left. gallery: its 2 to 6 images; logos: 2 to 12, on white; a list gives their captions, in order. bars, lines, area, donut, funnel, radar: its table, names then numbers in one unit. gauge: its first line is a percentage. stats: a list of 2 to 4, '- 25 %: words'. steps, cycle, pyramid, iceberg, people: its list, '- Name: words'. timeline: a list, '- June: words'. matrix: a list of 4, from the top left to the bottom right; above it, alone, 'Effort / Value' names its axes. tree: a list in a list. decision: '- Case: what to do'. flow: a list of arrows, '- Request -> Review: by hand'. table: its table. dialogue: lines of 'Who: words'. callout: a warning. term: a word, then its meaning. A layout that its text does not suit is not used.",
               "enum": [
                 "",
                 "title",
@@ -200,6 +200,8 @@
                 "image",
                 "cover",
                 "points",
+                "gallery",
+                "logos",
                 "bars",
                 "lines",
                 "area",
@@ -235,8 +237,31 @@
               "type": "string",
               "maxLength": 200
             },
+            "images": {
+              "description": "Its images after the first one, which is in image. gallery and logos show them all; people gives each person theirs; any other layout has them in a row under the words.",
+              "type": "array",
+              "maxItems": 11,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["image", "alt"],
+                "properties": {
+                  "image": {
+                    "description": "Its id, as Office gave it when it was added.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 36
+                  },
+                  "alt": {
+                    "description": "What it shows, for who cannot see it; for a person, their name.",
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            },
             "imageAt": {
-              "description": "The side of the slide its image has for itself, once opened or presented, in any layout but cover; empty for where the layout puts it. On a phone, left and right are above the words.",
+              "description": "The side of the slide its image has for itself, once opened or presented, in any layout but cover, gallery and logos; empty for where the layout puts it. On a phone, left and right are above the words.",
               "enum": ["", "left", "right", "top", "bottom"]
             },
             "imageSize": {

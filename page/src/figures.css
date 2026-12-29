@@ -669,6 +669,97 @@
   fill: currentcolor;
 }
 
+/* A face in place of the initials */
+.f-disc.f-face {
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.f-people:has(.f-face) .f-disc {
+  width: 3.4em;
+  height: 3.4em;
+}
+.slide.narrow .f-people:has(.f-face) .f-disc {
+  width: 2.6em;
+  height: 2.6em;
+}
+
+/* All the images of a note */
+:is(.f-gallery, .f-logos) {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+:is(.f-gallery, .f-logos) > li {
+  display: grid;
+  grid-column: span var(--span);
+  min-width: 0;
+}
+.slide.drawn > .words > .f-gallery {
+  flex: 1 1 auto;
+}
+.f-gallery {
+  grid-auto-rows: 1fr;
+  gap: 0.6em;
+}
+.f-gallery > li {
+  grid-template-rows: minmax(5.5em, 1fr) auto;
+}
+.f-gallery .photo {
+  border-radius: 0.25em;
+}
+.f-caption {
+  padding: 0.35em 0 0.2em;
+  font-size: 0.85em;
+}
+.f-logos {
+  gap: 0.8em;
+}
+.f-logos > li {
+  container-type: inline-size;
+  align-content: start;
+}
+/* White whatever the theme, for logos are made for it. */
+.f-logos .photo {
+  height: min(5em, 62cqi);
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.35em;
+  background: #fff;
+}
+.f-logos .photo.photo > .picture.picture:not(.gone) {
+  inset: 0.7em 0.9em;
+  width: calc(100% - 1.8em);
+  height: calc(100% - 1.4em);
+}
+.f-logos .photo > .gone {
+  color: #1b1b1b;
+}
+.f-logos .f-caption {
+  text-align: center;
+}
+
+/* The images that a layout has no place for */
+.more-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.more-pictures .picture {
+  width: auto;
+  max-width: 100%;
+  height: calc(var(--room) * 0.15);
+  margin: 0;
+  border-radius: 0.2em;
+  object-fit: contain;
+}
+.slide.narrow .more-pictures .picture {
+  height: calc(var(--room) * 0.09);
+}
+.as-plain .more-pictures {
+  margin-top: 0.8em;
+}
+
 /* A cycle */
 .f-arc {
   fill: none;

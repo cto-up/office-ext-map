@@ -46,11 +46,15 @@ export const SAMPLES = {
   term: "Churn\n\nThe share of customers who leave in a month.\n\n*Ours is 3%, and was 7% a year ago.*",
   cover:
     "# A town where every team has its house\n\nThe tour, in twenty minutes",
+  gallery:
+    "# Four rooms, one town\n\n- Office: where the day starts\n- Hub: the agents\n- Practice: a talk before the real one\n- Care: who needs a hand",
+  logos:
+    "# They work in it already\n\n- Acme\n- Northwind\n- Initech\n- Umbrella",
   points:
     "# The new home page\n\n- 18,20: The menu, always there\n- 62,35: Your day, in one look\n- 70,80: What waits for you",
 } as const;
 export type Sample = keyof typeof SAMPLES;
-export const PICTURED = ["cover", "points"];
+export const PICTURED = ["cover", "points", "gallery", "logos"];
 
 /** A picture of one colour, or of bands of several. */
 export function picture(w: number, h: number, ...colors: number[][]): string {

@@ -1694,7 +1694,7 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
   overflow: clip;
   background: var(--area);
 }
-.photo > .picture {
+.photo.photo > .picture.picture {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1704,7 +1704,7 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
   margin: 0;
   object-fit: contain;
 }
-.photo.fills > .picture {
+.photo.photo.fills > .picture.picture {
   object-fit: cover;
   object-position: var(--focus, 50% 50%);
 }
@@ -2123,6 +2123,74 @@ dialog [aria-disabled="true"] {
   border: 0;
   background: none;
   cursor: pointer;
+}
+/* The images of a note */
+.images {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 12px;
+  padding: 6px;
+  list-style: none;
+}
+.images > li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: end;
+  gap: 4px 14px;
+}
+.images .thumb {
+  display: grid;
+  grid-row: span 2;
+  align-self: start;
+  place-items: center;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: hsl(var(--muted));
+}
+.images .thumb > .picture {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: contain;
+}
+.images .field {
+  margin: 0;
+}
+.images ~ footer .grow {
+  flex: 1 1 0;
+}
+.images .does {
+  display: flex;
+  gap: 4px;
+  grid-column: 2;
+}
+.images .earlier svg {
+  rotate: 180deg;
+}
+@media (min-width: 640px) {
+  .images > li {
+    grid-template-columns: 112px minmax(0, 1fr) auto;
+  }
+  .images .thumb {
+    grid-row: auto;
+  }
+  .images .does {
+    grid-column: auto;
+  }
+}
+.more-of {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 1px 9px;
+  border-radius: 12px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font-weight: 700;
 }
 .make .chips {
   display: flex;

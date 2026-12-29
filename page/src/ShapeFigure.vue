@@ -2,9 +2,11 @@
 import { computed } from "vue";
 import { initials, wordsOf } from "./figures";
 import Icon from "./Icon.vue";
+import type { Picture } from "./model";
 import type { Item, Part } from "./reading";
 import SlideText from "./SlideText.vue";
 import { columnStyle, toneOn, type Paint, type Tone } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** The entries of a list, in a shape that says how they hold together. */
 const props = defineProps<{
@@ -27,6 +29,9 @@ const props = defineProps<{
   paint: Paint;
   tones: (n: number) => Tone[];
   narrow: boolean;
+  /** The photo of each person, if any. */
+  faces?: (Picture | undefined)[];
+  urlOf?: UrlOf;
   /** What a text needs, and does. */
   text: Omit<InstanceType<typeof SlideText>["$props"], "part">;
 }>();
@@ -38,6 +43,9 @@ const onMark = computed(() => {
   return columnStyle(back, ink);
 });
 
+/** Its name is under it: said of it too, it would be heard twice. */
+const altOf = (item: Item, { alt }: Picture) =>
+  alt.trim().toLowerCase() === wordsOf(item.head).toLowerCase() ? "" : alt;
 /** Of the longest number, for all to be of one size. */
 const long = computed(() =>
   Math.max(4, ...props.items.map((i) => [...wordsOf(i.head)].length)),
@@ -135,7 +143,15 @@ const isFirst = (i: Item) =>
     :style="{ '--across': across }"
   >
     <li v-for="(item, i) in items" :key="i">
-      <span class="f-disc" aria-hidden="true">{{
+      <img
+        v-if="faces?.[i] && urlOf?.(faces[i].image)"
+        class="f-disc f-face"
+        :src="urlOf(faces[i].image)!"
+        :alt="altOf(item, faces[i])"
+        decoding="async"
+        draggable="false"
+      />
+      <span v-else class="f-disc" aria-hidden="true">{{
         shape === "people" ? initials(wordsOf(item.head)) : i + 1
       }}</span>
       <div class="f-says">

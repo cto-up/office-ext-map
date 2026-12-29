@@ -11,6 +11,9 @@ import {
   WORD_SIZES,
 } from "../page/src/themes";
 import {
+  picturesOf,
+  withPictures,
+  type NoteEl,
   IMAGE_FITS,
   IMAGE_SIDES,
   IMAGE_SIZES,
@@ -232,8 +235,11 @@ it("a note is made for its image, and grows by what the image takes", () => {
   expect(withImage({ w: 1200, h: 1190 }, 900, wide)).toBe(1200);
 });
 it("an image has the lengths that Office lets in", () => {
-  const { image, imageAlt, imageAt, imageSize, imageFit, imageFocus } =
+  const { image, imageAlt, images, imageAt, imageSize, imageFit, imageFocus } =
     extension.apps[0]!.elements.note.properties;
+  expect(images.maxItems).toBe(LIMIT.images - 1);
+  expect(images.items.properties.alt.maxLength).toBe(LIMIT.alt);
+  expect(images.items.additionalProperties).toBe(false);
   expect(imageAt.enum).toEqual(["", ...IMAGE_SIDES]);
   expect(imageSize.enum).toEqual(["", ...IMAGE_SIZES]);
   expect(imageFit.enum).toEqual(["", ...IMAGE_FITS]);
@@ -274,4 +280,26 @@ it("a theme of the team is no thing of a map", () => {
   );
   expect(themes.map((t) => t.name)).toEqual(["A", "B"]);
   expect([maps.length, of.size]).toEqual([0, 0]);
+});
+
+it("the images of a note are the first, then the others", () => {
+  const note = { type: "note", image: "a", imageAlt: "A" } as NoteEl;
+  const [a, b] = [
+    { image: "a", alt: "A" },
+    { image: "b", alt: "" },
+  ];
+  expect(picturesOf(note)).toEqual([a]);
+  expect(picturesOf({ ...note, image: "", images: [b!] })).toEqual([b]);
+  expect(withPictures(note, [a!])).toEqual({ image: "a", imageAlt: "A" });
+  expect(withPictures(note, [b!, a!])).toEqual({
+    ...{ image: "b", imageAlt: "" },
+    images: [a],
+  });
+  const held = { ...note, images: [b!], imageFocus: [10, 20] } as NoteEl;
+  expect(withPictures(held, [a!])).toEqual({
+    ...{ image: "a", imageAlt: "A" },
+    images: [],
+  });
+  expect(withPictures(held, [b!])).toMatchObject({ imageFocus: [50, 50] });
+  expect(withPictures(held, [])).toMatchObject({ image: "", images: [] });
 });

@@ -241,6 +241,11 @@ export const IMAGE_SIZES = ["third", "half", "most"] as const;
 export type ImageSize = (typeof IMAGE_SIZES)[number];
 export const IMAGE_FITS = ["fill", "whole"] as const;
 export type ImageFit = (typeof IMAGE_FITS)[number];
+/** An image that Office keeps, and what it shows. */
+export interface Picture {
+  image: string;
+  alt: string;
+}
 export type Arranged = Pick<
   NoteEl,
   "imageAt" | "imageSize" | "imageFit" | "imageFocus"
@@ -257,7 +262,9 @@ export interface NoteEl extends Placed {
   image?: string;
   /** What it shows, for who cannot see it. */
   imageAlt?: string;
-  /** Where it is once the note is open. Left out, or empty: where the layout
+  /** Those after it. */
+  images?: Picture[];
+  /** Where the first is once the note is open. Left out, or empty: where the layout
    * puts it. */
   imageAt?: ImageSide | "";
   /** How much of the slide it takes there. Left out, or empty: half. */
@@ -324,6 +331,8 @@ export const LIMIT = {
   note: 2_000,
   name: 80,
   alt: 200,
+  /** Of a note, the first one counted. */
+  images: 12,
   /** From here on, the list of maps says what is left. */
   warn: 0.8,
 } as const;
@@ -332,6 +341,22 @@ export const PAGE_W = 240;
 const REF_H = { page: 148, card: 132 };
 export const NOTE = { w: 232, h: 148 };
 export const GROUP = { w: 480, h: 320 };
+
+/** All the images of a note, in order. */
+export const picturesOf = ({ image, imageAlt, images }: NoteEl): Picture[] => [
+  ...(image ? [{ image, alt: imageAlt ?? "" }] : []),
+  ...(images ?? []),
+];
+/** The fields of a note that has these images. Another first one has nothing
+ * of it that must stay in view. */
+export function withPictures(note: NoteEl, [first, ...images]: Picture[]) {
+  const other = note.imageFocus && first?.image !== note.image;
+  return {
+    ...{ image: first?.image ?? "", imageAlt: first?.alt ?? "" },
+    ...((images.length || note.images) && { images }),
+    ...(other && { imageFocus: [50, 50] as [number, number] }),
+  };
+}
 
 /** Around what a note holds. */
 export const NOTE_EDGE = 28;

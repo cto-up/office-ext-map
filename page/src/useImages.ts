@@ -56,4 +56,6 @@ export function useImages(app: OfficeApp) {
     stop,
   };
 }
+/** Null for one that is gone, undefined while it is read. */
+export type UrlOf = (id: string) => string | null | undefined;
 export type Images = ReturnType<typeof useImages>;

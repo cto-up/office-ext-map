@@ -7,14 +7,15 @@ import PhotoBox from "./PhotoBox.vue";
 import PointsFigure from "./PointsFigure.vue";
 import Slide from "./Slide.vue";
 import type { Theme } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** A note on a screen: its image on the side it was given, if any, and its
  * words in their layout in all the rest. */
 const props = defineProps<{
   note: NoteEl;
   theme: Theme;
-  /** Of its image, as NoteImage has it. */
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   width: number;
   height: number;
   canEdit: boolean;
@@ -26,7 +27,7 @@ const emit = defineEmits<{
   tick: [n: number, done: boolean];
   page: [id: string];
   link: [url: string];
-  noImage: [];
+  noImage: [id: string];
   point: [line: number, at: [number, number]];
   long: [is: boolean];
 }>();
@@ -68,6 +69,7 @@ const text = computed(() => ({
   onPage: (id: string) => emit("page", id),
   onLink: (url: string) => emit("link", url),
   onLong: (is: boolean) => emit("long", is),
+  onNoImage: (id: string) => emit("noImage", id),
 }));
 </script>
 
@@ -80,7 +82,7 @@ const text = computed(() => ({
     >
       <PointsFigure
         :note="note"
-        :url="url"
+        :url="urlOf(note.image!)"
         :points="points"
         :width="photo.width - 48"
         :height="photo.height - 48"
@@ -88,23 +90,24 @@ const text = computed(() => ({
         :can-edit="canEdit"
         :w="w"
         @point="(line, at) => emit('point', line, at)"
-        @no-image="emit('noImage')"
+        @no-image="emit('noImage', note.image!)"
       />
     </div>
     <PhotoBox
       v-else
       :alt="note.imageAlt"
-      :url="url"
+      :url="urlOf(note.image!)"
       :fit="note.imageFit"
       :focus="note.imageFocus"
       :can-edit="canEdit"
       :w="w"
       :style="{ width: `${photo.width}px`, height: `${photo.height}px` }"
-      @take-off="emit('noImage')"
+      @take-off="emit('noImage', note.image!)"
     />
     <Slide
       :note="note"
       :theme="theme"
+      :url-of="urlOf"
       :width="words.width"
       :height="words.height"
       :can-edit="canEdit"
@@ -117,14 +120,13 @@ const text = computed(() => ({
     v-else
     :note="note"
     :theme="theme"
-    :url="url"
+    :url-of="urlOf"
     :width="width"
     :height="height"
     :can-edit="canEdit"
     :move="move"
     :w="w"
     v-bind="text"
-    @no-image="emit('noImage')"
     @point="(line, at) => emit('point', line, at)"
   />
 </template>

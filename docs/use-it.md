@@ -156,13 +156,24 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 
 ### Show an image
 
-| Layout | Write                                                                              |
-| ------ | ---------------------------------------------------------------------------------- |
-| Cover  | An image in the note, and a title: it is over the image, which fills the screen    |
-| Points | An image in the note, and a list of 1 to 8 entries: each has a number on the image |
+| Layout  | Write                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------- |
+| Cover   | An image in the note, and a title: it is over the image, which fills the screen                    |
+| Points  | An image in the note, and a list of 1 to 8 entries: each has a number on the image                 |
+| Gallery | 2 to 6 images in the note. A list gives their captions, in order: `- Office: where the day starts` |
+| Logos   | 2 to 12 images in the note, whole and all of one size. A list gives their names                    |
 
 1. Put a point where it belongs: open the note, then drag its number. Or select it with Tab and use the arrow keys; Shift moves it by 10.
    Check: the note says `- 30,40: The menu`, in percent from the left and from the top. **Undo** takes it back.
+
+### Give people their photo
+
+1. Write a list of people, then **Layout** > **People**.
+2. Add their photos to the note, all at once.
+   Check: each has a photo, in the order of the list. Who has none has their initials.
+3. To match by name, write the person's name as what the image shows: **Image** > **Images**.
+
+> Note: an image with a **Side** in **Arrange** is no photo: it is beside the people.
 
 ### Give the image its place
 
@@ -173,7 +184,7 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 4. When it fills, drag the circle to a face, or to what matters.
    Check: it is in the picture at any size of screen. By keyboard: Tab to the circle, then the arrow keys; Shift moves it by 10.
 
-> Note: on a phone, an image at the left or the right goes above the words. Cover has no side: the image is behind the words. In Points, the image is always whole.
+> Note: on a phone, an image at the left or the right goes above the words. Cover has no side: the image is behind the words. In Points, the image is always whole. Gallery and Logos have no side; Logos are always whole.
 
 ### Write it with somebody
 
@@ -186,17 +197,19 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 ### Put an image in it
 
 1. Copy an image or a screenshot, select the note, and paste. Or drop a file on the note, or select the note, then **Add an image**.
-   Check: the image is above the words. With no note selected, a paste makes a new note; so does a file dropped on an empty place.
+   Check: the image is above the words. With no note selected, a paste makes a new note; so does a file dropped on an empty place. Several files dropped there make a **Gallery**, or **Logos** past 6.
 2. Say what the image shows, for who cannot see it, then Enter. Escape leaves it empty.
 
-| To                               | Do this                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| See it large                     | Make the note larger, by its corner, or double-click the note                   |
-| Replace, describe or take it off | Select the note, then **Image**                                                 |
-| Have back an image, or its note  | **Undo**. Office keeps an image 30 days after the last note that had it lost it |
+| To                                                | Do this                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| See it large                                      | Make the note larger, by its corner, or double-click the note                   |
+| Replace, describe or take off the only one        | Select the note, then **Image**                                                 |
+| Add more                                          | Select the note, then **Image** > **Add images**; or drop several files on it   |
+| Put several in order, describe them, take one off | Select the note, then **Image** > **Images**                                    |
+| Have back an image, or its note                   | **Undo**. Office keeps an image 30 days after the last note that had it lost it |
 
-> Note: a PNG, a JPEG, a WebP or a GIF, one a note. Office makes it 1,600 pixels a side at most, and keeps the first picture of an animated one.
-> Seen from afar, a note shows its image; one with an icon shows the icon.
+> Note: a PNG, a JPEG, a WebP or a GIF, 12 a note. A layout that shows one image puts the others in a row under the words. Office makes it 1,600 pixels a side at most, and keeps the first picture of an animated one.
+> On the map, a note shows its first image, and how many more it has. Seen from afar, it shows the image; one with an icon shows the icon.
 
 ## Take a passage out of a page
 
@@ -317,6 +330,7 @@ To rename or delete one: **Present**, then **Rename or delete a story**. To chan
 | A note, its Markdown signs counted         | 2,000 characters                                                     |
 | A chart, a list or a table in a layout     | See each layout. Past it, **Layout** says how many there are         |
 | An image                                   | 25 MB when you give it. Its description, 200 characters              |
+| The images of a note                       | 12. Gallery shows 2 to 6, Logos 2 to 12                              |
 | The images of all the maps of a team       | 100                                                                  |
 | Themes that a team makes                   | 10                                                                   |
 | Stories of a map                           | 10, of 100 steps each                                                |

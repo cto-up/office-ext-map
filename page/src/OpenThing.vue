@@ -12,6 +12,7 @@ import TextView from "./TextView.vue";
 import { shownAs } from "./layouts";
 import { groundStyle, slideStyle, type Theme } from "./themes";
 import { dayOf, kindOf, type Page } from "./useFacts";
+import type { UrlOf } from "./useImages";
 
 /** An arrow of the open thing, and what is at its other end. */
 export interface Way {
@@ -32,8 +33,8 @@ const props = defineProps<{
   text?: AppPageText | null;
   card?: AppCard | null;
   column: string;
-  /** Of its image, as NoteImage has it. */
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   name: string;
   box: Box;
   width: number;
@@ -61,10 +62,11 @@ const emit = defineEmits<{
   page: [id: string];
   link: [url: string];
   press: [];
-  files: [files: File[]];
+  files: [files: File[], how: "add" | ""];
+  images: [];
   arrange: [];
   describe: [];
-  noImage: [];
+  noImage: [id: string];
   point: [line: number, at: [number, number]];
   /** A note that one has to scroll. */
   long: [is: boolean];
@@ -174,10 +176,11 @@ defineExpose({
           <ImageTool
             :note="thing"
             :w="w"
-            @files="(files) => emit('files', files)"
+            @files="(files, how) => emit('files', files, how)"
+            @images="emit('images')"
             @arrange="emit('arrange')"
             @describe="emit('describe')"
-            @take-off="emit('noImage')"
+            @take-off="thing.image && emit('noImage', thing.image)"
           />
           <ThingLook
             :thing="thing"
@@ -246,7 +249,7 @@ defineExpose({
         v-else-if="thing.type === 'note'"
         :note="thing"
         :theme="theme"
-        :url="url"
+        :url-of="urlOf"
         :width="width"
         :height="height - taken"
         :can-edit="canEdit"
@@ -256,7 +259,7 @@ defineExpose({
         @tick="(n, done) => emit('tick', n, done)"
         @page="(id) => emit('page', id)"
         @link="(url) => emit('link', url)"
-        @no-image="emit('noImage')"
+        @no-image="(id) => emit('noImage', id)"
         @long="(is) => emit('long', is)"
       />
     </div>

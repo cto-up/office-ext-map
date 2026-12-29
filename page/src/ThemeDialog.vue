@@ -7,12 +7,14 @@ import { LIMIT, type NoteEl } from "./model";
 import Pictures from "./Pictures.vue";
 import SmallSlide from "./SmallSlide.vue";
 import { THEMES, type Theme } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** The themes, each drawn with a note of the map: ours, then the team's. */
 const props = defineProps<{
   map: string;
   note: NoteEl;
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   own: Theme[];
   usedBy: (id: string) => number;
   chosen: string;
@@ -59,7 +61,7 @@ const full = computed(() => props.own.length >= LIMIT.themes);
       @pick="(id) => emit('pick', id)"
     >
       <template #default="{ choice }">
-        <SmallSlide :note="note" :theme="choice.theme" :url="url" :w="w" />
+        <SmallSlide :note="note" :theme="choice.theme" :url-of="urlOf" :w="w" />
       </template>
       <template #more="{ choice }">
         <div v-if="own.includes(choice.theme)" class="own">

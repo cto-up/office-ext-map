@@ -22,6 +22,7 @@ import {
   WORD_SIZES,
   type Theme,
 } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** One theme of the team, beside notes that change with it. Nothing is kept
  * until it is saved. */
@@ -34,7 +35,9 @@ const props = defineProps<{
   /** Who changed it since. */
   by: string;
   usedBy: number;
-  notes: { note: NoteEl; url?: string | null }[];
+  notes: NoteEl[];
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   refused: string;
   busy: boolean;
   w: Words;
@@ -101,8 +104,8 @@ const other = computed(
         <SmallSlide
           v-for="(n, i) in notes"
           :key="i"
-          :note="n.note"
-          :url="n.url"
+          :note="n"
+          :url-of="urlOf"
           :theme="drawn"
           :w="w"
         />

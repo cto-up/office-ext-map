@@ -46,7 +46,7 @@ test("a layout is chosen among pictures of the note, for everyone, and taken bac
   const drawn = f.locator('[data-id="n9"] .words');
   const before = await drawn.innerHTML();
   await choose(f);
-  await expect(picker(f).getByRole("radio")).toHaveCount(33);
+  await expect(picker(f).getByRole("radio")).toHaveCount(35);
   await expect(radio(f, "Plain")).toBeChecked();
   await expect(radio(f, "Plain")).toBeFocused();
   // Those that suit it come first, drawn; the others by name.

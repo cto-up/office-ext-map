@@ -80,7 +80,7 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       const f = await opened(page, { imageAt: at, imageFit: "fill" });
       for (const layout of ["", ...Object.keys(SAMPLES)]) {
-        if (layout === "cover") continue;
+        if (["cover", "gallery", "logos"].includes(layout)) continue;
         const text = SAMPLES[(layout || "table") as Sample];
         for (const imageSize of SIZES) {
           await change(page, { layout, text, imageSize });
@@ -119,8 +119,17 @@ test("the image has its side for itself, as large as was chosen", async ({
     { imageAt: "bottom", imageSize: "third" },
     { high: 1 / 3, top: 2 / 3 },
   );
+});
+
+test("on a phone, an image at the right goes above the words", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await is({ imageAt: "right" }, { wide: 1, top: 0 });
+  const f = await opened(page, { imageAt: "right", imageSize: "most" });
+  const got = await share(f);
+  expect(got.wide).toBeCloseTo(1, 1);
+  expect(got.top).toBeCloseTo(0, 1);
+  expect(got.high).toBeLessThan(0.5);
 });
 
 test("an image is arranged for everyone, by keyboard, and taken back", async ({
@@ -250,7 +259,7 @@ test("another image has nothing of it that must stay in view", async ({
     mimeType: "image/png",
     buffer: Buffer.from(picture(20, 20, [0, 0, 200]), "base64"),
   });
-  await f.getByRole("button", { name: "Replace" }).click();
+  await f.getByRole("button", { name: "Replace", exact: true }).click();
   await expect.poll(() => saved(page, "imageFocus")).toEqual([50, 50]);
   expect(await saved(page, "imageAt")).toBe("left");
 });

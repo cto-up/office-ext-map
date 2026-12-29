@@ -61,6 +61,8 @@ export const LIST_LIMIT: Record<ListLayout | "dialogue", [number, number]> = {
   points: [1, 8],
   dialogue: [2, 10],
 };
+/** How many images they show. */
+export const PICTURES_LIMIT = { gallery: [2, 6], logos: [2, 12] } as const;
 export const TREE_LEVELS = 3;
 export const TABLE_LIMIT = { rows: 12, columns: 6 };
 export const FLOW_LIMIT = { boxes: 14, arrows: 20 };
@@ -104,7 +106,7 @@ export type Need =
   | ("units" | "positive" | "rows" | "fewRows" | "series" | "list" | "entries")
   | ("nested" | "levels" | "colons" | "table" | "columns" | "arrows" | "boxes")
   | ("manyArrows" | "speakers" | "turns" | "meaning" | "gain" | "numbers")
-  | ("dates" | "four" | "inBox");
+  | ("dates" | "four" | "inBox" | "images" | "manyImages" | "captions");
 export const missing = (needs: Need, n?: number, max?: number): Missing => ({
   needs,
   ...(n !== undefined && { n }),
@@ -247,7 +249,7 @@ export function axesOf(r: Reading, above?: Block): [Part, Part] | undefined {
 }
 
 /** An entry with the list that is in it under its words. */
-const whole = ({ inside, ...item }: Item): Item => {
+export const whole = ({ inside, ...item }: Item): Item => {
   const { rest } = item;
   if (!inside) return item;
   const text = `${rest?.text}\n\n${inside.text}`;

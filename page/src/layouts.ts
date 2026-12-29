@@ -12,9 +12,12 @@ import {
   LISTS,
   MAX_GAIN,
   missing,
+  PICTURES_LIMIT,
   pointsOf,
   TABLE_LIMIT,
   turnsOf,
+  whole,
+  wordsOf,
   type Chart,
   type ChartData,
   type Flow,
@@ -23,7 +26,13 @@ import {
   type Point,
 } from "./figures";
 import { MIN_WORDS } from "./fit";
-import { chars, type ImageSide, type NoteEl } from "./model";
+import {
+  chars,
+  picturesOf,
+  type ImageSide,
+  type NoteEl,
+  type Picture,
+} from "./model";
 import {
   read,
   type Block,
@@ -43,6 +52,8 @@ export const LAYOUTS = [
   "image",
   "cover",
   "points",
+  "gallery",
+  "logos",
   "bars",
   "lines",
   "area",
@@ -73,6 +84,8 @@ export type Figure =
   | { chart: ChartData }
   | { items: Item[]; axes?: [Part, Part] }
   | { points: Point[] }
+  /** Of its images, in order. */
+  | { captions: Item[] }
   | { flow: Flow }
   | { table: Part };
 export interface Parts {
@@ -143,7 +156,14 @@ type Found = { figure: Figure; from: number; to: number } | Missing;
 const isOne = <T extends string>(all: readonly T[], one: string): one is T =>
   (all as readonly string[]).includes(one);
 
-function figureIn(r: Reading, layout: Layout): Found {
+const GALLERIES = ["gallery", "logos"] as const;
+/** Whether the images of the note are all that it shows. */
+export const isGallery = (
+  layout: Layout | "",
+): layout is (typeof GALLERIES)[number] => isOne(GALLERIES, layout);
+const spanOf = ({ from, to }: Block) => ({ from, to });
+
+function figureIn(r: Reading, layout: Layout, images: number): Found {
   const at = ({ from, to }: Block, figure: Figure): Found => ({
     ...{ figure, from, to },
   });
@@ -168,6 +188,12 @@ function figureIn(r: Reading, layout: Layout): Found {
   }
   const list = r.blocks.find((b) => /_list$/.test(b.kind));
   const items = list ? r.items(list) : [];
+  if (isGallery(layout)) {
+    if (items.length > images) return missing("captions", items.length, images);
+    const end = { from: r.lines.length, to: r.lines.length };
+    const captions = items.map(whole);
+    return { figure: { captions }, ...(list ? spanOf(list) : end) };
+  }
   if (layout === "flow") {
     const flow = list ? flowOf(items) : missing("arrows");
     return "needs" in flow ? flow : at(list!, { flow });
@@ -189,8 +215,12 @@ function figureIn(r: Reading, layout: Layout): Found {
   );
 }
 /** The first line of what is above the figure is large. */
-function withFigure(r: Reading, layout: Layout): Parts | Missing {
-  const found = figureIn(r, layout);
+function withFigure(
+  r: Reading,
+  layout: Layout,
+  images: number,
+): Parts | Missing {
+  const found = figureIn(r, layout, images);
   if ("needs" in found) return found;
   const { figure, from, to } = found;
   const first = r.blocks[0]!;
@@ -202,7 +232,10 @@ function withFigure(r: Reading, layout: Layout): Parts | Missing {
     under: r.part(to),
   };
 }
-const FIGURES = [...CHARTS, ...LISTS, "table", "dialogue", "flow"] as const;
+const FIGURES = [
+  ...[...CHARTS, ...LISTS, ...GALLERIES],
+  ...(["table", "dialogue", "flow"] as const),
+];
 /** Whether it draws a table, a list or lines of the note. */
 export const hasFigure = (layout: Layout | "") => isOne(FIGURES, layout);
 const PICTURED = ["image", "cover", "points"] as const;
@@ -211,11 +244,18 @@ const PICTURED = ["image", "cover", "points"] as const;
 export function partsOf(note: NoteEl, layout: Layout): Parts | Missing {
   const pictured = isOne(PICTURED, layout);
   if (pictured && !note.image) return missing("image");
+  const images = picturesOf(note).length;
+  if (isGallery(layout)) {
+    const [min, max] = PICTURES_LIMIT[layout];
+    if (images < min) return missing("images", images, min);
+    if (images > max) return missing("manyImages", images, max);
+    if (!textWords(note.text).trim()) return { figure: { captions: [] } };
+  }
   if (!textWords(note.text).trim())
     return pictured && layout !== "points" ? {} : missing("words");
   const r = read(note.text);
   const { blocks, part } = r;
-  if (hasFigure(layout)) return withFigure(r, layout);
+  if (hasFigure(layout)) return withFigure(r, layout, images);
   const cut = blocks[0]!.from + blocks[0]!.first;
   const lead = part(0, cut);
   const rest = part(cut);
@@ -268,12 +308,47 @@ export function shownAs(note: NoteEl): { layout: Layout | ""; parts: Parts } {
 /** The side of the slide its image has for itself, if any: a cover has it
  * everywhere, and with no words there is nothing beside it. */
 export const sideOf = (note: NoteEl): ImageSide | "" =>
-  note.image && note.text.trim() && shownAs(note).layout !== "cover"
+  note.image && note.text.trim() && !hasNoSide(shownAs(note).layout)
     ? (note.imageAt ?? "")
     : "";
+export const hasNoSide = (layout: Layout | "") =>
+  layout === "cover" || isGallery(layout);
 /** Whether some of the image can be cut off, so that how it is matters. */
 export const isFramed = (note: NoteEl) =>
   !!sideOf(note) ||
-  !textWords(note.text).trim() ||
-  ["cover", "image"].includes(shownAs(note).layout) ||
+  (!textWords(note.text).trim() && shownAs(note).layout !== "logos") ||
+  ["cover", "image", "gallery"].includes(shownAs(note).layout) ||
   (shownAs(note).layout === "title" && !note.icon);
+/** Whether there is anything to say of how its first image is. */
+export const canArrange = (note: NoteEl) =>
+  !!note.image && shownAs(note).layout !== "logos";
+
+const plain = (name: string) =>
+  name.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+/** The photo of each of these people: the one that is described by their
+ * name, or else the next in order. */
+export function facesOf(names: string[], pictures: Picture[]) {
+  const left = [...pictures];
+  const take = (at: number) => (at < 0 ? undefined : left.splice(at, 1)[0]);
+  const named = names.map((name) =>
+    take(left.findIndex((p) => plain(p.alt) === plain(name))),
+  );
+  const faces = named.map((face) => face ?? left.shift());
+  return { faces, left };
+}
+/** The images of a note as its layout shows them. */
+export function picturesIn(note: NoteEl): {
+  /** Of each person. */
+  faces: (Picture | undefined)[];
+  /** What the layout has no place for. */
+  others: Picture[];
+} {
+  const all = picturesOf(note);
+  const { layout, parts } = shownAs(note);
+  if (isGallery(layout)) return { faces: [], others: [] };
+  if (layout !== "people" || !parts.figure || !("items" in parts.figure))
+    return { faces: [], others: all.slice(1) };
+  const names = parts.figure.items.map((i) => wordsOf(i.head));
+  const { faces, left } = facesOf(names, sideOf(note) ? all.slice(1) : all);
+  return { faces, others: left };
+}

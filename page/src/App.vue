@@ -367,10 +367,7 @@ const samples = computed(() => {
     const { layout } = shownAs(n);
     return !seen.has(layout) && seen.add(layout);
   });
-  return all.slice(0, 3).map((note) => ({
-    note,
-    url: note.image && images.urlOf(note.image),
-  }));
+  return all.slice(0, 3);
 });
 let themeWas = "";
 function openThemes() {
@@ -985,8 +982,8 @@ async function save() {
     <ThemeDialog
       v-else-if="ask === 'theme' && map"
       :map="map.name"
-      :note="samples[0]!.note"
-      :url="samples[0]!.url"
+      :note="samples[0]!"
+      :url-of="images.urlOf"
       :own="maps.themes.value"
       :used-by="maps.usedBy"
       :chosen="theme.id"
@@ -1005,6 +1002,7 @@ async function save() {
       :by="maps.changedBy(making.from.id)"
       :used-by="maps.usedBy(making.from.id)"
       :notes="samples"
+      :url-of="images.urlOf"
       :refused="refused"
       :busy="busy"
       :w="w"

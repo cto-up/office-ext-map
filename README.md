@@ -36,6 +36,7 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | Entries of a list, by layout             | 2 to 16                                 | `LIST_LIMIT`, `BOX_LIMIT`               |
 | The fonts in the page                    | 400 KB                                  | `test/themes.spec.ts`                   |
 | Themes of a team                         | 10                                      | `LIMIT.themes` in `page/src/model.ts`   |
+| Images of a note; in Gallery; in Logos   | 12; 2 to 6; 2 to 12                     | `LIMIT.images`, `PICTURES_LIMIT`        |
 | Images of a team's maps                  | 100, 25 MB each when given, 500 KB kept | Office itself                           |
 | A `.canvas` file                         | 1 MB                                    | `MAX_FILE`                              |
 

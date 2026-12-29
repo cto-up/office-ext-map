@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import DialogBox from "./DialogBox.vue";
 import type { Words } from "./i18n";
-import { isFramed, shownAs, sideOf } from "./layouts";
+import { hasNoSide, isFramed, isGallery, shownAs, sideOf } from "./layouts";
 import {
   IMAGE_FITS,
   IMAGE_SIDES,
@@ -14,13 +14,15 @@ import MovePoint from "./MovePoint.vue";
 import NoteImage from "./NoteImage.vue";
 import SmallSlide from "./SmallSlide.vue";
 import type { Theme } from "./themes";
+import type { UrlOf } from "./useImages";
 
 /** Where the image of a note is on its slide, how large, and what of it stays
  * in view. */
 const props = defineProps<{
   note: NoteEl;
   theme: Theme;
-  url?: string | null;
+  /** Of an image, as NoteImage has it. */
+  urlOf: UrlOf;
   w: Words;
 }>();
 const emit = defineEmits<{ close: []; arrange: [fields: Arranged] }>();
@@ -30,7 +32,7 @@ const layout = computed(() => shownAs(props.note).layout);
 const choices = computed(() => {
   const { note, w } = props;
   const all = [];
-  if (layout.value !== "cover" && note.text.trim())
+  if (!hasNoSide(layout.value) && note.text.trim())
     all.push({
       field: "imageAt" as const,
       label: w.imageAt,
@@ -60,6 +62,15 @@ const choices = computed(() => {
 const framed = computed(
   () => layout.value !== "points" && isFramed(props.note),
 );
+const url = computed(() => props.urlOf(props.note.image!));
+/** With several, each is cut around its middle. */
+const focused = computed(
+  () =>
+    framed.value &&
+    !!url.value &&
+    !isGallery(layout.value) &&
+    props.note.imageFit !== "whole",
+);
 const focus = computed(
   (): [number, number] => props.note.imageFocus ?? [50, 50],
 );
@@ -78,7 +89,7 @@ const choose = (field: keyof Arranged, id: string) =>
   >
     <div class="make">
       <div class="notes" role="group" :aria-label="w.arrangeSlide">
-        <SmallSlide :note="note" :theme="theme" :url="url" :w="w" />
+        <SmallSlide :note="note" :theme="theme" :url-of="urlOf" :w="w" />
       </div>
       <div class="options">
         <fieldset v-for="c in choices" :key="c.field">
@@ -98,7 +109,7 @@ const choose = (field: keyof Arranged, id: string) =>
             {{ w.imageAtHint }}
           </p>
         </fieldset>
-        <fieldset v-if="framed && url && note.imageFit !== 'whole'">
+        <fieldset v-if="focused">
           <legend>{{ w.imageFocus }}</legend>
           <div class="focus">
             <NoteImage
