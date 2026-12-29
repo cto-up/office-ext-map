@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.17.2",
+  "version": "1.18.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -188,12 +188,13 @@
               "maximum": 1200
             },
             "layout": {
-              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns, before, ledger: its two headings side by side; ledger: gains, then costs; before: what is above them is the gain. image, cover, points: with its image beside, behind, or with numbered points, a list of '30,40: words' in percent from its top left. bars, lines, area, donut, funnel, radar: its table, names then numbers in one unit. gauge: its first line is a percentage. steps, cycle, pyramid, iceberg, people: its list, '- Name: words'. tree: a list in a list. decision: '- Case: what to do'. flow: a list of arrows, '- Request -> Review: by hand'. table: its table. dialogue: lines of 'Who: words'. callout: a warning. term: a word, then its meaning. A layout that its text does not suit is not used.",
+              "description": "How it looks once opened or presented; empty for as written. title: its first line large. statement: all of it large. number: its first line is a number, such as 42%. quote: its last paragraph says who. columns, before, ledger: its two headings side by side; ledger: gains, then costs; before: what is above them is the gain. image, cover, points: with its image beside, behind, or with numbered points, a list of '30,40: words' in percent from its top left. bars, lines, area, donut, funnel, radar: its table, names then numbers in one unit. gauge: its first line is a percentage. stats: a list of 2 to 4, '- 25 %: words'. steps, cycle, pyramid, iceberg, people: its list, '- Name: words'. timeline: a list, '- June: words'. matrix: a list of 4, from the top left to the bottom right; above it, alone, 'Effort / Value' names its axes. tree: a list in a list. decision: '- Case: what to do'. flow: a list of arrows, '- Request -> Review: by hand'. table: its table. dialogue: lines of 'Who: words'. callout: a warning. term: a word, then its meaning. A layout that its text does not suit is not used.",
               "enum": [
                 "",
                 "title",
                 "statement",
                 "number",
+                "stats",
                 "quote",
                 "columns",
                 "image",
@@ -207,6 +208,7 @@
                 "gauge",
                 "radar",
                 "steps",
+                "timeline",
                 "cycle",
                 "pyramid",
                 "iceberg",
@@ -214,6 +216,7 @@
                 "flow",
                 "before",
                 "ledger",
+                "matrix",
                 "decision",
                 "table",
                 "people",
@@ -231,6 +234,25 @@
               "description": "What its image shows, for who cannot see it.",
               "type": "string",
               "maxLength": 200
+            },
+            "imageAt": {
+              "description": "The side of the slide its image has for itself, once opened or presented, in any layout but cover; empty for where the layout puts it. On a phone, left and right are above the words.",
+              "enum": ["", "left", "right", "top", "bottom"]
+            },
+            "imageSize": {
+              "description": "How much of the slide its image takes on that side: third, half, or most for two thirds; empty for half.",
+              "enum": ["", "third", "half", "most"]
+            },
+            "imageFit": {
+              "description": "fill: its image fills its place, and its edges may be cut off. whole: nothing is. Empty: it fills when little is cut off.",
+              "enum": ["", "fill", "whole"]
+            },
+            "imageFocus": {
+              "description": "What of its image is never cut off, such as a face: percent from its left, then from its top.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "integer", "minimum": 0, "maximum": 100 }
             },
             "text": {
               "description": "Markdown: titles, bold, lists, boxes (\"- [ ] \"), tables and links.",

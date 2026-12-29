@@ -82,13 +82,14 @@ import {
   viewOn,
   type Opening,
 } from "./stage";
-import Slide from "./Slide.vue";
+import NoteSlide from "./NoteSlide.vue";
 import { nextOf, startOf, stepFrom, type Show } from "./story";
 import ThingBox from "./ThingBox.vue";
 import type { Facts } from "./useFacts";
 import { IMAGE_TYPES, type Images } from "./useImages";
 import { groundStyle, type Theme } from "./themes";
 import { put, type Maps } from "./useMaps";
+import ArrangeImage from "./ArrangeImage.vue";
 import LayoutPicker from "./LayoutPicker.vue";
 import { format, formatKeys } from "./writing";
 
@@ -1581,6 +1582,7 @@ async function addImage(file: File, id: string, at?: Point) {
           fields: {
             image: image.id,
             imageAlt: "",
+            ...(note.imageFocus && { imageFocus: [50, 50] }),
             ...(!note.image &&
               note.text.trim() && { h: withImage(note, wordsOf(note), image) }),
           },
@@ -2010,6 +2012,11 @@ const write = (t: Thing) =>
   t.type === "page" ? emit("write", t.ref) : void edit(t.id);
 /** The note whose layout is chosen. */
 const laying = ref("");
+const arranging = ref("");
+const arranged = computed(() => {
+  const t = canEdit.value ? noteOf(arranging.value) : null;
+  return t?.image ? t : null;
+});
 const placed = computed(() => (canEdit.value ? noteOf(laying.value) : null));
 /** Whether the note that is written has to be scrolled once it is open. */
 const long = ref(false);
@@ -2555,6 +2562,7 @@ defineExpose({
         :locale="app.context.locale"
         :url="urlOf(t)"
         @files="(files) => takeFiles(files, t.id)"
+        @arrange="arranging = t.id"
         @describe="describe(t.id)"
         @no-image="noImage(t.id)"
         @long="(is) => t.id === openId && (long = is)"
@@ -2662,7 +2670,7 @@ defineExpose({
       aria-hidden="true"
       :style="{ width: `${full.w}px`, height: `${full.h}px` }"
     >
-      <Slide
+      <NoteSlide
         :note="edited"
         :theme="theme"
         :url="urlOf(edited)"
@@ -2794,6 +2802,7 @@ defineExpose({
             :note="one"
             :w="w"
             @files="(files) => takeFiles(files, one!.id)"
+            @arrange="arranging = one!.id"
             @describe="describe(one!.id)"
             @take-off="noImage(one!.id)"
           />
@@ -2855,6 +2864,15 @@ defineExpose({
       :w="w"
       @pick="(layout) => patch(placed!.id, { layout })"
       @close="laying = ''"
+    />
+    <ArrangeImage
+      v-if="arranged"
+      :note="arranged"
+      :theme="theme"
+      :url="urlOf(arranged)"
+      :w="w"
+      @arrange="(fields) => patch(arranged!.id, fields)"
+      @close="arranging = ''"
     />
     <DialogBox
       v-if="replacing"

@@ -235,6 +235,16 @@ export interface RefEl extends Placed {
   /** The id in Office. No title: Office gives it when the map is looked at. */
   ref: string;
 }
+export const IMAGE_SIDES = ["left", "right", "top", "bottom"] as const;
+export type ImageSide = (typeof IMAGE_SIDES)[number];
+export const IMAGE_SIZES = ["third", "half", "most"] as const;
+export type ImageSize = (typeof IMAGE_SIZES)[number];
+export const IMAGE_FITS = ["fill", "whole"] as const;
+export type ImageFit = (typeof IMAGE_FITS)[number];
+export type Arranged = Pick<
+  NoteEl,
+  "imageAt" | "imageSize" | "imageFit" | "imageFocus"
+>;
 export interface NoteEl extends Placed {
   type: "note";
   h: number;
@@ -247,6 +257,15 @@ export interface NoteEl extends Placed {
   image?: string;
   /** What it shows, for who cannot see it. */
   imageAlt?: string;
+  /** Where it is once the note is open. Left out, or empty: where the layout
+   * puts it. */
+  imageAt?: ImageSide | "";
+  /** How much of the slide it takes there. Left out, or empty: half. */
+  imageSize?: ImageSize | "";
+  /** Left out, or empty: it fills its place when little of it is cut off. */
+  imageFit?: ImageFit | "";
+  /** What is never cut off, in percent from its top left. */
+  imageFocus?: [number, number];
   /** How it looks once open. Left out, or empty: as written. */
   layout?: Layout | "";
 }

@@ -4,8 +4,10 @@ import extension from "../extension.json" with { type: "json" };
 import {
   hasFigure,
   LAYOUTS,
+  isFramed,
   partsOf,
   shownAs,
+  sideOf,
   type Figure,
   type Layout,
   type Parts,
@@ -134,9 +136,10 @@ describe("whatever the layout", () => {
     "Before\n\n## Today\n- [ ] x\n- [x] y\n\n---\n\n## January\n- [ ] z\n\nEnd",
     "- a\n- b\n\n```\ncode\n\nmore\n```\n\n> said\n> twice\n\nwho",
     ...Object.values(SAMPLES),
+    "- a: b\n  - c\n    - d\n- [ ] e\n  - [x] f\n- 30,40: g\n  - h\n- i\n\nj",
   ];
   /** Its colons, arrows and places are drawn, and not said. */
-  const drawn = (f: Figure): string => {
+  const drawn = (f: Figure, layout: Layout): string => {
     const items = (all: Item[]): string =>
       all
         .map(
@@ -153,7 +156,12 @@ describe("whatever the layout", () => {
         ]),
       ].join(" ");
     if ("table" in f) return textWords(f.table.text);
-    return "flow" in f ? "" : items("items" in f ? f.items : f.points);
+    if ("flow" in f) return "";
+    if ("points" in f) return items(f.points);
+    const axes = f.axes?.map((a) => textWords(a.text)).join(" / ") ?? "";
+    // Only a tree draws the lists in its entries as such.
+    if (layout !== "tree") expect(f.items.flatMap((i) => i.items)).toEqual([]);
+    return `${axes} ${items(f.items)}`;
   };
   it("no word is left out, nor said twice", () => {
     const words = (s: string) => textWords(s).split(/\s+/).filter(Boolean);
@@ -170,7 +178,7 @@ describe("whatever the layout", () => {
               : p.under;
         const all = [above, p.lead, p.rest, ...(p.columns ?? [])]
           .flatMap((x) => (x ? words(x.text) : []))
-          .concat(p.figure ? words(drawn(p.figure)) : [])
+          .concat(p.figure ? words(drawn(p.figure, layout)) : [])
           .concat(hasFigure(layout) && p.under ? words(p.under.text) : []);
         const plain = (all: string[]) => all.join("").replace(/:|->|→|–/g, "");
         const typed =
@@ -201,4 +209,27 @@ it("Office takes the layouts there are, and no other", () => {
   expect(note.properties.layout.enum).toEqual(["", ...LAYOUTS]);
   expect(note.required).not.toContain("layout");
   expect(note.additionalProperties).toBe(false);
+});
+
+describe("the side of an image", () => {
+  const of = (more: Partial<NoteEl>, text = "One\n\ntwo") =>
+    note(text, { image: "i", imageAt: "left", ...more });
+  it("is in every layout but a cover", () => {
+    for (const layout of ["", "title", "image", "quote"] as const)
+      expect(sideOf(of({ layout })), layout).toBe("left");
+    expect(sideOf(of({ layout: "cover" }))).toBe("");
+  });
+  it("needs an image, words, and to be chosen", () => {
+    expect(sideOf(of({ image: "" }))).toBe("");
+    expect(sideOf(of({}, " "))).toBe("");
+    expect(sideOf(of({ imageAt: "" }))).toBe("");
+  });
+  it("or a place of its own lets some of it be cut off", () => {
+    const at = { imageAt: "" } as const;
+    expect(isFramed(of({}))).toBe(true);
+    expect(isFramed(of(at))).toBe(false);
+    expect(isFramed(of({ ...at, layout: "cover" }))).toBe(true);
+    expect(isFramed(of({ ...at, layout: "title" }))).toBe(true);
+    expect(isFramed(of({ ...at, layout: "title", icon: "idea" }))).toBe(false);
+  });
 });

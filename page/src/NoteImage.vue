@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { Words } from "./i18n";
-import type { NoteEl } from "./model";
 
 /** The image of a note, whole. */
 defineProps<{
-  note: NoteEl;
+  /** What it shows. */
+  alt?: string;
   /** Null: Office no longer has it. Undefined: not read yet. */
   url?: string | null;
   canEdit: boolean;
@@ -29,7 +29,7 @@ defineEmits<{ takeOff: [] }>();
     v-else-if="url"
     class="picture"
     :src="url"
-    :alt="note.imageAlt || w.image"
+    :alt="alt || w.image"
     decoding="async"
     draggable="false"
   />

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
+import { cut, slideOf } from "./cut";
 import { PICTURED, picture, SAMPLES, type Sample } from "./figures.sample";
 import { openOffice, uuid } from "./office";
 import { cards, docs, elements } from "./sample";
@@ -34,38 +35,6 @@ async function opened(page: Page, text: string, layout: string, more = {}) {
   await still(ana!);
   return ana!;
 }
-const slideOf = (f: FrameLocator) => f.locator(".sheet .slide");
-/** What is wider than its place, or cut in the middle of a word. */
-const cut = (f: FrameLocator) =>
-  slideOf(f).evaluate((slide) => {
-    const out: string[] = [];
-    const s = slide.getBoundingClientRect();
-    if (slide.scrollWidth > slide.clientWidth + 1)
-      out.push(
-        ...[...slide.querySelectorAll("*")]
-          .filter((e) => !e.closest(".sr, .f-rulers, .text-table *"))
-          .filter((e) => e.getBoundingClientRect().right > s.right + 1)
-          .map((e) => `<${e.tagName} class="${e.className}"> is outside`),
-      );
-    const walk = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
-    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-      const el = t.parentElement!;
-      if (el.closest(".sr, .f-rulers, .text-table") || !(t as Text).data.trim())
-        continue;
-      for (const m of (t as Text).data.matchAll(/[\p{L}\p{N}]+/gu)) {
-        const r = document.createRange();
-        r.setStart(t, m.index);
-        r.setEnd(t, m.index + m[0].length);
-        const boxes = r.getClientRects();
-        const b = r.getBoundingClientRect();
-        if (boxes.length > 1 && boxes[0]!.top !== boxes[1]!.top)
-          out.push(`${m[0]} is in two`);
-        if (b.left < s.left - 1 || b.right > s.right + 1)
-          out.push(`${m[0]} is outside`);
-      }
-    }
-    return out;
-  });
 const list = (
   n: number,
   entry = (i: number) => `Entry number ${i + 1}: what it is`,
@@ -82,6 +51,9 @@ const table = (rows: number, series: number) =>
   ].join("\n");
 /** As much as each can hold. */
 const FULL: Partial<Record<Sample, string>> = {
+  stats: list(4, (i) => `${i}2,345,678 km: what it is, in a few words`),
+  timeline: list(8, (i) => `September 202${i}: what everybody does`),
+  matrix: `Effort / Value\n\n${list(4, (i) => `Box number ${i}: as follows\n${list(6, (j) => `entry ${j}`).replace(/^/gm, "  ")}`)}`,
   bars: table(12, 3),
   lines: table(24, 3),
   area: table(24, 3),
@@ -180,8 +152,8 @@ test("boxes are ticked and links followed in each shape", async ({ page }) => {
   const f = await opened(page, text, "steps");
   let links = 0;
   for (const layout of [
-    ...["steps", "cycle", "pyramid", "iceberg", "decision", "people"],
-    ...["dialogue", "points", "tree"],
+    ...["steps", "timeline", "cycle", "pyramid", "iceberg", "decision"],
+    ...["people", "dialogue", "points", "tree"],
   ]) {
     const typed = layout === "tree" ? `${text}  - d` : text;
     await change(page, { layout, text: typed });

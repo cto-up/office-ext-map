@@ -171,7 +171,7 @@ watch(
       <template v-if="!editing">
         <NoteImage
           v-if="thing.image"
-          :note="thing"
+          :alt="thing.imageAlt"
           :url="url"
           :can-edit="canEdit"
           :w="w"

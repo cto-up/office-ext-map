@@ -13,6 +13,12 @@ export const SAMPLES = {
   gauge: "68%\n\nof the teams come back every week",
   radar:
     "# Us and them\n\n| What counts | Us | Them |\n|---|---|---|\n| Price | 4 | 3 |\n| Speed | 5 | 2 |\n| Support | 4 | 4 |\n| Privacy | 5 | 1 |\n| Integrations | 2 | 5 |",
+  stats:
+    "# One month with one team\n\n- 25 %: of the time went to looking for a file\n- 48 %: fewer meetings\n- 5 min: for the report, not 6 h",
+  timeline:
+    "# In six months, everybody\n\n- January: one team, on a real project\n- March: three teams, and their guests\n- May: the old tools are read only\n- June: everybody",
+  matrix:
+    "# What to do first\n\nEffort / Value\n\n- Do now: the search, the templates\n- Plan: the mobile app\n- If there is time: the colours\n- Leave: the old reports",
   steps:
     "# Start small\n\n1. One team: the one that asks\n2. One month: a real project, not a test\n3. Everybody: once the first team says so",
   cycle:

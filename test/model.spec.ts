@@ -11,6 +11,9 @@ import {
   WORD_SIZES,
 } from "../page/src/themes";
 import {
+  IMAGE_FITS,
+  IMAGE_SIDES,
+  IMAGE_SIZES,
   around,
   beyond,
   boxOf,
@@ -229,7 +232,15 @@ it("a note is made for its image, and grows by what the image takes", () => {
   expect(withImage({ w: 1200, h: 1190 }, 900, wide)).toBe(1200);
 });
 it("an image has the lengths that Office lets in", () => {
-  const { image, imageAlt } = extension.apps[0]!.elements.note.properties;
+  const { image, imageAlt, imageAt, imageSize, imageFit, imageFocus } =
+    extension.apps[0]!.elements.note.properties;
+  expect(imageAt.enum).toEqual(["", ...IMAGE_SIDES]);
+  expect(imageSize.enum).toEqual(["", ...IMAGE_SIZES]);
+  expect(imageFit.enum).toEqual(["", ...IMAGE_FITS]);
+  expect(imageFocus).toMatchObject({
+    ...{ minItems: 2, maxItems: 2 },
+    items: { type: "integer", minimum: 0, maximum: 100 },
+  });
   expect(image.maxLength).toBe(36);
   expect(imageAlt.maxLength).toBe(LIMIT.alt);
   expect(extension.apps[0]!.elements.note.required).not.toContain("image");

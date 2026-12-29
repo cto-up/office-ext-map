@@ -10,12 +10,14 @@ import { IMAGE_TYPES } from "./useImages";
 defineProps<{ note: NoteEl; w: Words }>();
 const emit = defineEmits<{
   files: [files: File[]];
+  arrange: [];
   describe: [];
   takeOff: [];
 }>();
 const field = useTemplateRef<HTMLInputElement>("field");
 function pick(what: string) {
-  if (what === "describe") emit("describe");
+  if (what === "arrange") emit("arrange");
+  else if (what === "describe") emit("describe");
   else if (what === "off") emit("takeOff");
   else field.value?.click();
 }
@@ -32,6 +34,7 @@ function picked() {
     class="square"
     :label="w.image"
     :choices="[
+      { id: 'arrange', label: w.arrangeImage },
       { id: 'describe', label: w.describeImage },
       { id: 'replace', label: w.replaceImage },
       { id: 'off', label: w.takeOffImage },

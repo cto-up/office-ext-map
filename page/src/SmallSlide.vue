@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Words } from "./i18n";
 import type { NoteEl } from "./model";
-import Slide from "./Slide.vue";
+import NoteSlide from "./NoteSlide.vue";
 import { shownAs } from "./layouts";
 import { slideStyle, type Theme } from "./themes";
 
@@ -35,7 +35,7 @@ onBeforeUnmount(() => watcher.disconnect());
         { width: `${W}px`, height: `${H}px`, scale: k },
       ]"
     >
-      <Slide
+      <NoteSlide
         :note="note"
         :theme="theme"
         :url="url"

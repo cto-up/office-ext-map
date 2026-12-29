@@ -22,6 +22,8 @@ export interface Item {
   head: Part;
   rest?: Part;
   items: Item[];
+  /** Those of the list in it, as they are written. */
+  inside?: Part;
   /** The line it starts on, and what it says. */
   line: number;
   own: string;
@@ -97,32 +99,33 @@ export function read(text: string): Reading {
     boxes,
   });
   const before = (line: number) => boxesIn(lines.slice(0, line).join("\n"));
-  const itemOf = (from: number, to: number, items: Item[]): Item => {
-    const [start, ...more] = lines.slice(from, to) as [string, ...string[]];
+  const itemOf = (from: number, end: number, to: number, items: Item[]) => {
+    const [start, ...more] = lines.slice(from, end) as [string, ...string[]];
     const mark = MARK.exec(start)?.[0] ?? "";
     const own = start.slice(mark.length);
     // Without its bullet, which only a box needs.
     const bullet = BOX.test(own) ? "- " : "";
     const cut = atColon(own);
-    const under = more.map((l) => {
+    const nearer = (l: string) => {
       const blank = l.length - l.trimStart().length;
       return l.slice(Math.min(blank, mark.length));
-    });
+    };
+    const under = more.map(nearer);
     const boxes = before(from);
+    const inside = lines.slice(end, to).map(nearer).join("\n").trim();
+    const item = {
+      ...{ items, line: from, own },
+      ...(inside && { inside: piece(inside, before(end)) }),
+    };
     if (!cut) {
       const all = [own, ...under.map((l) => (bullet && l ? `  ${l}` : l))];
-      return {
-        head: piece(bullet + all.join("\n"), boxes),
-        items,
-        line: from,
-        own,
-      };
+      return { ...item, head: piece(bullet + all.join("\n"), boxes) };
     }
     const rest = [cut[1], ...under].join("\n").trim();
     return {
+      ...item,
       head: piece(bullet + cut[0], boxes),
       ...(rest && { rest: piece(rest, boxes + (bullet ? 1 : 0)) }),
-      ...{ items, line: from, own },
     };
   };
   return {
@@ -153,7 +156,7 @@ export function read(text: string): Reading {
             inside.push(...more);
             i = at;
           }
-          all.push(itemOf(from, end, inside));
+          all.push(itemOf(from, end, to, inside));
         }
         return [all, i];
       };

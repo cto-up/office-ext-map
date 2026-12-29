@@ -4,7 +4,6 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
-  ref,
   useTemplateRef,
   watch,
 } from "vue";
@@ -17,6 +16,7 @@ import Icon from "./Icon.vue";
 import { hasFigure, shownAs, SIZES } from "./layouts";
 import type { NoteEl } from "./model";
 import NoteImage from "./NoteImage.vue";
+import PhotoBox from "./PhotoBox.vue";
 import PointsFigure from "./PointsFigure.vue";
 import ShapeFigure from "./ShapeFigure.vue";
 import SlideText from "./SlideText.vue";
@@ -33,6 +33,8 @@ const props = defineProps<{
   canEdit: boolean;
   /** The points of its image can be moved. */
   move?: boolean;
+  /** Its image is beside this, not in it. */
+  apart?: boolean;
   w: Words;
 }>();
 const emit = defineEmits<{
@@ -50,12 +52,15 @@ const shown = computed(() => shownAs(props.note));
 const layout = computed(() => shown.value.layout);
 const parts = computed(() => shown.value.parts);
 const figure = computed(() => parts.value.figure);
-const narrow = computed(() => props.width < 600);
+/** Beside an image, less room is left at the edges. */
+const narrow = computed(() => props.width < (props.apart ? 760 : 600));
+const pictured = computed(() => !!props.note.image && !props.apart);
 /** The icon and the image, each beside the words or among them. */
 const beside = computed(() => {
-  const { icon, image } = props.note;
-  if (["image", "cover", "points"].includes(layout.value)) return "image";
-  return layout.value === "title" ? (icon ? "icon" : image && "image") : "";
+  const is = layout.value;
+  if (is === "title" && props.note.icon) return "icon";
+  if (["image", "cover", "points"].includes(is)) return "image";
+  return is === "title" && pictured.value ? "image" : "";
 });
 const paint = computed(() =>
   paintOf(props.theme, props.note.color, layout.value),
@@ -118,20 +123,6 @@ watch(
   ],
   () => void nextTick(settle),
 );
-/** Whether an image fills its place with little of it cut off. */
-const fills = ref(false);
-function loaded(e: Event) {
-  const img = e.target as HTMLImageElement;
-  const at = img.closest(".beside");
-  if (at) {
-    const [a, b] = [
-      img.naturalWidth / img.naturalHeight,
-      at.clientWidth / at.clientHeight,
-    ];
-    fills.value = Math.min(a, b) / Math.max(a, b) > 0.8;
-  }
-  settle();
-}
 /** The same keys would else go to the next thing. */
 const scrolls = (e: KeyboardEvent) =>
   /^Arrow(Left|Right)$/.test(e.key) &&
@@ -157,7 +148,7 @@ onBeforeUnmount(() =>
       { narrow },
     ]"
     :style="{ '--room': `${height}px` }"
-    @load.capture="loaded"
+    @load.capture="settle"
     @keydown="scrolls"
   >
     <span
@@ -202,7 +193,7 @@ onBeforeUnmount(() =>
       </svg>
     </div>
     <div
-      v-if="!parts.columns || parts.under || note.icon || note.image"
+      v-if="!parts.columns || parts.under || note.icon || pictured"
       class="words"
       :style="
         layout === 'callout' ? columnStyle(paint.area, paint.ink) : undefined
@@ -212,8 +203,8 @@ onBeforeUnmount(() =>
         ><span>“</span></span
       >
       <NoteImage
-        v-if="note.image && beside !== 'image'"
-        :note="note"
+        v-if="pictured && beside !== 'image'"
+        :alt="note.imageAlt"
         :url="url"
         :can-edit="canEdit"
         :w="w"
@@ -247,6 +238,7 @@ onBeforeUnmount(() =>
       <ShapeFigure
         v-else-if="figure && 'items' in figure"
         :items="figure.items"
+        :axes="figure.axes"
         :shape="layout as InstanceType<typeof ShapeFigure>['$props']['shape']"
         :paint="paint"
         :tones="tones"
@@ -285,7 +277,7 @@ onBeforeUnmount(() =>
         {{ w.noteEmpty }}
       </p>
     </div>
-    <div v-if="figure && 'points' in figure" class="beside f-image">
+    <div v-if="figure && 'points' in figure && !apart" class="beside f-image">
       <PointsFigure
         :note="note"
         :url="url"
@@ -300,19 +292,24 @@ onBeforeUnmount(() =>
       />
     </div>
     <div
-      v-else-if="['title', 'image', 'cover'].includes(layout)"
+      v-else-if="
+        layout === 'title' && (beside === 'icon' || !(beside || apart))
+      "
       class="beside"
-      :class="[beside || 'bare', { fills }]"
+      :class="beside || 'bare'"
     >
-      <Icon v-if="beside === 'icon'" class="mark" :name="note.icon || 'icon'" />
-      <NoteImage
-        v-else-if="beside"
-        :note="note"
-        :url="url"
-        :can-edit="canEdit"
-        :w="w"
-        @take-off="emit('noImage')"
-      />
+      <Icon v-if="beside" class="mark" :name="note.icon || 'icon'" />
     </div>
+    <PhotoBox
+      v-else-if="beside === 'image' && !apart && !figure"
+      class="beside image"
+      :alt="note.imageAlt"
+      :url="url"
+      :fit="note.imageFit || (layout === 'cover' ? 'fill' : '')"
+      :focus="note.imageFocus"
+      :can-edit="canEdit"
+      :w="w"
+      @take-off="emit('noImage')"
+    />
   </div>
 </template>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { textWords } from "office-ext-sdk/text";
 import { computed } from "vue";
-import { initials } from "./figures";
+import { initials, wordsOf } from "./figures";
 import Icon from "./Icon.vue";
 import type { Item, Part } from "./reading";
 import SlideText from "./SlideText.vue";
@@ -10,8 +9,20 @@ import { columnStyle, toneOn, type Paint, type Tone } from "./themes";
 /** The entries of a list, in a shape that says how they hold together. */
 const props = defineProps<{
   items: Item[];
+  /** Of a matrix: what goes along it, and up it. */
+  axes?: [Part, Part];
   shape:
-    | ("steps" | "cycle" | "pyramid" | "iceberg" | "tree" | "decision")
+    | (
+        | "stats"
+        | "timeline"
+        | "matrix"
+        | "steps"
+        | "cycle"
+        | "pyramid"
+        | "iceberg"
+        | "tree"
+        | "decision"
+      )
     | ("people" | "dialogue");
   paint: Paint;
   tones: (n: number) => Tone[];
@@ -26,7 +37,14 @@ const onMark = computed(() => {
   const { back, ink } = toneOn(props.paint.mark);
   return columnStyle(back, ink);
 });
-const wordsOf = (p: Part) => textWords(p.text.replace(/^- /, "")).trim();
+
+/** Of the longest number, for all to be of one size. */
+const long = computed(() =>
+  Math.max(4, ...props.items.map((i) => [...wordsOf(i.head)].length)),
+);
+/** With more, they are above the line and below it in turn. */
+const ON_ONE_SIDE = 4;
+const inTurn = computed(() => !props.narrow && n.value > ON_ONE_SIDE);
 
 const across = computed(() => {
   if (props.narrow) return 1;
@@ -126,6 +144,59 @@ const isFirst = (i: Item) =>
       </div>
     </li>
   </ol>
+
+  <ul
+    v-else-if="shape === 'stats'"
+    class="figure f-stats"
+    :style="{ '--across': narrow ? 1 : n, '--long': long }"
+  >
+    <li v-for="(item, i) in items" :key="i">
+      <SlideText class="f-count" :part="item.head" v-bind="text" />
+      <SlideText v-if="item.rest" :part="item.rest" v-bind="text" />
+    </li>
+  </ul>
+
+  <ol
+    v-else-if="shape === 'timeline'"
+    class="figure f-timeline"
+    :class="{ 'f-in-turn': inTurn }"
+    :style="{ '--across': narrow ? 1 : inTurn ? n + 1 : n }"
+  >
+    <li v-for="(item, i) in items" :key="i" :style="{ '--nth': i + 1 }">
+      <SlideText class="f-name" :part="item.head" v-bind="text" />
+      <SlideText v-if="item.rest" :part="item.rest" v-bind="text" />
+    </li>
+  </ol>
+
+  <div
+    v-else-if="shape === 'matrix'"
+    class="figure f-matrix"
+    :class="{ 'f-axes': axes }"
+  >
+    <template v-if="axes">
+      <SlideText class="f-up" :part="axes[1]" v-bind="text" />
+      <SlideText class="f-along" :part="axes[0]" v-bind="text" />
+    </template>
+    <ul>
+      <li v-for="(item, i) in items" :key="i" :style="onArea">
+        <svg v-if="narrow" viewBox="0 0 22 22" aria-hidden="true">
+          <rect
+            v-for="k in 4"
+            :key="k"
+            :class="{ on: k === i + 1 }"
+            :x="k % 2 ? 1 : 12"
+            :y="k < 3 ? 1 : 12"
+            width="9"
+            height="9"
+          />
+        </svg>
+        <div>
+          <SlideText class="f-name" :part="item.head" v-bind="text" />
+          <SlideText v-if="item.rest" :part="item.rest" v-bind="text" />
+        </div>
+      </li>
+    </ul>
+  </div>
 
   <div v-else-if="shape === 'cycle'" class="figure f-cycle f-split">
     <div class="f-round" aria-hidden="true">

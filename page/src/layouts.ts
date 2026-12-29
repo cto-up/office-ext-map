@@ -2,10 +2,12 @@
  * Markdown. No word is ever left out. */
 import { textWords } from "office-ext-sdk/text";
 import {
+  axesOf,
   cellsOf,
   chartOf,
   CHARTS,
   flowOf,
+  isNumber,
   listOf,
   LISTS,
   MAX_GAIN,
@@ -21,7 +23,7 @@ import {
   type Point,
 } from "./figures";
 import { MIN_WORDS } from "./fit";
-import { chars, type NoteEl } from "./model";
+import { chars, type ImageSide, type NoteEl } from "./model";
 import {
   read,
   type Block,
@@ -35,6 +37,7 @@ export const LAYOUTS = [
   "title",
   "statement",
   "number",
+  "stats",
   "quote",
   "columns",
   "image",
@@ -48,6 +51,7 @@ export const LAYOUTS = [
   "gauge",
   "radar",
   "steps",
+  "timeline",
   "cycle",
   "pyramid",
   "iceberg",
@@ -55,6 +59,7 @@ export const LAYOUTS = [
   "flow",
   "before",
   "ledger",
+  "matrix",
   "decision",
   "table",
   "people",
@@ -66,7 +71,7 @@ export type Layout = (typeof LAYOUTS)[number];
 
 export type Figure =
   | { chart: ChartData }
-  | { items: Item[] }
+  | { items: Item[]; axes?: [Part, Part] }
   | { points: Point[] }
   | { flow: Flow }
   | { table: Part };
@@ -83,10 +88,6 @@ export interface Parts {
   share?: number;
 }
 
-/** With its sign and its unit. */
-export const MAX_NUMBER = 12;
-const NUMBER =
-  /^[^\p{L}\p{N}]{0,3}\p{L}{0,3}[^\p{L}\p{N}]{0,3}\p{N}[\p{N}\s.,'’:/]*[^\p{N}]{0,9}$/u;
 const SHARE = /^[~≈<>≤≥]?\s?(\d{1,3}(?:[.,]\d+)?)\s?%$/;
 
 interface Size {
@@ -173,6 +174,15 @@ function figureIn(r: Reading, layout: Layout): Found {
   }
   const found = listOf(items, layout as ListLayout);
   if ("needs" in found) return found;
+  if (layout === "matrix") {
+    const above = r.blocks[r.blocks.indexOf(list!) - 1];
+    const axes = axesOf(r, above);
+    if (axes)
+      return {
+        figure: { ...found, axes },
+        ...{ from: above!.from, to: list!.to },
+      };
+  }
   return at(
     list!,
     layout === "points" ? { points: pointsOf(r, found.items) } : found,
@@ -214,7 +224,7 @@ export function partsOf(note: NoteEl, layout: Layout): Parts | Missing {
   if (layout === "number" || layout === "gauge") {
     const words = textWords(lead!.text).trim();
     const said = ["heading", "paragraph"].includes(blocks[0]!.kind);
-    const is = said && chars(words) <= MAX_NUMBER && NUMBER.test(words);
+    const is = said && isNumber(words);
     const share = parseFloat(SHARE.exec(words)?.[1]?.replace(",", ".") ?? "");
     if (layout === "gauge" && !(is && share <= 100)) return missing("percent");
     if (!is) return missing("number");
@@ -254,3 +264,16 @@ export function shownAs(note: NoteEl): { layout: Layout | ""; parts: Parts } {
   }
   return { layout: "", parts: { rest: { text: note.text, boxes: 0 } } };
 }
+
+/** The side of the slide its image has for itself, if any: a cover has it
+ * everywhere, and with no words there is nothing beside it. */
+export const sideOf = (note: NoteEl): ImageSide | "" =>
+  note.image && note.text.trim() && shownAs(note).layout !== "cover"
+    ? (note.imageAt ?? "")
+    : "";
+/** Whether some of the image can be cut off, so that how it is matters. */
+export const isFramed = (note: NoteEl) =>
+  !!sideOf(note) ||
+  !textWords(note.text).trim() ||
+  ["cover", "image"].includes(shownAs(note).layout) ||
+  (shownAs(note).layout === "title" && !note.icon);

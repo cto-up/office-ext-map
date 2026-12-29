@@ -357,3 +357,93 @@ it("each sample suits its layout", () => {
   for (const [layout, text] of Object.entries(SAMPLES))
     expect(of(text, layout as Sample), layout).not.toHaveProperty("needs");
 });
+
+describe("key figures", () => {
+  const n = (count: number, number = "25 %") =>
+    of(
+      list(count, () => `${number}: words`),
+      "stats",
+    );
+  it("are 2 to 4", () => {
+    expect(n(1)).toEqual({ needs: "list", n: 2 });
+    expect(n(2)).toHaveProperty("figure");
+    expect(n(4)).toHaveProperty("figure");
+    expect(n(5)).toEqual({ needs: "entries", n: 5, max: 4 });
+  });
+  it("each have a number of 12 characters at most, and their words", () => {
+    const missing = { needs: "numbers", n: 0, max: 12 };
+    expect(n(2, "1,234,567 km")).toHaveProperty("figure");
+    expect(n(2, "12,345,678 km")).toEqual(missing);
+    expect(n(2, "**48 %**")).toHaveProperty("figure");
+    expect(n(2, "Half")).toEqual(missing);
+    expect(of("- 25 %\n- 48 %", "stats")).toEqual(missing);
+  });
+});
+
+it("a timeline has 2 to 8 entries, each with its date and its words", () => {
+  const n = (count: number) => of(list(count), "timeline");
+  expect(n(1)).toEqual({ needs: "list", n: 2 });
+  expect(n(2)).toHaveProperty("figure");
+  expect(n(8)).toHaveProperty("figure");
+  expect(n(9)).toEqual({ needs: "entries", n: 9, max: 8 });
+  expect(of("- June: a\n- July", "timeline")).toEqual({ needs: "dates" });
+});
+
+describe("a matrix", () => {
+  const axes = (above: string) => {
+    const parts = of(`${above}\n\n${list(4)}`, "matrix") as Parts;
+    const { axes } = parts.figure as { axes?: { text: string }[] };
+    return { axes: axes?.map(said), lead: said(parts.lead) };
+  };
+  it("has 4 entries, no more, no less", () => {
+    expect(of(list(3), "matrix")).toEqual({ needs: "four", n: 3, max: 4 });
+    expect(of(list(4), "matrix")).toHaveProperty("figure");
+    expect(of(list(5), "matrix")).toEqual({ needs: "four", n: 5, max: 4 });
+  });
+  it("has 6 entries in a box at most", () => {
+    const text = (n: number) =>
+      `${list(3)}\n- Last\n${list(n).replace(/^/gm, "  ")}`;
+    expect(of(text(6), "matrix")).toHaveProperty("figure");
+    expect(of(text(7), "matrix")).toEqual({ needs: "inBox", n: 7, max: 6 });
+  });
+  it("takes the names of its axes from the line above it", () => {
+    expect(axes("# Do first\n\nEffort / Value")).toEqual({
+      axes: ["Effort", "Value"],
+      lead: "Do first",
+    });
+    expect(axes("Effort / Value")).toEqual({
+      axes: ["Effort", "Value"],
+      lead: undefined,
+    });
+  });
+  it("leaves any other line where it is", () => {
+    const long = "é".repeat(30);
+    expect(axes(`${long} / Value`).axes).toEqual([long, "Value"]);
+    for (const line of [
+      `${long}é / Value`,
+      ...["and/or", "a / b / c", "# Effort / Value", "One\nEffort / Value"],
+    ])
+      expect(axes(line).axes, line).toBeUndefined();
+  });
+});
+
+it("a list in an entry is under its words, but in a tree", () => {
+  const text = "- a: one\n  - [ ] in a\n- b: two\n- c: three\n- d: four";
+  for (const layout of [
+    ...["steps", "timeline", "cycle", "pyramid", "iceberg", "matrix"],
+    ...["decision", "people", "dialogue"],
+  ] as Layout[]) {
+    const [a] = figure<{ items: Item[] }>(text, layout).items;
+    expect(said(a!.rest), layout).toMatch(/^one\s+in a$/);
+    expect(a!.rest!.boxes).toBe(0);
+  }
+  const [point] = figure<{ points: Point[] }>(
+    text.replace("a: one", "30,40: one"),
+    "points",
+  ).points;
+  expect(said(point!.head)).toBe("one");
+  expect(said(point!.rest)).toBe("in a");
+  expect(said(figure<{ items: Item[] }>(text, "tree").items[0]!.rest)).toBe(
+    "one",
+  );
+});

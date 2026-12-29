@@ -1686,7 +1686,15 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
 .slide.narrow > .beside > .mark {
   width: calc(var(--room) * 0.26);
 }
-.slide .beside > .picture {
+.photo {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: clip;
+  background: var(--area);
+}
+.photo > .picture {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1696,8 +1704,33 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
   margin: 0;
   object-fit: contain;
 }
-.beside.fills > .picture {
+.photo.fills > .picture {
   object-fit: cover;
+  object-position: var(--focus, 50% 50%);
+}
+/* The image on a side of its own, the layout in all the rest */
+.split {
+  display: flex;
+}
+.split > .photo {
+  position: sticky;
+  top: 0;
+}
+.split > .slide {
+  flex: 1;
+  min-width: 0;
+}
+.split.at-right {
+  flex-direction: row-reverse;
+}
+.split.at-top {
+  flex-direction: column;
+}
+.split.at-bottom {
+  flex-direction: column-reverse;
+}
+.split:is(.at-top, .at-bottom) > .photo {
+  position: relative;
 }
 .as-statement {
   text-align: center;
@@ -1757,7 +1790,7 @@ dialog .seg button[aria-pressed="true"]:not(:disabled):is(:hover, *) {
 .column {
   padding: 72px var(--pad);
 }
-.narrow .column {
+.slide.narrow .column {
   padding-block: 28px;
 }
 .column:last-child {
@@ -2090,6 +2123,78 @@ dialog [aria-disabled="true"] {
   border: 0;
   background: none;
   cursor: pointer;
+}
+.make .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.make .chips label {
+  position: relative;
+  cursor: pointer;
+}
+.make .chips input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.make .chips span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 22px;
+}
+.make .chips input:checked + span {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--mark);
+  font-weight: 600;
+}
+.make .chips input:focus-visible + span {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 5px;
+}
+.make .options p.small {
+  margin: 8px 0 0;
+}
+.focus {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+.focus > .picture {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 260px;
+  margin: 0;
+  border-radius: 6px;
+}
+/* Seen on any image: black, white, black. */
+.focus > .eye {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: none;
+  box-shadow:
+    0 0 0 2px #000,
+    inset 0 0 0 2px #000;
+  translate: -50% -50%;
+  cursor: grab;
+  touch-action: none;
+}
+.focus > .eye:active {
+  cursor: grabbing;
+}
+.arranging .make .notes {
+  display: block;
 }
 @media (min-width: 640px) {
   .make {

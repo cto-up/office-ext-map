@@ -32,7 +32,8 @@ An extension of Office: a team's notebook pages, cards and notes on one canvas, 
 | Things and arrows of a map               | 300 and 500                             | `LIMIT.things`, `LIMIT.arrows`          |
 | Stories of a map, and their steps        | 10 and 100                              | `LIMIT.stories`, `LIMIT.steps`          |
 | A note; a name; what an image shows      | 2,000, 80 and 200 characters            | `LIMIT.note`, `LIMIT.name`, `LIMIT.alt` |
-| The number of the layout Number          | 12 characters                           | `MAX_NUMBER`                            |
+| The number of Number and Key figures     | 12 characters                           | `MAX_NUMBER`                            |
+| Entries of a list, by layout             | 2 to 16                                 | `LIST_LIMIT`, `BOX_LIMIT`               |
 | The fonts in the page                    | 400 KB                                  | `test/themes.spec.ts`                   |
 | Themes of a team                         | 10                                      | `LIMIT.themes` in `page/src/model.ts`   |
 | Images of a team's maps                  | 100, 25 MB each when given, 500 KB kept | Office itself                           |

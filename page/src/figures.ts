@@ -34,7 +34,10 @@ export const CHART_LIMIT: Record<
   radar: { rows: [3, 8], series: 3 },
 };
 export const LISTS = [
+  "stats",
   "steps",
+  "timeline",
+  "matrix",
   "cycle",
   "pyramid",
   "iceberg",
@@ -45,7 +48,10 @@ export const LISTS = [
 ] as const;
 export type ListLayout = (typeof LISTS)[number];
 export const LIST_LIMIT: Record<ListLayout | "dialogue", [number, number]> = {
+  stats: [2, 4],
   steps: [2, 6],
+  timeline: [2, 8],
+  matrix: [4, 4],
   cycle: [3, 6],
   pyramid: [2, 6],
   iceberg: [2, 6],
@@ -59,6 +65,10 @@ export const TREE_LEVELS = 3;
 export const TABLE_LIMIT = { rows: 12, columns: 6 };
 export const FLOW_LIMIT = { boxes: 14, arrows: 20 };
 export const MAX_GAIN = 40;
+/** With its sign and its unit. */
+export const MAX_NUMBER = 12;
+/** Of a matrix: the entries in one of its boxes, and the name of an axis. */
+export const BOX_LIMIT = { entries: 6, axis: 30 };
 
 export interface Series {
   name: string;
@@ -93,7 +103,8 @@ export type Need =
   | ("words" | "number" | "headings" | "image" | "percent" | "figures")
   | ("units" | "positive" | "rows" | "fewRows" | "series" | "list" | "entries")
   | ("nested" | "levels" | "colons" | "table" | "columns" | "arrows" | "boxes")
-  | ("manyArrows" | "speakers" | "turns" | "meaning" | "gain");
+  | ("manyArrows" | "speakers" | "turns" | "meaning" | "gain" | "numbers")
+  | ("dates" | "four" | "inBox");
 export const missing = (needs: Need, n?: number, max?: number): Missing => ({
   needs,
   ...(n !== undefined && { n }),
@@ -101,6 +112,12 @@ export const missing = (needs: Need, n?: number, max?: number): Missing => ({
 });
 
 // ---- Numbers
+
+const SAID_NUMBER =
+  /^[^\p{L}\p{N}]{0,3}\p{L}{0,3}[^\p{L}\p{N}]{0,3}\p{N}[\p{N}\s.,'’:/]*[^\p{N}]{0,9}$/u;
+/** Whether these words are one number, short enough to be drawn large. */
+export const isNumber = (words: string) =>
+  [...words].length <= MAX_NUMBER && SAID_NUMBER.test(words);
 
 const NUMBER =
   /^([^\d+\-−]*)([+\-−]?)\s*([^\d]*?)(\d(?:[\d\s.,'’]*\d)?)([^\d]*)$/u;
@@ -214,22 +231,63 @@ export function chartOf(rows: string[][], chart: Chart): ChartData | Missing {
 
 // ---- Lists
 
+/** What the first words of an entry say, without the box before them. */
+export const wordsOf = (p: Part) => textWords(p.text.replace(/^- /, "")).trim();
+/** "Effort / Value", alone above a matrix: along it, then up it. */
+export function axesOf(r: Reading, above?: Block): [Part, Part] | undefined {
+  if (above?.kind !== "paragraph" || above.to - above.from > 1) return;
+  const names = r.lines[above.from]!.split(/\s+\/\s+/);
+  const fit = (name: string) => {
+    const n = [...textWords(name).trim()].length;
+    return n > 0 && n <= BOX_LIMIT.axis;
+  };
+  if (names.length !== 2 || !names.every(fit)) return;
+  const [x, y] = names as [string, string];
+  return [r.piece(x.trim()), r.piece(y.trim())];
+}
+
+/** An entry with the list that is in it under its words. */
+const whole = ({ inside, ...item }: Item): Item => {
+  const { rest } = item;
+  if (!inside) return item;
+  const text = `${rest?.text}\n\n${inside.text}`;
+  return {
+    ...item,
+    rest: rest ? { text, boxes: rest.boxes } : inside,
+    items: [],
+  };
+};
 export function listOf(
   items: Item[],
   layout: ListLayout,
 ): { items: Item[] } | Missing {
   const [min, max] = LIST_LIMIT[layout];
   const n = layout === "tree" ? countOf(items) : items.length;
+  if (layout === "matrix" && n !== min) return missing("four", n, min);
   if (n < min) return missing("list", min);
   if (n > max) return missing("entries", n, max);
   if (layout === "tree") {
     const levels = levelsOf(items);
     if (levels < 2) return missing("nested");
     if (levels > TREE_LEVELS) return missing("levels", levels, TREE_LEVELS);
+    return { items };
   }
-  if (layout === "decision" && items.some((i) => !i.rest))
+  if (layout === "matrix") {
+    const most = Math.max(...items.map((i) => countOf(i.items)));
+    if (most > BOX_LIMIT.entries)
+      return missing("inBox", most, BOX_LIMIT.entries);
+  }
+  const all = items.map(whole);
+  if (layout === "decision" && all.some((i) => !i.rest))
     return missing("colons");
-  return { items };
+  if (layout === "timeline" && all.some((i) => !i.rest))
+    return missing("dates");
+  if (
+    layout === "stats" &&
+    all.some((i) => !i.rest || !isNumber(wordsOf(i.head)))
+  )
+    return missing("numbers", 0, MAX_NUMBER);
+  return { items: all };
 }
 
 /** "Lea Martin" is LM, "Jean-Luc" is JL. */
@@ -343,6 +401,7 @@ export function turnsOf(
         });
       }
     }
+  items = items.map(whole);
   if (items.some((i) => !i.rest)) return missing("speakers");
   if (items.length < min) return missing("speakers");
   if (items.length > max) return missing("turns", items.length, max);

@@ -106,6 +106,21 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 
 > Note: `1 200`, `1,200`, `12,5 %`, `€3.2M` and `800 k€` are read as numbers. `1.200` is one and two tenths. An empty cell is allowed in Bars and Lines.
 
+### Show key figures
+
+1. Write a list of 2 to 4 entries: a number of at most 12 characters, a colon, then what it is.
+
+   ```
+   # One month with one team
+
+   - 25 %: of the time went to looking for a file
+   - 48 %: fewer meetings
+   - 5 min: for the report, not 6 h
+   ```
+
+2. Select **Layout**, then **Key figures**.
+   Check: the numbers are side by side, all of one size; on a phone, one above the other.
+
 ### Show a list as a drawing
 
 1. Write a list. In an entry, what is before the first colon is in bold: `- Plan: Monday, half an hour`.
@@ -114,6 +129,7 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Layout          | Write                                                                 | Entries              |
 | --------------- | --------------------------------------------------------------------- | -------------------- |
 | Steps           | What comes after what                                                 | 2 to 6               |
+| Timeline        | `- June: the first pilot`. The date is any words; the order is yours  | 2 to 8               |
 | Cycle           | What starts again                                                     | 3 to 6               |
 | Pyramid         | The top first                                                         | 2 to 6               |
 | Iceberg         | What is seen first, then what is under the water                      | 2 to 6               |
@@ -121,7 +137,12 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 | Diagram         | Arrows: `- Request -> Review: by hand`. The same name is the same box | 14 boxes, 20 arrows  |
 | What to do when | `- The case: what to do`                                              | 2 to 8               |
 | People          | `- Lea Martin: project lead`                                          | 1 to 12              |
+| Matrix          | Four boxes, from the top left to the bottom right                     | 4                    |
 | Conversation    | `Customer: the words`, a line each                                    | 2 to 10 lines        |
+
+> Note: a list inside an entry is shown under its words; in Tree, it is a branch.
+
+Name the axes of a matrix: write them alone on the line above the list, `Effort / Value`, 30 characters each at most. The first goes along the boxes, the second goes up.
 
 ### Compare, define, warn
 
@@ -142,6 +163,17 @@ Select the note, then **Write**. A note is in Markdown, like a page.
 
 1. Put a point where it belongs: open the note, then drag its number. Or select it with Tab and use the arrow keys; Shift moves it by 10.
    Check: the note says `- 30,40: The menu`, in percent from the left and from the top. **Undo** takes it back.
+
+### Give the image its place
+
+1. Open the note, then **Image** > **Arrange**.
+2. Choose its **Side**: left, right, above or below the words, whatever the layout. Then its **Size**: a third, half or two thirds of the screen.
+   Check: the picture in the dialog shows the slide. It looks so for everyone; **Undo** takes a choice back.
+3. Choose **Fill it** to have no empty edge, or **Whole** to have nothing cut off. **Automatic** fills when little is cut off.
+4. When it fills, drag the circle to a face, or to what matters.
+   Check: it is in the picture at any size of screen. By keyboard: Tab to the circle, then the arrow keys; Shift moves it by 10.
+
+> Note: on a phone, an image at the left or the right goes above the words. Cover has no side: the image is behind the words. In Points, the image is always whole.
 
 ### Write it with somebody
 

@@ -7,7 +7,7 @@ import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
 import type { Box, Look, Thing } from "./model";
 import PassageBar from "./PassageBar.vue";
-import Slide from "./Slide.vue";
+import NoteSlide from "./NoteSlide.vue";
 import TextView from "./TextView.vue";
 import { shownAs } from "./layouts";
 import { groundStyle, slideStyle, type Theme } from "./themes";
@@ -62,6 +62,7 @@ const emit = defineEmits<{
   link: [url: string];
   press: [];
   files: [files: File[]];
+  arrange: [];
   describe: [];
   noImage: [];
   point: [line: number, at: [number, number]];
@@ -174,6 +175,7 @@ defineExpose({
             :note="thing"
             :w="w"
             @files="(files) => emit('files', files)"
+            @arrange="emit('arrange')"
             @describe="emit('describe')"
             @take-off="emit('noImage')"
           />
@@ -240,7 +242,7 @@ defineExpose({
           }}</span>
         </p>
       </template>
-      <Slide
+      <NoteSlide
         v-else-if="thing.type === 'note'"
         :note="thing"
         :theme="theme"
