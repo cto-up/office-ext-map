@@ -656,6 +656,11 @@ const openThing = (t: Thing) => {
   if (t.type === "page") void tried(() => app.openPage(t.ref));
   if (t.type === "card") void tried(() => app.openCard(t.ref));
 };
+/** Its text is already read here: the page itself, not beside the map. */
+const goToThing = (t: Thing) =>
+  t.type === "page"
+    ? void tried(() => app.openPage(t.ref, { whole: true }))
+    : openThing(t);
 const openPage = (id: string) => void tried(() => app.openPage(id));
 function writePage(id: string) {
   written = id;
@@ -809,7 +814,7 @@ async function save() {
         @keep="askKeep"
         @write="writePage"
         @select="(id) => id !== place.at && go({ at: id }, true)"
-        @open="openThing"
+        @open="goToThing"
         @page="openPage"
         @link="(url) => void tried(() => app.openLink(url))"
         @links="(page) => go({ view: 'links', at: page })"
