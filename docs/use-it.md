@@ -41,6 +41,8 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 | Rename a group                   | Select it, then **Rename**                                                                  |
 | Take a page off                  | **More**, then **Take off the map**. The page is not deleted                                |
 
+> Note: a link that only crosses a group goes behind it. It shows again on the other side.
+
 By keyboard: Tab goes from thing to thing, arrow keys move it, Alt and arrow keys resize it, Enter selects then opens it in the middle (a group folds or unfolds), Delete takes it off. To link: **Draw an arrow** in the tools, then Enter on the first and on the second.
 
 **Outline** has the same map as a list, by group. A phone starts with it.

@@ -30,6 +30,7 @@ import ThingLook from "./ThingLook.vue";
 import type { Words } from "./i18n";
 import {
   around,
+  behind,
   beyond,
   between,
   boxOf,
@@ -1923,6 +1924,13 @@ const withPile = (t: Thing) => ({
   ...nowAt(t),
   pile: PILE * (tuck.value.get(t.id) ?? 0),
 });
+/** The groups arrows go behind, with what a folded one shows below it. */
+const covers = computed(() =>
+  things.value
+    .filter((t) => t.type === "group" && !hidden.value.has(t.id))
+    .map(withPile)
+    .map(({ pile, ...b }) => ({ ...b, h: b.h + pile })),
+);
 const arrows = computed(() =>
   joins.value.flatMap(({ a, from, to, many, words }) => {
     const [into, out] = tuck.value.size
@@ -1932,6 +1940,7 @@ const arrows = computed(() =>
     if (things.value.length > 100 && left([...into, ...out]) < 1) return [];
     const opacity = left(out.filter((g) => into.includes(g)));
     const way = wayOf(withPile(from), withPile(to));
+    const { parts, label } = behind(way, covers.value);
     return [
       {
         a,
@@ -1939,9 +1948,9 @@ const arrows = computed(() =>
         words,
         opacity,
         points: way.points,
-        d: pathOf(way.points) + headOf(way.points),
-        x: way.label[0],
-        y: way.label[1],
+        d: parts.map(pathOf).join("") + headOf(way.points),
+        x: label[0],
+        y: label[1],
       },
     ];
   }),

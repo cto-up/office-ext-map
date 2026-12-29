@@ -1,6 +1,7 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { openOffice } from "./office";
 import { cards, docs, elements } from "./sample";
+import { still } from "./still";
 
 type El = Record<string, unknown> & { id: string };
 const all = () => ({ docs: docs(), cards: cards(), elements: elements() });
@@ -277,4 +278,59 @@ test.describe("by touch", () => {
       .poll(() => made(page))
       .toMatchObject([{ from: "bill", to: "plans" }]);
   });
+});
+
+test("an arrow that only crosses a group goes behind it, and is seen on both sides", async ({
+  page,
+}) => {
+  const note = (x: number, y: number) => ({
+    type: "note",
+    map: "m1",
+    x,
+    y,
+    w: 200,
+    h: 120,
+    text: "Far",
+    color: "blue",
+  });
+  const { ana } = await openOffice(page, [{ id: "ana", path: "m1" }], {
+    docs: docs(),
+    cards: cards(),
+    elements: {
+      ...elements(),
+      west: note(-400, 60),
+      east: note(1500, 380),
+      far: { type: "arrow", map: "m1", from: "west", to: "east", label: "" },
+    },
+  });
+  const f = ana!;
+  const far = f.locator('[data-arrow="far"] .line');
+  await expect(far).toBeAttached();
+  await still(f);
+  await page.screenshot({ path: test.info().outputPath("behind.png") });
+  const pressed = (id: string, share: number) =>
+    f.locator(`[data-id="${id}"]`).evaluate((group, share) => {
+      const line = document.querySelector<SVGPathElement>(
+        '[data-arrow="far"] .line',
+      )!;
+      const b = group.getBoundingClientRect();
+      const x = b.x + b.width * share;
+      const to = line.getScreenCTM()!;
+      // Down this column of the screen, is the arrow anywhere?
+      for (let y = 0; y < innerHeight; y++)
+        if (
+          line.isPointInStroke(new DOMPoint(x, y).matrixTransform(to.inverse()))
+        )
+          return true;
+      return false;
+    }, share);
+  for (const id of ["g1", "g2"])
+    for (const share of [0.1, 0.5, 0.9])
+      expect(await pressed(id, share), `${id} at ${share}`).toBe(false);
+  for (const [id, share] of [
+    ["g1", -0.1],
+    ["g1", 1.1],
+    ["g2", 1.05],
+  ] as const)
+    expect(await pressed(id, share), `${id} at ${share}`).toBe(true);
 });

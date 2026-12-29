@@ -37,6 +37,7 @@ import {
   toMap,
   unionOf,
   wayOf,
+  behind,
   headOf,
   insideOf,
   pathOf,
@@ -220,6 +221,49 @@ describe("arrows and the view", () => {
     expect(far).toBeLessThan(34);
     expect(y).toBeGreaterThan(26);
     expect(insideOf(wayOf(at(0, 0), at(180, 0)).points, 28)).toBeNull();
+  });
+
+  it("goes behind a group between its two ends, and is seen on both sides", () => {
+    const way = wayOf(at(0, 0), at(1000, 400));
+    const { parts, label } = behind(way, [{ x: 300, y: -50, w: 400, h: 600 }]);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]![0]).toEqual([100, 25]);
+    expect(parts[0]!.at(-1)![0]).toBeCloseTo(300, 0);
+    expect(parts[1]![0]![0]).toBeCloseTo(700, 0);
+    expect(parts[1]!.at(-1)).toEqual([996, 425]);
+    // Its words are not left on the group.
+    expect(label[0] < 300 || label[0] > 700).toBe(true);
+  });
+
+  it("goes behind it in every direction, and behind two that overlap as behind one", () => {
+    for (const [x, y] of [
+      [1000, 0],
+      [-1000, 0],
+      [0, 1000],
+      [0, -1000],
+      [-900, 700],
+    ] as const) {
+      const way = wayOf(at(0, 0), at(x, y));
+      const box = { x: x / 2 - 100, y: y / 2 - 100, w: 300, h: 300 };
+      expect(behind(way, [box]).parts).toHaveLength(2);
+      const beside = { ...box, x: box.x + 20, y: box.y + 20 };
+      expect(behind(way, [beside, box]).parts).toHaveLength(2);
+    }
+  });
+
+  it("stays above a group that holds one of its ends, or that it does not meet", () => {
+    const way = wayOf(at(0, 0), at(600, 200));
+    for (const box of [
+      { x: -50, y: -50, w: 300, h: 300 },
+      { x: 500, y: 100, w: 400, h: 400 },
+      { x: 300, y: 600, w: 100, h: 100 },
+      // Its corner is between the two ends, and the curve goes around it.
+      { x: 150, y: 180, w: 60, h: 40 },
+    ])
+      expect(behind(way, [box])).toEqual({
+        parts: [way.points],
+        label: way.label,
+      });
   });
 
   it("points the way it goes", () => {

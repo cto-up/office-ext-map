@@ -649,14 +649,102 @@ export function wayOf(from: End, to: End): { points: Point[]; label: Point } {
     label: [Math.round((a.x + x2) / 2), mid],
   };
 }
+/**
+ * What is seen of an arrow that goes behind these boxes, and where its words
+ * go: in the middle of its longest part when their own place is behind one. A
+ * box with an end of the arrow in it hides nothing. A curve of wayOf never
+ * turns back, so it is behind a box once at most.
+ */
+export function behind(
+  { points, label }: { points: Point[]; label: Point },
+  boxes: Box[],
+): { parts: Point[][]; label: Point } {
+  const [a, b, c, d] = points as [Point, Point, Point, Point];
+  /** When the curve is between two places of an axis; nothing if it is not. */
+  const during = (i: 0 | 1, lo: number, hi: number): Point | null => {
+    const [start, end] = [a[i], d[i]];
+    if (Math.max(start, end) <= lo || Math.min(start, end) >= hi) return null;
+    const when = (v: number) => {
+      const up = end >= start;
+      if (up ? v <= start : v >= start) return 0;
+      if (up ? v >= end : v <= end) return 1;
+      let [t0, t1] = [0, 1];
+      for (let n = 0; n < 16; n++) {
+        const t = (t0 + t1) / 2;
+        if (bezier(a[i], b[i], c[i], d[i], t) < v === up) t0 = t;
+        else t1 = t;
+      }
+      return (t0 + t1) / 2;
+    };
+    return end >= start ? [when(lo), when(hi)] : [when(hi), when(lo)];
+  };
+  const cuts = boxes
+    .flatMap((box): Point[] => {
+      const across = during(0, box.x, box.x + box.w);
+      const along = across && during(1, box.y, box.y + box.h);
+      if (!along) return [];
+      const from = Math.max(across[0], along[0]);
+      const to = Math.min(across[1], along[1]);
+      return from > 0 && to < 1 && from < to ? [[from, to]] : [];
+    })
+    .sort((p, q) => p[0] - q[0]);
+  if (!cuts.length) return { parts: [points], label };
+  const seen: Point[] = [];
+  let at = 0;
+  for (const [from, to] of cuts) {
+    if (from > at) seen.push([at, from]);
+    at = Math.max(at, to);
+  }
+  seen.push([at, 1]);
+  const parts = seen.map(([from, to]) => partOf(points, from, to));
+  if (!cuts.some(([from, to]) => from < 0.5 && to > 0.5))
+    return { parts, label };
+  const long = (p: Point[]) =>
+    Math.hypot(p[3]![0] - p[0]![0], p[3]![1] - p[0]![1]);
+  const longest = parts.reduce((m, p) => (long(p) > long(m) ? p : m));
+  // As far from the line as its own place is.
+  const [was, now] = [points, longest].map((p) =>
+    ([0, 1] as const).map((i) =>
+      bezier(p[0]![i], p[1]![i], p[2]![i], p[3]![i], 0.5),
+    ),
+  ) as [Point, Point];
+  return {
+    parts,
+    label: [
+      Math.round(now[0] + label[0] - was[0]),
+      Math.round(now[1] + label[1] - was[1]),
+    ],
+  };
+}
+const bezier = (a: number, b: number, c: number, d: number, t: number) =>
+  (1 - t) ** 3 * a +
+  3 * (1 - t) ** 2 * t * b +
+  3 * (1 - t) * t ** 2 * c +
+  t ** 3 * d;
+/** The four points of a part of a curve, from one time to another. */
+function partOf(points: Point[], from: number, to: number): Point[] {
+  const mix = (p: Point, q: Point, t: number): Point => [
+    p[0] + (q[0] - p[0]) * t,
+    p[1] + (q[1] - p[1]) * t,
+  ];
+  /** The curve's point where each of its three steps is at its own time. */
+  const at = (...times: [number, number, number]) => {
+    let now = points;
+    for (const t of times) now = now.slice(1).map((p, i) => mix(now[i]!, p, t));
+    const [x, y] = now[0]!;
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10] as Point;
+  };
+  return [
+    at(from, from, from),
+    at(from, from, to),
+    at(from, to, to),
+    at(to, to, to),
+  ];
+}
 /** The place this far along a curve; none on one shorter than three times it. */
 export function insideOf(points: Point[], far: number) {
   const [a, b, c, d] = points as [Point, Point, Point, Point];
-  const at = (t: number, i: 0 | 1) =>
-    (1 - t) ** 3 * a[i] +
-    3 * (1 - t) ** 2 * t * b[i] +
-    3 * (1 - t) * t ** 2 * c[i] +
-    t ** 3 * d[i];
+  const at = (t: number, i: 0 | 1) => bezier(a[i], b[i], c[i], d[i], t);
   let [x, y, long] = [a[0], a[1], 0];
   let place: { x: number; y: number } | null = null;
   for (let i = 1; i <= 48; i++) {
