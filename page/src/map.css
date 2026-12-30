@@ -587,6 +587,37 @@ button:disabled {
     0 10px 0 -1px hsl(var(--card)),
     0 10px 0 0 hsl(var(--border));
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 14px;
+}
+.thing.group.folded > .mark {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+.thing.group.folded > .head {
+  display: -webkit-box;
+  min-height: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+/* One for each thing in it. */
+.holds {
+  position: absolute;
+  bottom: 9px;
+  left: 16px;
+  width: calc(100% - 32px);
+  height: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-dasharray: 0 11;
+  stroke-linecap: round;
+  stroke-width: 5;
+  opacity: 0.45;
 }
 .thing.group.folded[class*="c-"] {
   border-color: rgb(0 0 0 / 0.15);
@@ -601,14 +632,11 @@ button:disabled {
 .thing.group.folded[class*="c-"] .inside {
   color: #5d5743;
 }
-.thing.group.folded > .mark ~ .inside {
-  position: absolute;
-  top: 48px;
-  left: 50px;
-  padding: 0;
-}
 .inside {
-  padding: 0 18px;
+  position: absolute;
+  bottom: 5px;
+  left: 16px;
+  font-size: 0.8125rem;
   color: hsl(var(--muted-foreground));
 }
 .grip {
@@ -2703,6 +2731,15 @@ div.picture {
   width: 80%;
   height: 80%;
   margin: 0;
+}
+.far .thing.group:not(.folded) > .head {
+  padding-block: 4px;
+  font-size: 1.875rem;
+}
+.far .thing.group:not(.folded) > .mark {
+  width: 34px;
+  height: 34px;
+  margin-top: 8px;
 }
 .far .pictured:not(:has(> .mark)) > :not(.picture, .grip) {
   opacity: 0;

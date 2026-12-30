@@ -253,7 +253,7 @@ test("in French, in the dark, and on a narrow screen", async ({ page }) => {
     "m1/g2",
     "fr",
   );
-  await expect(f.getByText("3 éléments", { exact: true })).toBeVisible();
+  await expect(f.getByTitle("3 éléments", { exact: true })).toBeVisible();
   await expect(f.getByRole("button", { name: "Déplier" })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("dark.png") });
   expect(
@@ -396,7 +396,7 @@ test.describe("three groups side by side", () => {
     let [a, b, c] = await Promise.all(IDS.map((id) => at(f, id)));
     const start = a!.x;
     // Nothing is made smaller to show them all.
-    expect(a!.width).toBeCloseTo(240, 0);
+    expect(a!.width).toBeCloseTo(280, 0);
     expect(b!.x - right(a!)).toBeCloseTo(160, 0);
     expect(c!.x - right(b!)).toBeCloseTo(160, 0);
     await expect(f.locator(".arrow")).toHaveCount(2);
@@ -410,14 +410,14 @@ test.describe("three groups side by side", () => {
     await press(f, "gb");
     await still(f);
     [a, b, c] = await Promise.all(IDS.map((id) => at(f, id)));
-    expect(b!.width / a!.width).toBeCloseTo(607 / 240, 1);
+    expect(b!.width / a!.width).toBeCloseTo(607 / 280, 1);
     expect(b!.x).toBeGreaterThan(right(a!));
     expect(c!.x).toBeGreaterThan(right(b!));
     await page.screenshot({ path: test.info().outputPath("middle.png") });
     await press(f, "gb");
     await still(f);
     expect((await at(f, "ga")).x).toBeCloseTo(start, 0);
-    expect((await at(f, "gb")).width).toBeCloseTo(240, 0);
+    expect((await at(f, "gb")).width).toBeCloseTo(280, 0);
     expect(await stored(page, "gc")).toMatchObject({ x: 1318, y: 0 });
   });
 
@@ -525,4 +525,25 @@ test.describe("three groups side by side", () => {
     await page.mouse.up();
     await expect.poll(near).toBeLessThan(0.02);
   });
+});
+
+test("a folded group is read from its whole map: a large name, and a dot for each thing in it", async ({
+  page,
+}) => {
+  const all = elements();
+  const none = { type: "group", map: "m1", x: 0, y: 2000, w: 400, h: 300 };
+  const f = await open(page, {
+    elements: folded("g2", {
+      ...all,
+      none: { ...none, title: "Later", folded: true },
+    }),
+  });
+  const g = f.locator('[data-id="g2"]');
+  await expect(g.locator(".head")).toHaveCSS("font-size", "24px");
+  await expect(g.locator(".holds")).toBeVisible();
+  await expect(g).toHaveAttribute("title", "3 things");
+  await expect(g).not.toContainText("things");
+  const empty = f.locator('[data-id="none"]');
+  await expect(empty).toContainText("Nothing in it");
+  await expect(empty.locator(".holds")).toHaveCount(0);
 });

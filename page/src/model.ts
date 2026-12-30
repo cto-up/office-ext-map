@@ -502,7 +502,7 @@ export function hiddenIn(
   return out;
 }
 
-const FOLDED = { w: 240, h: 96 };
+const FOLDED = { w: 280, h: 112 };
 /** A folded group, in the middle of its place. */
 export function foldedBox(b: Box): Box {
   const [w, h] = [Math.min(FOLDED.w, b.w), Math.min(FOLDED.h, b.h)];

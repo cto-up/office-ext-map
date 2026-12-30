@@ -264,6 +264,7 @@ Name the axes of a matrix: write them alone on the line above the list, `Effort 
 | Forget the way of the story      | Escape, with nothing open                                                                                                          |
 
 > Note: the right arrow key unfolds a group it comes to, then goes through all that is in it before what comes after.
+> A folded group has a dot for each thing in it, up to 20.
 > The rest of the map comes closer around a folded group, for you only: where things are does not change. Links to what is in it go to its box; several are one, which says how many.
 > A picture, a chart or a list of cards in a page says "shown in Office": open the page there to see it.
 > Only you see what you open. Share your screen to present it.

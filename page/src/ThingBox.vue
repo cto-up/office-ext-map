@@ -6,6 +6,7 @@ import MapPicture from "./MapPicture.vue";
 import NoteImage from "./NoteImage.vue";
 import type { Words } from "./i18n";
 import { NOTE_EDGE, picturesOf, type Thing } from "./model";
+import { HEAD_LINE, headSize } from "./headSize";
 import { wholeLines } from "./lines";
 import TextView from "./TextView.vue";
 import { dayOf, kindOf, linesOf, type Page } from "./useFacts";
@@ -93,6 +94,26 @@ const lines = computed(() =>
     : [],
 );
 
+/** What is beside the name of a folded group, with an icon or without, and
+ * above and below it. */
+const BESIDE = { icon: 84, none: 32, high: 38 };
+/** As many dots as there is room for. */
+const DOTS = 20;
+const head = computed(() => {
+  const t = props.thing;
+  if (!props.folded || t.type !== "group") return undefined;
+  const { size, lines } = headSize(
+    props.name,
+    props.width - (t.icon ? BESIDE.icon : BESIDE.none),
+    props.height - BESIDE.high,
+  );
+  return {
+    fontSize: `${size}px`,
+    lineHeight: HEAD_LINE,
+    webkitLineClamp: lines,
+  };
+});
+
 /** Of a note with more than it has room for: the height of what is shown. */
 const cut = ref(0);
 const text = useTemplateRef<InstanceType<typeof TextView>>("text");
@@ -136,6 +157,7 @@ watch(
     :aria-label="
       `${kind}: ${name}` + (folded ? `, ${w.foldedSaid(count ?? 0)}` : '')
     "
+    :title="folded ? w.inside(count ?? 0) : undefined"
     :aria-current="selected || undefined"
   >
     <p
@@ -232,12 +254,15 @@ watch(
         data-head
         :name="thing.icon"
       />
-      <p class="head" data-head dir="auto">
+      <p class="head" :style="head" data-head dir="auto">
         {{
           editing ? "" : folded || thing.type !== "group" ? name : thing.title
         }}
       </p>
-      <p v-if="folded" class="inside">{{ w.inside(count ?? 0) }}</p>
+      <p v-if="folded && !count" class="inside">{{ w.inside(0) }}</p>
+      <svg v-else-if="folded" class="holds" aria-hidden="true">
+        <path :d="`M3 3h${(Math.min(count!, DOTS) - 1) * 11 + 1}`" />
+      </svg>
     </template>
     <span
       v-if="selected && canEdit && !open && !folded"
