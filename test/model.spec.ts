@@ -22,6 +22,7 @@ import {
   boxOf,
   facing,
   fit,
+  type Box,
   freeSpot,
   LIMIT,
   noteFor,
@@ -289,12 +290,31 @@ describe("arrows and the view", () => {
     expect(zoomAt(v, 0, 0, 0).zoom).toBe(ZOOM.min);
   });
 
-  it("shows the whole map, never larger than life, and an empty one from its middle", () => {
+  it("shows the whole map, never larger than life", () => {
     const box = unionOf([at(0, 0), at(3000, 2000)]);
     const v = fit(box, 1000, 800);
     expect(box.w * v.zoom).toBeLessThanOrEqual(1000);
     expect(box.h * v.zoom).toBeLessThanOrEqual(800);
     expect(fit(at(0, 0), 1000, 800).zoom).toBe(1);
+  });
+  it("fills the screen, and leaves room for the tools only when it reaches them", () => {
+    const seen = (box: Box, w: number, h: number) => {
+      const v = fit(box, w, h);
+      return {
+        left: box.x * v.zoom + v.tx,
+        top: box.y * v.zoom + v.ty,
+        bottom: (box.y + box.h) * v.zoom + v.ty,
+      };
+    };
+    const tall = seen({ x: -50, y: 90, w: 2000, h: 2000 }, 1250, 590);
+    expect([tall.top, tall.bottom].map(Math.round)).toEqual([24, 566]);
+    const both = seen({ x: 0, y: 0, w: 4000, h: 2000 }, 1250, 590);
+    expect(both.bottom).toBeLessThanOrEqual(590 - 84 + 1);
+    const low = seen({ x: 0, y: 0, w: 4000, h: 400 }, 1250, 590);
+    expect(low.left).toBeCloseTo(24, 0);
+    expect((low.top + low.bottom) / 2).toBeCloseTo(295, 0);
+  });
+  it("shows an empty map from its middle", () => {
     expect(fit(unionOf([]), 1000, 800)).toEqual({ tx: 500, ty: 400, zoom: 1 });
   });
 

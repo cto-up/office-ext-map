@@ -41,7 +41,7 @@ test("a double press folds a group into one box, another unfolds it and shows it
   await press(f, "g2");
   await still(f);
   const small = await box(f, `${DECIDED}, folded, 3 things in it`);
-  expect(small.width).toBeLessThan(place.width / 2);
+  expect(small.width).toBeLessThan(place.width * 0.6);
   expect(small.x + small.width / 2).toBeCloseTo(place.x + place.width / 2, 0);
   await expect(f.locator('[data-id="plans"]')).toHaveCount(0);
   await expect(f.locator('[data-id="legal"]')).toHaveCount(0);
@@ -395,10 +395,11 @@ test.describe("three groups side by side", () => {
     await expect(f.locator(".thing")).toHaveCount(3);
     let [a, b, c] = await Promise.all(IDS.map((id) => at(f, id)));
     const start = a!.x;
-    // Nothing is made smaller to show them all.
-    expect(a!.width).toBeCloseTo(280, 0);
-    expect(b!.x - right(a!)).toBeCloseTo(160, 0);
-    expect(c!.x - right(b!)).toBeCloseTo(160, 0);
+    // Hardly smaller than life, to show them all.
+    const zoom = a!.width / 360;
+    expect(zoom).toBeGreaterThan(0.95);
+    expect((b!.x - right(a!)) / zoom).toBeCloseTo(160, 0);
+    expect((c!.x - right(b!)) / zoom).toBeCloseTo(160, 0);
     await expect(f.locator(".arrow")).toHaveCount(2);
     const words = f.locator(".label");
     await expect(words).toHaveText(["What if", "2 arrows"]);
@@ -410,14 +411,14 @@ test.describe("three groups side by side", () => {
     await press(f, "gb");
     await still(f);
     [a, b, c] = await Promise.all(IDS.map((id) => at(f, id)));
-    expect(b!.width / a!.width).toBeCloseTo(607 / 280, 1);
+    expect(b!.width / a!.width).toBeCloseTo(607 / 360, 1);
     expect(b!.x).toBeGreaterThan(right(a!));
     expect(c!.x).toBeGreaterThan(right(b!));
     await page.screenshot({ path: test.info().outputPath("middle.png") });
     await press(f, "gb");
     await still(f);
     expect((await at(f, "ga")).x).toBeCloseTo(start, 0);
-    expect((await at(f, "gb")).width).toBeCloseTo(280, 0);
+    expect((await at(f, "gb")).width / zoom).toBeCloseTo(360, 0);
     expect(await stored(page, "gc")).toMatchObject({ x: 1318, y: 0 });
   });
 
@@ -539,7 +540,7 @@ test("a folded group is read from its whole map: a large name, and a dot for eac
     }),
   });
   const g = f.locator('[data-id="g2"]');
-  await expect(g.locator(".head")).toHaveCSS("font-size", "24px");
+  await expect(g.locator(".head")).toHaveCSS("font-size", "36px");
   await expect(g.locator(".holds")).toBeVisible();
   await expect(g).toHaveAttribute("title", "3 things");
   await expect(g).not.toContainText("things");

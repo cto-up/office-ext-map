@@ -2561,6 +2561,7 @@ defineExpose({
         pulling,
         many: things.length > 100,
         far: view.zoom < 0.45,
+        afar: view.zoom < 0.27,
         showing: props.show,
       },
     ]"

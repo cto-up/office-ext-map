@@ -502,7 +502,7 @@ export function hiddenIn(
   return out;
 }
 
-const FOLDED = { w: 280, h: 112 };
+const FOLDED = { w: 360, h: 144 };
 /** A folded group, in the middle of its place. */
 export function foldedBox(b: Box): Box {
   const [w, h] = [Math.min(FOLDED.w, b.w), Math.min(FOLDED.h, b.h)];
@@ -806,7 +806,12 @@ export function zoomAt(v: View, x: number, y: number, zoom: number): View {
   const p = toMap(v, x, y);
   return { zoom: z, tx: x - p.x * z, ty: y - p.y * z };
 }
-/** The whole map, never larger than life. */
+/** Left around what is shown whole. */
+const EDGE = 24;
+/** The tools at the bottom corners, with a little around them. */
+const TOOLS = { w: 244, h: 84 };
+/** The whole map, never larger than life, and under no tool: as large as it
+ * can be above them, or between them. */
 export function fit(
   box: Box,
   width: number,
@@ -814,16 +819,26 @@ export function fit(
   largest = 1,
 ): View {
   if (!box.w || !box.h) return { tx: width / 2, ty: height / 2, zoom: 1 };
-  const room = { w: Math.max(80, width - 80), h: Math.max(80, height - 160) };
-  const zoom = clamp(
-    Math.min(room.w / box.w, room.h / box.h),
-    ZOOM.min,
-    largest,
-  );
+  const within = (side: number, bottom: number) => {
+    const w = Math.max(80, width - 2 * side);
+    const h = Math.max(80, height - EDGE - bottom);
+    const zoom = clamp(Math.min(w / box.w, h / box.h), ZOOM.min, largest);
+    const top = (EDGE + height - bottom - box.h * zoom) / 2;
+    return { zoom, top, low: top + box.h * zoom };
+  };
+  const whole = within(EDGE, EDGE);
+  const between = within(TOOLS.w, EDGE);
+  const above = within(EDGE, TOOLS.h);
+  const { zoom, top } =
+    whole.low <= height - TOOLS.h
+      ? whole
+      : between.zoom >= above.zoom
+        ? between
+        : above;
   return {
     zoom,
     tx: Math.round((width - box.w * zoom) / 2 - box.x * zoom),
-    ty: Math.round((height - 60 - box.h * zoom) / 2 - box.y * zoom),
+    ty: Math.round(top - box.y * zoom),
   };
 }
 

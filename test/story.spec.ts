@@ -37,10 +37,10 @@ describe("what is in a folded group", () => {
   });
   it("leaves a box in the middle, never larger than its place", () => {
     expect(foldedBox({ x: 0, y: 0, w: 1000, h: 500 })).toEqual({
-      x: 360,
-      y: 194,
-      w: 280,
-      h: 112,
+      x: 320,
+      y: 178,
+      w: 360,
+      h: 144,
     });
     expect(foldedBox({ x: 5, y: 5, w: 120, h: 100 }).w).toBe(120);
   });

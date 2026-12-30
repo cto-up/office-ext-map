@@ -96,23 +96,35 @@ const lines = computed(() =>
 
 /** What is beside the name of a folded group, with an icon or without, and
  * above and below it. */
-const BESIDE = { icon: 84, none: 32, high: 38 };
+const BESIDE = { icon: 98, none: 32, high: 38 };
 /** As many dots as there is room for. */
 const DOTS = 20;
-const head = computed(() => {
-  const t = props.thing;
-  if (!props.folded || t.type !== "group") return undefined;
-  const { size, lines } = headSize(
-    props.name,
-    props.width - (t.icon ? BESIDE.icon : BESIDE.none),
-    props.height - BESIDE.high,
-  );
+const sized = (...of: Parameters<typeof headSize>) => {
+  const { size, lines } = headSize(...of);
   return {
     fontSize: `${size}px`,
     lineHeight: HEAD_LINE,
     webkitLineClamp: lines,
   };
+};
+const head = computed(() => {
+  const t = props.thing;
+  if (!props.folded || t.type !== "group") return undefined;
+  return sized(
+    props.name,
+    props.width - (t.icon ? BESIDE.icon : BESIDE.none),
+    props.height - BESIDE.high,
+    true,
+  );
 });
+/** The first line of a note takes up to half of it; its icon has the rest. */
+const first = computed(() =>
+  sized(
+    lines.value.length > 1 ? `${props.name} …` : props.name,
+    props.width - NOTE_EDGE,
+    (props.height - NOTE_EDGE) / 2,
+  ),
+);
 
 /** Of a note with more than it has room for: the height of what is shown. */
 const cut = ref(0);
@@ -223,7 +235,7 @@ watch(
         >
         <template v-if="thing.icon">
           <Icon class="mark" :name="thing.icon" />
-          <p v-if="lines.length" class="first" dir="auto">
+          <p v-if="lines.length" class="first" :style="first" dir="auto">
             {{ name }}
             <span v-if="lines.length > 1 && !name.endsWith('…')">…</span>
           </p>

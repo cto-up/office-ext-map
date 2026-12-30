@@ -183,8 +183,12 @@ test("a note has an icon, found by its name, seen from afar, and said", async ({
 
   const words = box.locator(".first");
   await expect(words).toHaveCSS("opacity", "1");
-  for (let i = 0; i < 6; i++)
-    await f.getByRole("button", { name: "Zoom out" }).click();
+  const out = f.getByRole("button", { name: "Zoom out" });
+  for (let i = 0; i < 4; i++) await out.click();
+  // Under half its size its words are still there.
+  await expect(f.locator(".canvas")).toHaveClass(/\bfar\b/);
+  await expect(words).toHaveCSS("opacity", "1");
+  for (let i = 0; i < 2; i++) await out.click();
   await expect(words).toHaveCSS("opacity", "0");
   const [mark, all] = [
     (await box.locator(".mark").boundingBox())!,
