@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { openOffice, rewrite } from "./office";
+import { inner, openOffice, rewrite } from "./office";
 import { still } from "./still";
 import { cards, docs, elements } from "./sample";
 
@@ -232,12 +232,18 @@ test("a page the team cannot open stays closed, and one taken off closes", async
 
 test("the view moved by hand while it opens is left where it is put", async ({
   page,
+  browserName,
 }) => {
   const f = await open(page);
   await thing(f, PLANS).dblclick({ position: { x: 60, y: 40 } });
   await still(f);
   await page.mouse.move(4, 860);
-  await page.mouse.wheel(200, 0);
+  // Playwright's WebKit sends no wheel to a frame in a frame.
+  if (browserName === "webkit")
+    await f
+      .locator(".layer")
+      .dispatchEvent("wheel", { deltaX: 200, cancelable: true });
+  else await page.mouse.wheel(200, 0);
   await expect(
     f.getByRole("button", { name: "Show the whole map" }),
   ).toBeVisible();
@@ -318,7 +324,7 @@ async function slow(page: Page, browserName: string) {
 }
 /** The frames of what a key starts, until this is still again. */
 async function smooth(page: Page, key: string, moving: string, name: string) {
-  const times = page.frames()[1]!.evaluate(async (moving) => {
+  const times = (await inner(page)).evaluate(async (moving) => {
     const out: number[] = [];
     const style = () => document.querySelector(moving)!.getAttribute("style");
     const was = style();

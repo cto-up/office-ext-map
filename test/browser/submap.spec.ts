@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { openOffice } from "./office";
+import { inner, openOffice } from "./office";
 import { cards, docs, elements } from "./sample";
 import { still } from "./still";
 
@@ -27,7 +27,7 @@ const open = async (page: Page, path = "m1", more = {}) => {
     cards: cards(),
     ...more,
   });
-  const f = page.frameLocator("#ana");
+  const f = page.frameLocator("#ana").frameLocator("iframe");
   await expect(f.locator(".top h1")).toBeVisible();
   if (!path.endsWith("outline")) await still(f);
   return f;
@@ -86,7 +86,7 @@ test("the picture is where the map will be, so nothing jumps", async ({
     const w = window as never as { last: unknown };
     w.last = null;
   });
-  const frame = page.frames()[1]!;
+  const frame = await inner(page);
   await frame.evaluate(() => {
     const w = window as never as { last: DOMRect | null };
     const look = () => {

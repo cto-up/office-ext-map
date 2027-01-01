@@ -20,6 +20,13 @@ Lay out your team's notebook pages, cards and notes on one canvas, and draw how 
 
 > Note: only pages that everyone in your team can read are found.
 
+## Go to the map from a card
+
+1. Open a card of the team, and select **Show on a map**.
+   Check: the map opens on that card, selected. Back returns to the card.
+2. It is on several maps? Choose one. On none? Choose the map to add it to, or type a name to make a new one.
+   Check: the card is on the map, in view.
+
 ## Connect and arrange
 
 | To                               | Do this                                                                                     |

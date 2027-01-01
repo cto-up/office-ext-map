@@ -6,13 +6,17 @@ import type { Words } from "./i18n";
 import type { MapEl } from "./model";
 import { plain } from "./words";
 
-/** Which map to show on this one: one there is, or a new one. */
+/** One of the team's maps, or a new one: to show on this one, or for a card. */
 const props = defineProps<{
   /** Those of the team, but this one. */
   maps: MapEl[];
   holds: (id: string) => string;
   onMap: (id: string) => boolean;
   refused: string;
+  /** What is asked, in place of a map to add to this one. */
+  heading?: string;
+  /** Only to choose among those. */
+  only?: boolean;
   w: Words;
 }>();
 const emit = defineEmits<{
@@ -36,13 +40,13 @@ function enter() {
   const first = found.value.find((m) => !props.onMap(m.id));
   if (!said.value) return;
   if (first) emit("add", first);
-  else if (!same.value) emit("make", said.value);
+  else if (!same.value && !props.only) emit("make", said.value);
 }
 </script>
 
 <template>
   <DialogBox
-    :heading="w.addMap"
+    :heading="heading ?? w.addMap"
     :close="w.close"
     class="add"
     @close="emit('close')"
@@ -53,8 +57,8 @@ function enter() {
         ref="field"
         v-model="name"
         type="text"
-        :aria-label="w.findMap"
-        :placeholder="w.findMap"
+        :aria-label="only ? w.findOne : w.findMap"
+        :placeholder="only ? w.findOne : w.findMap"
         dir="auto"
         :aria-invalid="!!refused || undefined"
         aria-describedby="map-refused"
@@ -79,8 +83,10 @@ function enter() {
         </button>
       </li>
     </ul>
-    <p v-else-if="!said" class="muted small">{{ w.onlyMap }}</p>
-    <footer v-if="said && !same">
+    <p v-else-if="!said" class="muted small">
+      {{ heading ? w.firstMap : w.onlyMap }}
+    </p>
+    <footer v-if="said && !same && !only">
       <button type="button" class="main" @click="emit('make', said)">
         <Icon name="plus" />{{ w.makeMap(said) }}
       </button>

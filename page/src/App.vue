@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import type { AppOp, AppPresence, OfficeApp } from "office-ext-sdk";
+import type {
+  AppOp,
+  AppOpenedFrom,
+  AppPresence,
+  OfficeApp,
+} from "office-ext-sdk";
 import type { OfficeToast } from "office-ext-sdk/parts";
 import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   ref,
   shallowRef,
   useTemplateRef,
@@ -84,10 +90,12 @@ maps.sweep();
 // ---- Where the person is
 
 const place = ref<Place>(placeOf(app.context.page?.path ?? ""));
-const stopPlace = app.onNavigate((path) => {
+const stopPlace = app.onNavigate((path, { card }) => {
   const to = placeOf(path);
   follow(to.map);
   place.value = to;
+  ask.value = null;
+  land(card);
 });
 function go(to: Partial<Place>, replace = false) {
   place.value = { ...place.value, ...to };
@@ -287,6 +295,7 @@ onBeforeUnmount(() => {
 // ---- What is asked
 
 type Ask =
+  | "card"
   | "add"
   | "existing"
   | "submap"
@@ -335,12 +344,50 @@ function change(id: string) {
   }
   openMap(id === "*" ? "" : id);
 }
-function openMap(id: string, at = "") {
+function openMap(id: string, at = "", replace = false) {
   drawnToo.value = !!at;
   choosing.value = false;
   trail.value = [];
   came.value = null;
-  go({ map: id, view: "map", at });
+  go({ map: id, view: "map", at }, replace);
+}
+/** The card whose button opened the page: shown on its map, or added to one.
+ * Back then returns to the card. */
+const landed = shallowRef({ id: "", title: "" });
+const spots = computed(
+  () =>
+    new Map(
+      maps.maps.value.flatMap((m) => {
+        const there = maps
+          .of(m.id)
+          .things.find((t) => t.type === "card" && t.ref === landed.value.id);
+        return there ? [[m.id, there.id] as const] : [];
+      }),
+    ),
+);
+function land(card: AppOpenedFrom["card"]) {
+  if (!card) return;
+  landed.value = card;
+  const [only, ...others] = spots.value;
+  if (only && !others.length) openMap(...only, true);
+  else if (only || app.canEdit) open("card");
+  else say(w.cardNowhere(card.title));
+}
+onMounted(() => land(app.context.card));
+async function showCard(m: MapEl, fresh = false) {
+  const at = spots.value.get(m.id);
+  if (at) ask.value = null;
+  if (at) return openMap(m.id, at, true);
+  const { id, title } = landed.value;
+  if (fresh) {
+    refused.value = maps.refusal([put(m)]);
+    if (refused.value || !(await maps.change([put(m)]))) return;
+  }
+  openMap(m.id, "", true);
+  drawnToo.value = true;
+  stem.value = null;
+  await nextTick();
+  await addFound([{ type: "card", ref: id, title, where: "" }]);
 }
 const more = computed(() => [
   ...(app.canEdit ? [{ id: "rename", label: w.rename }] : []),
@@ -1127,6 +1174,19 @@ async function save() {
       @close="ask = null"
       @add="addFound"
       @create="create"
+    />
+    <AddMap
+      v-else-if="ask === 'card'"
+      :maps="maps.maps.value.filter((m) => !spots.size || spots.has(m.id))"
+      :holds="maps.holds"
+      :on-map="() => false"
+      :refused="refused"
+      :heading="(spots.size ? w.cardOnSome : w.cardOnNone)(landed.title)"
+      :only="!!spots.size"
+      :w="w"
+      @close="ask = null"
+      @add="showCard($event)"
+      @make="(name) => showCard(maps.newMap(name), true)"
     />
     <AddMap
       v-else-if="ask === 'submap' && map"

@@ -43,6 +43,8 @@ export interface Person {
   id: string;
   locale?: string;
   path?: string;
+  /** The card whose button opened the page. */
+  card?: { id: string; title: string };
 }
 declare global {
   interface Window {
@@ -56,7 +58,7 @@ declare global {
       paths: Record<string, string>;
       refresh: () => void;
       apply: (ops: AppOp[], from: string) => number;
-      goTo: (who: string, path: string) => void;
+      goTo: (who: string, path: string, card?: Person["card"]) => void;
     };
   }
 }
@@ -216,7 +218,8 @@ export async function openOffice(
         calls: [],
         paths: {},
         refresh: () => people.forEach((p) => tell(p.id, { event: "refresh" })),
-        goTo: (who, path) => tell(who, { event: "navigate", data: { path } }),
+        goTo: (who, path, card) =>
+          tell(who, { event: "navigate", data: { path, card } }),
         apply(given, from) {
           const ops = given.map(patchOf);
           version++;
@@ -251,6 +254,7 @@ export async function openOffice(
               surface: "full_page",
               full: false,
               page: { path: p.path ?? "" },
+              card: p.card,
               theme,
             };
           }
@@ -472,6 +476,15 @@ export async function openOffice(
     },
   );
   return Object.fromEntries(
-    people.map((p) => [p.id, page.frameLocator(`#${p.id}`)]),
+    people.map((p) => [
+      p.id,
+      page.frameLocator(`#${p.id}`).frameLocator("iframe"),
+    ]),
   );
+}
+
+/** The frame Map runs in, once it is there. */
+export async function inner(page: Page) {
+  const at = page.frameLocator("iframe").first().locator("iframe");
+  return (await (await at.elementHandle())!.contentFrame())!;
 }

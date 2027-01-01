@@ -345,6 +345,7 @@ test("an open page is written beside the map, and read again where one was", asy
   }, uuid(3));
   const now = page
     .frameLocator("#ana")
+    .frameLocator("iframe")
     .getByRole("region", { name: "Page: Decision: four plans" });
   await expect(now.getByText("Ask the lawyers")).toBeVisible();
   expect(await now.locator(".body").evaluate((b) => b.scrollTop)).toBe(200);

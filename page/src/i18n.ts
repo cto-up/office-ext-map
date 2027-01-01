@@ -76,6 +76,12 @@ const en = {
   aMapHint: `Another one of ${who.yours}, or a new one`,
   addMap: "Add a map",
   findMap: "Find a map, or name a new one",
+  findOne: "Find a map",
+  firstMap: "Your team has no map yet. Type a name to make one.",
+  cardOnSome: (card: string) => `“${card}” is on several maps. Which one?`,
+  cardOnNone: (card: string) => `“${card}” is on no map. Add it to one`,
+  cardNowhere: (card: string) =>
+    `“${card}” is on no map. Somebody who may change the maps can add it.`,
   onlyMap: "There is no other map yet. Type a name to make one.",
   makeMap: (name: string) => `Make “${name}”`,
   holds: (groups: number, things: number) =>
@@ -764,6 +770,13 @@ const fr: Words = {
   aMapHint: `Une autre de ${qui.yours}, ou une nouvelle`,
   addMap: "Ajouter une carte",
   findMap: "Trouver une carte, ou en nommer une nouvelle",
+  findOne: "Trouver une carte",
+  firstMap:
+    "Votre équipe n'a pas encore de carte. Tapez un nom pour en créer une.",
+  cardOnSome: (card) => `« ${card} » est sur plusieurs cartes. Laquelle ?`,
+  cardOnNone: (card) => `« ${card} » n'est sur aucune carte. Ajoutez-la à une`,
+  cardNowhere: (card) =>
+    `« ${card} » n'est sur aucune carte. Une personne qui peut les modifier peut l'ajouter.`,
   onlyMap: "Il n'y a pas encore d'autre carte. Tapez un nom pour en créer une.",
   makeMap: (name) => `Créer « ${name} »`,
   holds: (groups, things) =>

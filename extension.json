@@ -1,7 +1,7 @@
 {
   "id": "com.ctoup.map",
   "prefix": "ctoup_map",
-  "version": "1.19.9",
+  "version": "1.20.0",
   "name": {
     "en": "Map",
     "fr": "Carte"
@@ -318,7 +318,11 @@
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
-              "items": { "type": "integer", "minimum": 0, "maximum": 100 }
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
             },
             "text": {
               "description": "Markdown: titles, bold, lists, boxes (\"- [ ] \"), tables and links.",
@@ -880,5 +884,26 @@
         "fr": "Carte"
       }
     }
-  ]
+  ],
+  "provides": {
+    "commands": [
+      {
+        "key": "ctoup_map_show",
+        "on": "card",
+        "effect": "read",
+        "for": ["people"],
+        "label": {
+          "en": "Show on a map",
+          "fr": "Voir sur une carte mentale"
+        },
+        "description": {
+          "en": "Opens the map this card is on, or adds it to one you pick.",
+          "fr": "Ouvre la carte mentale où elle se trouve, ou l'ajoute à celle que vous choisissez."
+        },
+        "opens": {
+          "page": "map"
+        }
+      }
+    ]
+  }
 }

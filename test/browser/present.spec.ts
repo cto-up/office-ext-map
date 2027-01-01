@@ -379,7 +379,9 @@ const words = (name: string, text: string, i: number) => ({
 });
 const LONG = `${"Many words that say it all.\n\n".repeat(60)}The end.`;
 const size = (f: FrameLocator) =>
-  f.locator(".slide").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  f
+    .locator(".slide")
+    .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
 for (const [width, height] of [
   [1400, 900],

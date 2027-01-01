@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openOffice, uuid } from "./office";
+import { inner, openOffice, uuid } from "./office";
 import { cards, docs, elements } from "./sample";
 
 const all = () => ({ elements: elements(), docs: docs(), cards: cards() });
@@ -128,7 +128,7 @@ for (const width of [390, 1280])
           [{ id: "ana", path, locale: dark ? "fr" : "en" }],
           { ...all(), dark },
         );
-        const frame = page.frames()[1]!;
+        const frame = await inner(page);
         await frame.locator("h1").first().waitFor();
         if (path.includes("links"))
           await frame.locator(".sides, .filters").first().waitFor();

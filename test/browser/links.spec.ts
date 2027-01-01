@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openOffice, uuid, type Doc } from "./office";
+import { inner, openOffice, uuid, type Doc } from "./office";
 import { cards, docs, elements } from "./sample";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -97,7 +97,7 @@ test("the whole team: a dot chosen, its panel, the filters, and the same as a li
   const dots = async () => {
     const at = (await picture.boundingBox())!;
     // Through the frame element, each call would read the whole page in it.
-    const inside = page.frames()[1]!;
+    const inside = await inner(page);
     for (let y = 40; y < at.height - 60; y += 30)
       for (let x = 60; x < at.width - 60; x += 30) {
         await inside
@@ -165,7 +165,7 @@ test("1,000 pages and 5,000 links are placed in 3 seconds on a slow computer, wh
     docs: pages,
   });
   await ana!.getByRole("heading", { name: "What we decided" }).waitFor();
-  const frame = page.frames()[1]!;
+  const frame = await inner(page);
   const took = await frame.evaluate(async () => {
     const start = performance.now();
     let last = start;
@@ -254,7 +254,7 @@ for (const what of ["pages", "notes in Markdown"])
       elements: full,
       docs: many(300, () => []),
     });
-    const frame = page.frames()[1]!;
+    const frame = await inner(page);
     await frame.locator("[data-id=p0]").waitFor();
     const [pan, drag] = await frame.evaluate(async () => {
       const canvas = document.querySelector<HTMLElement>(".canvas")!;
