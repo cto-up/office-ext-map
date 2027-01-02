@@ -295,3 +295,27 @@ describe("the images of a note", () => {
     );
   });
 });
+
+describe("an entry that starts with a number", () => {
+  const entries = (text: string) => {
+    const { figure } = of(text, "steps") as { figure: { items: Item[] } };
+    return figure.items.map((i) => [
+      textWords(i.head.text).trim(),
+      textWords(i.rest?.text ?? "").trim(),
+    ]);
+  };
+  it("keeps it", () => {
+    expect(
+      entries("# Layers\n\n- 1. Network: closed\n- 2) Web: HTTPS"),
+    ).toEqual([
+      ["1. Network", "closed"],
+      ["2) Web", "HTTPS"],
+    ]);
+  });
+  it("can have a list under it", () => {
+    expect(entries("- 1. Network: closed\n  - a\n- 2. Web")).toEqual([
+      ["1. Network", expect.stringMatching(/^closed\s+(- )?a$/)],
+      ["2. Web", ""],
+    ]);
+  });
+});

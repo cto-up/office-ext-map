@@ -102,7 +102,10 @@ export function read(text: string): Reading {
   const itemOf = (from: number, end: number, to: number, items: Item[]) => {
     const [start, ...more] = lines.slice(from, end) as [string, ...string[]];
     const mark = MARK.exec(start)?.[0] ?? "";
-    const own = start.slice(mark.length);
+    // "- 1. Network" is a list in a list for Markdown: here, words.
+    const own = start
+      .slice(mark.length)
+      .replace(/^(\d{1,9})([.)])(?=\s)/, "$1\\$2");
     // Without its bullet, which only a box needs.
     const bullet = BOX.test(own) ? "- " : "";
     const cut = atColon(own);
@@ -151,10 +154,12 @@ export function read(text: string): Reading {
           const inside: Item[] = [];
           for (i++; tokens[i]!.type !== "list_item_close"; i++) {
             if (!/_list_open$/.test(tokens[i]!.type)) continue;
-            end = Math.min(end, tokens[i]!.map![0]);
+            const line = tokens[i]!.map![0];
             const [more, at] = listAt(i + 1);
-            inside.push(...more);
             i = at;
+            if (line === from) continue;
+            end = Math.min(end, line);
+            inside.push(...more);
           }
           all.push(itemOf(from, end, to, inside));
         }
